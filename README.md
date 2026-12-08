@@ -178,7 +178,9 @@ How it got there, because four runs before it were red:
   The run's own output showed a fault no check asked about: Continue named the road of the place before.
   Fixed (the note looks the road up at its own spot), and R2, R3, R4 and R11 now hold the button to the map.
 - Run 48100995473, a Windows computer without a graphics card: 2 of 11, three times, each stop a page that
-  had not loaded in 30 s. This suite needs the Mac.
+  had not loaded in 30 s. With four times the patience (`NEON_PATIENCE=4`, run 48113737830) the same
+  computer read 9 of 11, then 6 of 11, and ran out of its hour in the third attempt; the stops were waits
+  of 120 s and 240 s for the account, R3 failed once. This suite needs the Mac.
 
 The live server was called 14 times from the build PC with the app's origin (sign up, save, sign in from
 a second session, read the same save back, an old save refused, delete, sign-in refused after deleting;
@@ -193,8 +195,17 @@ What these numbers do not say:
 
 - Nobody has played, installed or signed in: not Juwen, not on a real phone. Every figure is a script in
   a headless Chrome on a GitHub Mac.
-- The older suites (city, touch, the pass line, physics, paid runs, place search) were started for this
-  build in run 48105302100 while GitHub's Macs were full; see the pull request for how they ended.
+- The older suites for this build, on GitHub's Macs (the game's bytes are those of `5cb2db5`): the pass
+  line 5 of 6 with check 5 not run as before (115 fps on the emulated phone against 109 for the build
+  before; opens with the network off, 0 requests; run 48117590359), place search 12 of 12, physics 11 of 11 (run
+  48120088666), paid runs 7 of 7 (run 48124949078), smoke, pace, havoc, radio, thrill, chase and gates
+  passed, each on the first attempt where a count is given (run 48105302100). **city, touch and harbor
+  have not run for this build**: GitHub gave those jobs up twice for want of a Mac ("not acquired by
+  Runner of type hosted", capacity of its macOS computers) and a third try was waiting when this was
+  written. `src/03b-touch.js` was changed by this work, so touch is the one that matters before a merge.
+- `havoc` on the slow computer (not a required job) read 46 of 47 twice, three attempts each: a bin hit
+  at 15 m/s left the car 0.95 and 0.96 of its speed where the check asks for more than 0.96. On the Mac
+  the same suite passed. The city's code was not changed here; not looked into.
 - The **Install the app** button was not seen in a browser: a headless Chrome never offers installing. The
   live preview address was fetched, not opened in a browser; its start without a network was measured on
   a copy of the folder (R11).

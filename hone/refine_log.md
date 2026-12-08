@@ -1637,22 +1637,29 @@ PC as expected, the throwaway account deleted) and the preview app at <https://n
 (fetched after the last change of the game: 2,829,052 bytes, the build byte for byte; manifest, service
 worker `neon-coast-batam-6a9059c` and four icons answer).
 
-stop: after round 1 (2026-12-08), blocked on GitHub's Mac computers for the older suites, and on Juwen for
-the rest. Best score 7.0 (round 1), council-judged (3 judges), under DONE_SCORE 8.5; the gain was 2.8. The
+stop: after round 1 (2026-12-08), blocked on GitHub's Mac computers for three of the older suites (city,
+touch, harbor), and on Juwen for the rest. Best score 7.0 (round 1), council-judged (3 judges), under DONE_SCORE 8.5; the gain was 2.8. The
 three fixes the judges name are a person on a real phone and PC (Juwen), saves encrypted end to end and a
 merge for two devices playing at once; the last two change the design (see the handoff) and were not
-started. Gates of this run: R1 to R11 11/11. The older suites for this build are in run 48105302100.
+started. Gates of this run: R1 to R11 11/11, twice (run 48111877067 and again in
+run 48105302100, both on the first attempt).
 
 ## Handoff
 
 State: branch `agent/batam-map`, draft pull request 23, the game at `5cb2db5` (2,829,052 bytes), the
 checks at `0050cb8`, docs one commit later. Nothing is merged; the released address serves the city only.
 
-1. Run 48105302100 (every suite at `6a9059c`, the same game bytes) waited for GitHub's Macs behind another
-   chat's run (48103651475, branch `agent/look-test`, not to be cancelled). Read how it ended before
-   anything is merged: city, touch, gates, the pass line (`batam`, checks 4 and 6), physics, paid runs,
-   place search, pace, thrill, harbor, radio, havoc, chase. If it was cancelled or timed out, start it
-   again (an empty commit on the branch without `[skip ci]`, or `gh workflow run` with `only`).
+1. The older suites for this build (the game's bytes of `5cb2db5`). On a GitHub Mac, passed: the pass
+   line 5 of 6 with check 5 not run (115 fps against 109 for the build before, runs 48105302100 and
+   48117590359), place search 12 of 12, physics 11 of 11 (run 48120088666), paid runs 7 of 7 (run
+   48124949078 and 48105302100), smoke, pace, havoc, radio, thrill, chase, gates (run 48105302100).
+   **Not run: city, touch, harbor.** GitHub gave those jobs up twice ("not acquired by Runner of type
+   hosted", its macOS computers were short); a third try (`gh run rerun 48105302100 --failed`) was waiting
+   at 18:47 UTC. `src/03b-touch.js` was changed in this run, so touch has to be green before a merge:
+   read the run, and if it was given up again, `gh run rerun 48105302100 --repo juw12/neon-coast --failed`.
+   The jobs of the old release (v2.1.0: chase, smoke, gates, touch) are red on what 2.2 added and are not
+   this build. The Windows computer with `NEON_PATIENCE=4` (run 48113737830) read 9 of 11 and 6 of 11 and
+   ran out of its hour: the resume suite needs the Mac.
 2. Juwen installs it on his phone and his PC from <https://neon-coast-batam.pages.dev/>, plays, pauses,
    comes back, creates an account on one and signs in on the other. Whether **Install the app** shows in
    his browser is not known: a headless Chrome never offers installing.
@@ -1665,6 +1672,7 @@ checks at `0050cb8`, docs one commit later. Nothing is merged; the released addr
    a wrapper would load.
 7. After a merge and a release, the released address has to serve Batam as well, and the preview address
    and the worker's list of allowed origins follow.
-8. `havoc` on the slow computer read 46 of 47 three times in run 48105302100 (a bin hit at 15 m/s kept
-   0.95 of its speed, the check asks for more than 0.96). The city code is not changed by this run, the
+8. `havoc` on the slow computer read 46 of 47 in both tries of run 48105302100, three attempts each (a
+   bin hit at 15 m/s kept 0.95 and 0.96 of its speed, the check asks for more than 0.96); on the Mac the
+   suite passed. The city code is not changed by this run, the
    same job passed in 48079609792 and failed in 48074825198; it is not a required job. Not looked into.
