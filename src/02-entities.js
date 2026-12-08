@@ -369,6 +369,7 @@ function buildCar(type, colorHex) {
 
 function addVehicle(type, x, z, h, driver, colorHex) {
   const t = VEHICLE_TYPES[type];
+  let paint = colorHex;             // kept on the vehicle: the Batam map puts you back in a car of the same colour
   const v = {
     type, t, x, z, h,
     vx: 0, vz: 0, vf: 0, slip: 0, steer: 0,
@@ -379,8 +380,9 @@ function addVehicle(type, x, z, h, driver, colorHex) {
     y: 0, vy: 0, air: false, airT: 0, climb: 0, onRamp: -1, jump: null, tilt: 0, spin: 0, stun: 0, shoved: 0,
     input: { thr: 0, st: 0 },
     ai: { d: 0, ti: 0, tj: 0, nd: -1, stuck: 0, rev: 0, block: 0, cruise: rand(10, 15), los: 0, direct: false, wasDirect: false, fire: 1, cx: 0, cz: 0, want: 0 },
-    mesh: buildCar(type, colorHex || pick(t.colors)),
+    mesh: buildCar(type, paint || (paint = pick(t.colors))),
   };
+  v.paint = paint;
   v.mesh.position.set(x, 0, z);
   v.mesh.rotation.order = 'YXZ';         // nose up and down (ramps, flight) in the car's own frame
   v.mesh.rotation.y = h;
