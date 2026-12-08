@@ -19,6 +19,8 @@ Settings (environment):
   BATAM_OLD       path of the build to compare the frame rate with (default: NeonCoast.html of origin/main)
   BATAM_JUDGE     skip, or a command with {prompt} and {files} in it; default: the first of claude, codex,
                   gemini, opencode that is installed. Without a judge check 5 says NOT RUN, which is not a pass.
+                  test/batam_judge.py is such a command: a vision model of GitHub Models, one picture a request.
+  BATAM_JUDGE_NAME  what the report calls the judge of BATAM_JUDGE
   NEON_WINDOW, NEON_CHROME_ARGS, NEON_FPS_UNCAPPED as in the other suites.
 """
 import gzip
@@ -530,7 +532,7 @@ def judge_command():
     if given == "skip":
         return None, "BATAM_JUDGE=skip"
     if given:
-        return given, "BATAM_JUDGE"
+        return given, os.environ.get("BATAM_JUDGE_NAME", "the command in BATAM_JUDGE")
     for name, template in (
         ("claude", 'claude -p "{prompt}" --allowedTools Read'),
         ("codex", 'codex exec --skip-git-repo-check "{prompt}"'),
