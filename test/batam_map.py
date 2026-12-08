@@ -306,7 +306,7 @@ SLIP_LIST = [("okarina", "Ocarina"), ("ocarnia", "Ocarina"), ("ocrina", "Ocarina
 KIND_LIST = [("mosque", "mosque"), ("masjid", "mosque"), ("hospital", "hospital"), ("rumah sakit", "hospital"), ("mall", "mall"),
              ("park", "park"), ("taman", "park"), ("sight", "sight"), ("ferry", "ferry")]
 
-SLIPS = """([list]) => {
+SLIPS = """(list) => {
     const B = NEON.batam;
     const rows = list.map(([typed, meant]) => {
         const found = B.placeSearch(typed);
@@ -317,7 +317,7 @@ SLIPS = """([list]) => {
     return { rows, none, exactLoose: B.places.loose };
 }"""
 
-KINDS = """([list]) => {
+KINDS = """(list) => {
     const B = NEON.batam, p = NEON.player, here = p.car ? [p.car.x, p.car.z] : [p.x, p.z];
     return list.map(([word, kind]) => {
         const top = B.placeSearch(word).slice(0, 10);
