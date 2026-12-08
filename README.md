@@ -195,14 +195,16 @@ What these numbers do not say:
 
 - Nobody has played, installed or signed in: not Juwen, not on a real phone. Every figure is a script in
   a headless Chrome on a GitHub Mac.
-- The older suites for this build, on GitHub's Macs (the game's bytes are those of `5cb2db5`): the pass
-  line 5 of 6 with check 5 not run as before (115 fps on the emulated phone against 109 for the build
-  before; opens with the network off, 0 requests; run 48117590359), place search 12 of 12, physics 11 of
-  11 (run 48120088666), paid runs 7 of 7 (run 48124949078), touch 10 of 10, and smoke, city, pace, havoc,
-  radio, thrill, chase and gates passed, each on the first attempt where a count is given (run
-  48105302100, which took four tries: GitHub kept giving jobs up for want of a Mac, "not acquired by
-  Runner of type hosted"). **harbor has not run for this build**: it was given up four times, and a
-  fifth try was waiting when this was written. The harbor's code was not changed by this work.
+- The older suites for this build, on GitHub's Macs (the game's bytes are those of `5cb2db5`), all passed:
+  the pass line 5 of 6 with check 5 not run as before (115 fps on the emulated phone against 109 for the
+  build before; opens with the network off, 0 requests; run 48117590359), place search 12 of 12, physics
+  11 of 11 (run 48120088666), paid runs 7 of 7 (run 48124949078), touch 10 of 10, and smoke, city, harbor,
+  pace, havoc, radio, thrill, chase and gates, each on the first attempt where a count is given (run
+  48105302100). That run took six tries over three and a half hours, because GitHub kept giving jobs up
+  for want of a Mac ("not acquired by Runner of type hosted"), and it still reads "cancelled": four jobs
+  of the old release (v2.1.0, there to compare with) were given up in the last try. The run is at
+  `6a9059c`; the commits after it change text only and start no suites, so the pull request's newest
+  commit shows no checks of its own.
 - `havoc` on the slow computer (not a required job) read 46 of 47 twice, three attempts each: a bin hit
   at 15 m/s left the car 0.95 and 0.96 of its speed where the check asks for more than 0.96. On the Mac
   the same suite passed. The city's code was not changed here; not looked into.

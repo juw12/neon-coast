@@ -1637,8 +1637,8 @@ PC as expected, the throwaway account deleted) and the preview app at <https://n
 (fetched after the last change of the game: 2,829,052 bytes, the build byte for byte; manifest, service
 worker `neon-coast-batam-6a9059c` and four icons answer).
 
-stop: after round 1 (2026-12-08), blocked on GitHub's Mac computers for one of the older suites (harbor),
-and on Juwen for the rest. Best score 7.0 (round 1), council-judged (3 judges), under DONE_SCORE 8.5; the gain was 2.8. The
+stop: after round 1 (2026-12-08), on what is left: it needs Juwen (a person on a real phone and PC) or a
+change of design. Best score 7.0 (round 1), council-judged (3 judges), under DONE_SCORE 8.5; the gain was 2.8. The
 three fixes the judges name are a person on a real phone and PC (Juwen), saves encrypted end to end and a
 merge for two devices playing at once; the last two change the design (see the handoff) and were not
 started. Gates of this run: R1 to R11 11/11, twice (run 48111877067 and again in
@@ -1653,11 +1653,13 @@ checks at `0050cb8`, docs one commit later. Nothing is merged; the released addr
    line 5 of 6 with check 5 not run (115 fps against 109 for the build before, runs 48105302100 and
    48117590359), place search 12 of 12, physics 11 of 11 (run 48120088666), paid runs 7 of 7 (run
    48124949078 and 48105302100), smoke, pace, havoc, radio, thrill, chase, gates (run 48105302100).
-   City passed in the third try of that run and touch 10 of 10 in the fourth (`src/03b-touch.js` was
-   changed in this run). **Not run: harbor.** GitHub gave that job up four times ("not acquired by
-   Runner of type hosted", its macOS computers were short); a fifth try was waiting at 19:44 UTC. Read
-   the run; if it was given up again: `gh run rerun --repo juw12/neon-coast --job <the id of the harbor job>`
-   (one job alone gets a Mac sooner than the fourteen of `--failed`).
+   City passed in the third try of that run, touch 10 of 10 in the fourth (`src/03b-touch.js` was
+   changed in this run) and harbor in the sixth, each a job that GitHub had given up for want of a Mac
+   ("not acquired by Runner of type hosted"). So every job of this build on a Mac is green; the run
+   itself reads "cancelled" because four jobs of the old release were given up in its last try. It is
+   at `6a9059c`; the docs commits after it start no suites, so the newest commit of the pull request has
+   no checks of its own: before a merge, one full run on the commit to be merged.
+   One job alone gets a Mac sooner than fourteen: `gh run rerun --repo juw12/neon-coast --job <id>`.
    The jobs of the old release (v2.1.0: chase, smoke, gates, touch) are red on what 2.2 added and are not
    this build. The Windows computer with `NEON_PATIENCE=4` (run 48113737830) read 9 of 11 and 6 of 11 and
    ran out of its hour: the resume suite needs the Mac.
