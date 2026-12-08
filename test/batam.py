@@ -294,7 +294,7 @@ def plan_followed(plan, samples, spacing=5.0):
             marks.append((ax + (bx - ax) * t, az + (bz - az) * t, piece / steps))
         length += piece
     passed = 0.0
-    gap = longest_gap = head_gap = 0.0
+    gap = longest_gap = inner_gap = head_gap = 0.0
     at_head = True
     for x, z, share in marks:
         cx, cz = int(x // cell), int(z // cell)
@@ -302,6 +302,8 @@ def plan_followed(plan, samples, spacing=5.0):
                    for i in (cx - 1, cx, cx + 1) for j in (cz - 1, cz, cz + 1) for px, pz in seen.get((i, j), ()))
         if near:
             passed += share
+            if not at_head:
+                inner_gap = max(inner_gap, gap)      # a stretch missed with driven road before and after it
             gap = 0.0
             at_head = False
         else:
@@ -310,7 +312,7 @@ def plan_followed(plan, samples, spacing=5.0):
             if at_head:
                 head_gap = gap
     return {"length": length, "share": passed / length if length else 0.0, "longest_gap": longest_gap,
-            "head_gap": head_gap, "tail_gap": gap}
+            "head_gap": head_gap, "tail_gap": gap, "inner_gap": inner_gap}
 
 
 def edge_direction(edge, x, z):
@@ -391,6 +393,7 @@ def check_drive(browser):
         "planned_km_from_its_points": round(followed["length"] / 1000, 2),
         "plan_followed_percent": round(followed["share"] * 100, 1), "plan_longest_stretch_missed_m": round(followed["longest_gap"]),
         "plan_first_metres_missed": round(followed["head_gap"]), "plan_last_metres_missed": round(followed["tail_gap"]),
+        "plan_longest_stretch_missed_before_the_end_m": round(followed["inner_gap"]),
         "longest_step_between_samples_m": round(longest_step, 1),
         "game_minutes": round(seconds / 60, 1), "mean_kmh": round(driven / seconds * 3.6, 1) if seconds else 0,
         "samples": len(samples), "outside_map": outside, "centre_off_tarmac": off_centre, "any_corner_off_tarmac": off_any_wheel,
@@ -411,8 +414,10 @@ def check_drive(browser):
           f"{'arrived' if last['arrived'] else 'did NOT arrive'} {end_distance:.0f} m from the bridge's position, on "
           f"{(last['road'] or {}).get('name') or 'no road'}{' (a bridge)' if last['road'] and last['road']['bridge'] else ''}; "
           f"{driven / 1000:.1f} km in {seconds / 60:.1f} game minutes ({driven / max(seconds, 1) * 3.6:.0f} km/h), traffic {'on' if TRAFFIC else 'off'}; "
-          f"{followed['share'] * 100:.1f}% of the planned {followed['length'] / 1000:.2f} km passed within {FOLLOW_WITHIN:.0f} m "
-          f"(longest stretch missed {followed['longest_gap']:.0f} m), longest step between two samples {longest_step:.1f} m; "
+          f"{followed['share'] * 100:.1f}% of the planned {followed['length'] / 1000:.2f} km passed within {FOLLOW_WITHIN:.0f} m: "
+          f"not passed are the first {followed['head_gap']:.0f} m, the last {followed['tail_gap']:.0f} m (the game ends the trip "
+          f"22 m from the target, the plan runs on to the target's own carriageway) and at most {followed['inner_gap']:.0f} m "
+          f"in one stretch between; longest step between two samples {longest_step:.1f} m; "
           f"of {n} samples: {outside} outside the map, {off_centre} with the car's middle off the tarmac "
           f"({off_any_wheel} with a corner of the car over the edge), {wrong_side} right of the centre line on a two-way road, "
           f"{against} against a one-way road; car health {last['hp']:.0f}/100"

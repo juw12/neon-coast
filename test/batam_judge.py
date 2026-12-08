@@ -13,15 +13,48 @@ import base64
 import gzip
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 URL = "https://models.github.ai/inference/chat/completions"
 MODEL = os.environ.get("BATAM_JUDGE_MODEL", "openai/gpt-4.1")
 TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def ask_with_curl(data, headers, picture):
+    """The same request through curl, when Python's own came back as something else."""
+    if not shutil.which("curl"):
+        print(f"{picture.name} -> no answer (and no curl to ask again with)", file=sys.stderr)
+        return None
+    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as handle:
+        handle.write(data)
+    command = ["curl", "-sS", "-i", "--max-time", "120", "-X", "POST", URL, "--data-binary", "@" + handle.name]
+    for name, value in headers.items():
+        command += ["-H", f"{name}: {value}"]
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    os.unlink(handle.name)
+    head, _, text = done.stdout.replace("\r\n", "\n").rpartition("\n\n")
+    try:
+        return json.loads(text)["choices"][0]["message"]["content"] or ""
+    except (ValueError, KeyError, IndexError, TypeError):
+        shown = "\n".join(line for line in head.splitlines() if not line.lower().startswith(("authorization", "set-cookie")))
+        print(f"{picture.name} -> no answer through curl either: {shown[:700]!r} body {text[:300]!r} {done.stderr[:200]!r}", file=sys.stderr)
+        return None
 
 
 def ask(question, picture):
@@ -40,16 +73,20 @@ def ask(question, picture):
             ],
         }],
     }
-    request = urllib.request.Request(URL, data=json.dumps(body).encode("utf-8"), headers={
+    data = json.dumps(body).encode("utf-8")
+    headers = {
         "Authorization": "Bearer " + TOKEN,
         "Content-Type": "application/json",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "neon-coast-batam-judge",
-    })
-    for attempt in range(4):
+    }
+    url = URL
+    hops = 0
+    for attempt in range(6):
         try:
-            with urllib.request.urlopen(request, timeout=120) as response:
+            request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with OPENER.open(request, timeout=120) as response:
                 raw = response.read()
                 kind = f"HTTP {response.status}, {response.headers.get('content-type')}, {response.headers.get('content-encoding')}"
             if raw[:2] == b"\x1f\x8b":
@@ -58,10 +95,17 @@ def ask(question, picture):
                 reply = json.loads(raw.decode("utf-8"))
                 return reply["choices"][0]["message"]["content"] or ""
             except (ValueError, KeyError, IndexError, TypeError):
-                print(f"{picture.name} -> no answer: {kind}, {len(raw)} bytes that are not a chat reply: {raw[:300]!r}", file=sys.stderr)
-                return None
+                print(f"{picture.name}: {kind} from {url}, {len(raw)} bytes that are not a chat reply: {raw[:300]!r}", file=sys.stderr)
+                return ask_with_curl(data, headers, picture)
         except urllib.error.HTTPError as error:
             text = error.read().decode("utf-8", "replace")[:300]
+            moved = error.headers.get("location")
+            if error.code in (301, 302, 303, 307, 308) and moved and hops < 3:
+                # asked again as a POST with its picture: urllib would turn it into a GET
+                print(f"{picture.name}: HTTP {error.code}, sent on to {moved}", file=sys.stderr)
+                url = urllib.parse.urljoin(url, moved)
+                hops += 1
+                continue
             wait = error.headers.get("retry-after")
             if error.code == 429 and attempt < 3 and wait and wait.isdigit() and int(wait) <= 90:
                 time.sleep(int(wait) + 1)
