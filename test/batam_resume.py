@@ -9,10 +9,12 @@ device. It changes none of the older suites.
  R1  a browser that never saw the game: no Continue, "Drive Batam", a "Sign in" button, and not one request
      leaves the file
  R2  while playing, the spot is noted at least every 6 s of game time (the game: 5) and on pause: where, in what, its paint, the time
-     of day, the destination the player chose
- R3  reload, "Continue . <road>": on the same motorbike within 3 m, same heading, same time of day, Ocarina
-     still the destination with a route, traffic around. The control: a plain start is at the ferry terminal.
- R4  stopped on foot: back on foot at the spot, a red motorbike at the kerb
+     of day, the destination the player chose. The spot is chosen by a rule, not by a landmark: the named main
+     road (trunk, primary or secondary, no bridge) nearest the ferry terminal among those at least 3 km from it.
+ R3  reload, "Continue . <road>" with the name of the road at that spot as the map has it: on the same motorbike
+     within 3 m, same heading, same time of day, Ocarina still the destination with a route, traffic around.
+     The control: a plain start is at the ferry terminal.
+ R4  stopped on foot: the button names the road there, back on foot at the spot, a red motorbike at the kerb
  R5  "Start at the ferry terminal" still starts there and takes no cash away; nothing was asked of the network
      in all of R1 to R5
  R6  seven saves that are wrong (a word, figures that are no numbers, a million kilometres away, in the sea, a
@@ -170,6 +172,15 @@ def shot(page, name):
         print(f"        (no picture {name}: {type(err).__name__})", flush=True)
 
 
+def says_where(label, stopped):
+    """The Continue button names the road the player stopped on, read from the map at that spot (not from the
+    note the game wrote); where that road has no name it says "near" a district."""
+    if not label.startswith("Continue \u00b7 "):
+        return False
+    place = label[len("Continue \u00b7 "):]
+    return place == stopped["here"][:60] if stopped["here"] else place.startswith("near ")
+
+
 # what the game says about itself, in one go
 LOOK = """() => {
     const B = NEON.batam, p = NEON.player, car = p.car, a = NEON.account.state;
@@ -180,12 +191,13 @@ LOOK = """() => {
     const blip = NEON.mission.blip;
     const x = car ? car.x : p.x, z = car ? car.z : p.z;
     const road = B.roadAt(x, z, 320);
+    const under = B.roadAt(x, z, 14);          // the rule of the name on the screen: a road within 14 m that has a name
     const panel = document.querySelector('#title .panel');
     return {
         state: NEON.state, x, z, h: car ? car.h : p.h, ride: car ? car.type : '', paint: car ? car.paint || '' : '', hp: p.hp,
         tod: B.resume.tod, money: NEON.save.money, blip: blip ? [blip[0], blip[1]] : null, name: B.nav.name, route: NEON.route.length,
         vehicles: NEON.vehicles.length, walkers: NEON.peds.length, clock: NEON.clock, home: [B.home.x, B.home.z],
-        road: road ? { d: road.d, half: road.half, name: road.name } : null,
+        road: road ? { d: road.d, half: road.half, name: road.name } : null, here: under && under.name ? under.name : '',
         bikes: NEON.vehicles.filter(v => v !== car && v.type === 'bike' && v.paint === '#c8102e').map(v => Math.hypot(v.x - x, v.z - z)).sort((m, n) => m - n).slice(0, 1),
         cont: shown('btn-continue'), contText: el('btn-continue').textContent, newText: el('btn-new').textContent,
         accText: el('btn-account').textContent, accShown: shown('btn-account'), newOff: el('btn-new').disabled,
@@ -250,9 +262,27 @@ def check_resume(browser):
           f"{first['accText']!r}; {len(asked)} requests left the file ({plain['acc']['requests']} counted by the game); the title "
           f"{'fits' if first['fits'] else 'does NOT fit'} 1280 x 720; a plain start is {from_home:.0f} m from the ferry terminal's road, {plain['vehicles']} vehicles around")
 
-    # R2: on a motorbike at the Batu Ampar port (the Great Mosque is only 530 m from the ferry terminal,
-    # too near to tell "back where you stopped" from "back at the start"), in the evening, on the way to Ocarina
+    # R2: on a motorbike, in the evening, on the way to Ocarina. Where: twice this check chose a landmark and twice
+    # the landmark was the fault (the Great Mosque is 530 m from the ferry terminal, too near to tell "back where
+    # you stopped" from "back at the start"; the port has service roads only, and the game runs no traffic on
+    # those, in play either). So the spot comes from a rule: of the points test/batam.py also samples, those on a
+    # named trunk, primary or secondary road that is no bridge and at least 3 km from the ferry terminal; the
+    # nearest of them. The limits of R3 (1,000 m from the terminal, 5 vehicles around) are as they were.
     marks = page.evaluate("() => { const m = NEON.batam.map.landmarks, out = {}; for (const k in m) out[k] = { x: m[k].x, z: m[k].z }; return out; }")
+    main_road = page.evaluate(
+        """() => {
+            const B = NEON.batam;
+            let best = null, least = Infinity;
+            for (const [x, z, e] of B.sample(6000, 3)) {
+                const road = B.edge(e);
+                const d = Math.hypot(x - B.home.x, z - B.home.z);
+                if (road.cls > 2 || road.bridge || !road.name || d < 3000) continue;
+                if (d < least) { least = d; best = { x, z, name: road.name, cls: road.cls, metres: d }; }
+            }
+            return best;
+        }""")
+    if not main_road:
+        raise RuntimeError("no named main road at least 3 km from the ferry terminal among 6000 sampled points")
     seen = page.evaluate(
         """async (spot) => {
             const B = NEON.batam;
@@ -270,7 +300,8 @@ def check_resume(browser):
                 if (now && (!last || now.at !== last.at)) { notes.push([NEON.clock, now.at]); last = now; }
             }
             return { put, went, notes, every: B.resume.cfg.every, wall: (performance.now() - began) / 1000 };
-        }""", marks["port"])
+        }""", main_road)
+    before_pause = page.evaluate("() => NEON.vehicles.length")
     page.evaluate("() => NEON.pause()")
     paused = page.evaluate(LOOK)
     note = paused["note"] or {}
@@ -280,14 +311,17 @@ def check_resume(browser):
           and paused["state"] == "paused" and note.get("ride") == "bike" and re.fullmatch(r"#[0-9a-f]{6}", str(note.get("paint", ""))) is not None
           and apart((note.get("x", 1e9), note.get("z", 1e9)), xz(paused)) <= 0.2 and abs(note.get("tod", -9) - paused["tod"]) <= 0.02
           and 19.5 <= paused["tod"] < 20.5 and to[2] == WANTED and paused["blip"] is not None and apart(to, paused["blip"]) <= 1.0
-          and apart(xz(paused), paused["home"]) >= FAR and paused["money"] == plain["money"] + 345 and paused["storedMoney"] == paused["money"])
+          and apart(xz(paused), paused["home"]) >= FAR and paused["money"] == plain["money"] + 345 and paused["storedMoney"] == paused["money"]
+          and note.get("road") == paused["here"])
     numbers["note"] = {"game_seconds_between_notes": [round(g, 2) for g in gaps], "note": note, "vehicle": paused["ride"], "paint": paused["paint"],
+                       "road_on_the_map_there": paused["here"], "chosen_by_rule": main_road, "vehicles_before_the_pause": before_pause,
                        "metres_from_the_ferry_road": round(apart(xz(paused), paused["home"])), "hour": round(paused["tod"], 3), "cash": paused["money"]}
     check(2, "the spot is noted while playing and on pause", ok,
           f"notes {', '.join(f'{g:.2f}' for g in gaps) or 'NOT SEEN'} s of game time apart (limit {NOTE_WITHIN:.0f}; the game's setting: {seen['every']}); on pause the note says "
           f"{note.get('ride') or 'on foot'} {note.get('paint')}, {apart((note.get('x', 1e9), note.get('z', 1e9)), xz(paused)):.2f} m from where the motorbike stands, "
-          f"hour {note.get('tod')} (the game: {paused['tod']:.2f}), to {to[2]!r}, on {note.get('road') or 'a road with no name'}; "
-          f"{apart(xz(paused), paused['home']):.0f} m from the ferry terminal; cash ${paused['money']}")
+          f"hour {note.get('tod')} (the game: {paused['tod']:.2f}), to {to[2]!r}, on {note.get('road') or 'a road with no name'} "
+          f"(the map there: {paused['here'] or 'no name'}; the rule chose {main_road['name']}, class {main_road['cls']}); "
+          f"{apart(xz(paused), paused['home']):.0f} m from the ferry terminal, {before_pause} vehicles around before the pause; cash ${paused['money']}")
 
     # R3: the page is opened again
     to_title(page, reload=True)
@@ -298,7 +332,7 @@ def check_resume(browser):
     page.wait_for_timeout(1500)
     later = page.evaluate(LOOK)
     label = title["contText"]
-    said_where = (note.get("road") in label) if note.get("road") else ("near " in label)
+    said_where = says_where(label, paused)
     off = apart(xz(back), (note.get("x", 1e9), note.get("z", 1e9)))
     ok = (title["cont"] and label.startswith("Continue \u00b7 ") and said_where and title["newText"] == "Start at the ferry terminal"
           and back["ride"] == "bike" and back["paint"] == note.get("paint") and off <= BACK_WITHIN and turn(back["h"], note.get("h", 9)) <= HEADING_WITHIN
@@ -339,12 +373,14 @@ def check_resume(browser):
     off = apart(xz(foot), xz(spot))
     kerb = foot["bikes"][0] if foot["bikes"] else None
     ok = (foot_note.get("ride") == "" and apart((foot_note.get("x", 1e9), foot_note.get("z", 1e9)), xz(spot)) <= 0.2 and foot_title["cont"]
+          and says_where(foot_title["contText"], walked)
           and foot["ride"] == "" and off <= BACK_WITHIN and kerb is not None and kerb <= KERB and foot["name"] == WANTED and foot["money"] == paused["money"]
           and apart(xz(spot), xz(note)) > 200)
-    numbers["on_foot"] = {"button": foot_title["contText"], "metres_from_the_spot": round(off, 2), "metres_to_the_red_motorbike": None if kerb is None else round(kerb, 1),
+    numbers["on_foot"] = {"button": foot_title["contText"], "road_on_the_map_there": walked["here"], "metres_from_the_spot": round(off, 2), "metres_to_the_red_motorbike": None if kerb is None else round(kerb, 1),
                           "metres_from_the_spot_of_R3": round(apart(xz(spot), xz(note))), "destination": foot["name"]}
     check(4, "stopped on foot: back on foot at the spot, a red motorbike at the kerb", ok,
-          f"the button says {foot_title['contText']!r}; back {'on foot' if foot['ride'] == '' else 'IN A ' + foot['ride']} {off:.2f} m from the spot (limit {BACK_WITHIN:.0f}), "
+          f"the button says {foot_title['contText']!r} (the map there: {walked['here'] or 'no name'}); "
+          f"back {'on foot' if foot['ride'] == '' else 'IN A ' + foot['ride']} {off:.2f} m from the spot (limit {BACK_WITHIN:.0f}), "
           f"{apart(xz(spot), xz(note)):.0f} m from where R3 was; the red motorbike is "
           f"{'NOT THERE' if kerb is None else f'{kerb:.1f} m away'} (limit {KERB:.0f}); destination {foot['name']!r}")
 
@@ -757,7 +793,7 @@ def check_app(browser):
     elsewhere = [url for url in outside(log) if not url.startswith(base)]
     ok = (same and where == "/batam/#batam" and manifest.get("name") == "Neon Coast Batam" and starts_on == base + "batam/#batam"
           and sizes == expected and len(sizes) >= 4 and apart(xz(stop), stop["home"]) >= FAR
-          and title["cont"] and title["contText"].startswith("Continue \u00b7 ") and back["state"] == "play" and back["ride"] == "bike"
+          and title["cont"] and says_where(title["contText"], stop) and back["state"] == "play" and back["ride"] == "bike"
           and off <= BACK_WITHIN and not elsewhere)
     numbers["preview_app"] = {"game_is_the_build_byte_for_byte": same, "start_page_opens": where, "app_name": manifest.get("name"), "starts_on": starts_on.replace(base, "/"),
                               "icons": sizes, "button_with_the_network_off": title["contText"], "metres_from_the_spot": round(off, 2), "vehicle": back["ride"],
@@ -765,7 +801,7 @@ def check_app(browser):
     check(11, "the preview folder as an app: found, named, and after one visit it opens with the network off and goes on", ok,
           f"the game in the folder is {'the build byte for byte' if same else 'NOT the build'}; the start page opens {where}; the manifest names it {manifest.get('name')!r}, "
           f"starting on {starts_on.replace(base, '/')}, icons {', '.join(sizes)}; with the network off and the server gone that address opens, the button says "
-          f"{title['contText']!r}, Continue puts the phone on a {back['ride'] or 'NO VEHICLE'} {off:.2f} m from where it stopped (limit {BACK_WITHIN:.0f}); "
+          f"{title['contText']!r} (the map there: {stop['here'] or 'no name'}), Continue puts the phone on a {back['ride'] or 'NO VEHICLE'} {off:.2f} m from where it stopped (limit {BACK_WITHIN:.0f}); "
           f"{len(elsewhere)} requests went to another address")
     phone.context.close()
 
