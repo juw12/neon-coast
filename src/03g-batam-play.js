@@ -645,6 +645,8 @@ function bDrawMap() {
   };
   for (const [key, letter] of B_MARKS) blip(m.landmarks[key].x, m.landmarks[key].z, '#ffd166', letter, false);
   if (player.lastCar && player.lastCar !== player.car && !player.lastCar.dead) blip(player.lastCar.x, player.lastCar.z, '#e8e8e8', '', false);
+  const jobAt = bJobMark();          // the job on offer, or where the one under way ends (part 6)
+  if (jobAt) blip(jobAt[0], jobAt[1], '#5dff8f', '$', true);
   if (mission.blip) blip(mission.blip[0], mission.blip[1], '#3fe0ff', '', true);
   blip(px, pz - 40000, '#ffffff', 'N', true);
   const heading = player.car ? player.car.h : player.h;
@@ -751,6 +753,8 @@ function bDrawBigMap() {
       if (place.kind !== 'landmark') dot(place.x, place.z, n === bPlaces.sel ? '#3fe0ff' : '#ffffff', '', n === bPlaces.sel ? 6 : 3.5);
     });
   }
+  const jobAt = bJobMark();
+  if (jobAt) dot(jobAt[0], jobAt[1], '#5dff8f', '$', 10);
   if (mission.blip) dot(mission.blip[0], mission.blip[1], '#3fe0ff', '', 7);
   const [px, pz] = focus();
   const heading = player.car ? player.car.h : player.h;
