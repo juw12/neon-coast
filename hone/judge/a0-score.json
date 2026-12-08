@@ -1,0 +1,137 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.3,
+    "C2": 0.3,
+    "C3": 0.2,
+    "C4": 0.2
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 4.0,
+        "C3": 4.0,
+        "C4": 5.0
+      },
+      "evidence": {
+        "C1": "Every start is at the Batam Centre ferry terminal... Where the player is... are **not** kept.",
+        "C2": "There is no account. A save lives in one browser on one device",
+        "C3": "has **no address** where it can be opened or installed",
+        "C4": "No check measures any of this"
+      },
+      "fixes": [
+        "Implement Continue functionality to restore location, vehicle, and time for Batam map",
+        "Deploy Batam map to a public URL with PWA manifest for installation",
+        "Add automated checks measuring save state persistence and restoration"
+      ],
+      "total": 4.2,
+      "seconds": 15.8
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 4.0,
+        "C3": 3.0,
+        "C4": 5.0
+      },
+      "evidence": {
+        "C1": "every start is at the Batam Centre ferry terminal at 09:30 with a grey car and a red motorbike. The Continue button is hidden on this map. Where the player is, his vehicle, the time of day and his destination are not kept.",
+        "C2": "There is no account. A save lives in one browser on one device; a second device starts from nothing.",
+        "C3": "the Batam map is on the unmerged branch and has no address where it can be opened or installed. To play it, the file has to be downloaded from the branch. No APK, no Windows program, not in a store.",
+        "C4": "No check measures any of this. None of them [existing checks] is about coming back, signing in or installing. Nobody has played the Batam map, the maker's own scripted drivers aside. No real phone has been used."
+      },
+      "fixes": [
+        "Add a Continue button on the Batam map that restores position, vehicle, time of day and destination, and add a browser-measured check that a broken or off-road save still starts the game.",
+        "Publish the Batam map at a real, reachable address with a manifest, service worker and icons so it can be installed to a home screen or desktop and opened offline after one visit.",
+        "Add automated checks (run by CI, not graded by the maker) that measure coming back, signing-in behavior and installability, and have an outside person try the main path on a real phone."
+      ],
+      "total": 4.0,
+      "seconds": 10.4
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 4.0,
+        "C3": 4.0,
+        "C4": 5.0
+      },
+      "evidence": {
+        "C1": "Matches the level-4 anchor only: 'every start is at the Batam Centre ferry terminal' and 'Where the player is, his vehicle, the time of day and his destination are not kept'; 'The Continue button is hidden on this map' and even the city map's Continue 'always starts at Sol Beach'; 'No check measures any of this.'",
+        "C2": "'There is no account. A save lives in one browser on one device; a second device starts from nothing.' The only level-7 sub-condition met is '0 requests outside the file, run 48079609792'; no create/sign-in/sign-out/recovery or cross-browser save transfer exists.",
+        "C3": "For the map under review: 'the Batam map is on the unmerged branch and has no address where it can be opened or installed. To play it, the file has to be downloaded from the branch'; the installable release URL 'serves the city only'; 'No APK, no Windows program, not in a store.'",
+        "C4": "Gaps are candidly stated ('No check measures any of this', 'Nobody has played the Batam map... No real phone has been used', 'check 5 not run'), but nearly every claim lacks a number from an un-graded check; the sole measured figure (0 network requests) comes from the maker's own CI pass line."
+      },
+      "fixes": [
+        "Implement Batam-map Continue that persists and restores position, vehicle, time of day and destination, plus recovery when the save is broken or off-road, and prove it in a browser via the test/batam_resume.py R1-R10 gates (C1, w=0.30: currently Continue is hidden and 'no check measures any of this').",
+        "Build the optional account path (create, sign in, sign out, password recovery) with a measured save-transfer check from one browser to a second, while keeping zero network requests when signed out (C2, w=0.30: 'a second device starts from nothing').",
+        "Give the Batam map a public, installable address: merge/deploy the branch with manifest, icons and service worker so it installs to home screen/desktop and opens offline, verified on a real phone (C3: 'no address where it can be opened or installed')."
+      ],
+      "total": 4.2,
+      "seconds": 32.9
+    }
+  },
+  "quorum": 3,
+  "council_score": 4.2,
+  "criterion_median": {
+    "C1": 4.0,
+    "C2": 4.0,
+    "C3": 4.0,
+    "C4": 5.0
+  },
+  "criterion_spread": {
+    "C1": 0.0,
+    "C2": 0.0,
+    "C3": 1.0,
+    "C4": 0.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    4.0,
+    4.2
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Implement Continue functionality to restore location, vehicle, and time for Batam map"
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Deploy Batam map to a public URL with PWA manifest for installation"
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add automated checks measuring save state persistence and restoration"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add a Continue button on the Batam map that restores position, vehicle, time of day and destination, and add a browser-measured check that a broken or off-road save still starts the game."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Publish the Batam map at a real, reachable address with a manifest, service worker and icons so it can be installed to a home screen or desktop and opened offline after one visit."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add automated checks (run by CI, not graded by the maker) that measure coming back, signing-in behavior and installability, and have an outside person try the main path on a real phone."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Implement Batam-map Continue that persists and restores position, vehicle, time of day and destination, plus recovery when the save is broken or off-road, and prove it in a browser via the test/batam_resume.py R1-R10 gates (C1, w=0.30: currently Continue is hidden and 'no check measures any of this')."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Build the optional account path (create, sign in, sign out, password recovery) with a measured save-transfer check from one browser to a second, while keeping zero network requests when signed out (C2, w=0.30: 'a second device starts from nothing')."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Give the Batam map a public, installable address: merge/deploy the branch with manifest, icons and service worker so it installs to home screen/desktop and opens offline, verified on a real phone (C3: 'no address where it can be opened or installed')."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}
