@@ -908,8 +908,9 @@ function collideVehicles() {
       if (dist2(A.x, A.z, B.x, B.z) > 42) continue;
       if (Math.abs(A.y - B.y) > 1.3) continue;         // one of them is flying over the other
       // a car with nobody in it is lighter than one being driven: it is the one that gets shoved
-      const mA = (A.driver || A.dead ? 1 : LOOSE_MASS) * (A.t.mass || 1);
-      const mB = (B.driver || B.dead ? 1 : LOOSE_MASS) * (B.t.mass || 1);
+      // (on the Batam map a type has its real mass, and with nobody in it it is its driver lighter: t.mass, t.loose)
+      const mA = (A.driver || A.dead ? 1 : A.t.loose || LOOSE_MASS) * (A.t.mass || 1);
+      const mB = (B.driver || B.dead ? 1 : B.t.loose || LOOSE_MASS) * (B.t.mass || 1);
       for (const sa of [1, -1]) {
         for (const sb of [1, -1]) {
           const oa = A.t.len * 0.3 * sa;

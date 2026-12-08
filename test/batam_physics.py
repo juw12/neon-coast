@@ -55,6 +55,25 @@ FALL_WITHIN = 0.02
 BUILDINGS = 10
 PAST_SHORE = 5.0              # m
 
+# Added in round 3, after the rubric was frozen and after the council asked for it: stricter, not looser.
+# Every other class against its real counterpart, by the rule of the frozen gates (the maker's figure plus or
+# minus 15%). upto: the speed the figure is timed to (the patrol car is timed to 60 mph). Sources in the README.
+WITHIN = 0.15
+CLASSES = {
+    "taxi": {"upto": 100.0, "t": 12.0, "top": 170.0},      # the sedan's 1.5 litre saloon with a fare in it
+    "van": {"upto": 100.0, "t": 18.6, "top": 152.0},       # a 2.5 litre diesel van, 86 kW
+    "pickup": {"upto": 100.0, "t": 13.2, "top": 170.0},    # a 2.4 litre diesel double cab, 110 kW
+    "muscle": {"upto": 100.0, "t": 4.6, "top": 249.0},     # a 5 litre V8 coupe, 331 kW, limited
+    "sports": {"upto": 100.0, "t": 4.2, "top": 293.0},     # a 3 litre rear-engined coupe, 283 kW
+    "police": {"upto": 96.56, "t": 8.7, "top": 208.0},     # a 4.6 litre V8 patrol saloon: 8.36 to 9.01 s to 60 mph, limited to 128 to 130 mph
+}
+# Two vehicles: one driven at 15 m/s into one that stands with nobody in it. What both carry along that line
+# (mass x speed) is the same before and after within 5%, nothing comes out faster than physics allows
+# (no more energy after than before), and both are hurt.
+CRASHES = [("sedan", "van"), ("sedan", "bike"), ("pickup", "sedan")]
+CRASH_SPEED = 15.0
+MOMENTUM_WITHIN = 0.05
+
 problems = []
 rows = {}                     # gate -> {"name", "old": {...}, "new": {...}}
 
@@ -210,15 +229,15 @@ def sit(page, kind, x, z, h, speed, on, pad=False, y=0):
     return got
 
 
-def straight_line(page, site, kind, on):
-    """0-100 km/h, the top speed and 100-0 km/h on the straight stretch."""
+def straight_line(page, site, kind, on, upto=100.0):
+    """0-100 km/h (or 0 to `upto`), the top speed and 100-0 km/h on the straight stretch."""
     out = {}
     h = heading(site)
     loop = [site["x"] + site["dx"] * 15, site["z"] + site["dz"] * 15, site["len"] - 45]
     sit(page, kind, loop[0], loop[1], h, 0, on)
     page.evaluate(RUN, [30, {"space": 1}, 0])
-    got = page.evaluate(RUN, [60 * 60, {"w": 1, "above": 100 / KMH, "loop": loop}, 0])
-    out["t100"] = round(got["t"], 2) if got["vf"] >= 100 / KMH else None
+    got = page.evaluate(RUN, [60 * 60, {"w": 1, "above": upto / KMH, "loop": loop}, 0])
+    out["t100"] = round(got["t"], 2) if got["vf"] >= upto / KMH else None
     last = got["vf"]
     for _ in range(24):                       # up to four minutes more, until ten seconds add under 0.05 m/s
         got = page.evaluate(RUN, [600, {"w": 1, "loop": loop}, 0])
@@ -368,6 +387,36 @@ def into_the_sea(page, shore, on):
     return {"past": round(past, 1), "sank": round(-sank, 2), "out": not end.get("car"), "on_land": end.get("mask") == 1 or bool(end.get("road")), "state": end.get("state")}
 
 
+def every_class(page, site, on):
+    """The six classes that are not the sedan or the motorbike, on the same straight, in the built game."""
+    out = {}
+    for kind, real in CLASSES.items():
+        row = straight_line(page, site, kind, on, real["upto"])
+        mu = page.evaluate("k => NEON.batam.phys.specs[k].mu", kind)
+        row["brake_law"] = round((row["brake_from"] / KMH) ** 2 / (2 * mu * G) * 0.95, 2)      # its own tyres, less 5% for the air
+        out[kind] = row
+    return out
+
+
+def crashing(page, site, on):
+    """One vehicle driven into a standing one on the pad: speeds along the line before and after, from the game."""
+    out = []
+    for mine, other in CRASHES:
+        sit(page, mine, site["x"], site["z"], heading(site), CRASH_SPEED, on, pad=True)
+        got = page.evaluate("([kind, gap]) => NEON.batam.phys.crash(kind, gap)", [other, 14])
+        if not got:
+            out.append({"mine": mine, "other": other, "met": False})
+            continue
+        before = got["mMine"] * got["before"]
+        after = got["mMine"] * got["mine"] + got["mOther"] * got["other"]
+        out.append({"mine": mine, "other": other, "met": True, "kg": [got["mMine"], got["mOther"]],
+                    "before": round(got["before"], 2), "mine_after": round(got["mine"], 2), "other_after": round(got["other"], 2),
+                    "momentum_off": round(abs(after - before) / before, 4),
+                    "energy_left": round((got["mMine"] * got["mine"] ** 2 + got["mOther"] * got["other"] ** 2) / (got["mMine"] * got["before"] ** 2), 3),
+                    "hurt": [round(got["hurtMine"], 1), round(got["hurtOther"], 1)]})
+    return out
+
+
 def arithmetic():
     node = shutil.which("node")
     if not node:
@@ -405,6 +454,8 @@ def main():
                 ("walls", lambda: into_walls(page, sites["walls"], on, (m.get("car") or {}).get("top", 120) / KMH)),
                 ("sea", lambda: into_the_sea(page, sites["shore"], on)),
             ]
+            if on:                              # the two checks of round 3: the new model only
+                steps += [("classes", lambda: every_class(page, s, on)), ("crash", lambda: crashing(page, s, on))]
             for name, step in steps:
                 try:
                     m[name] = step()
@@ -456,6 +507,43 @@ def main():
     gate(9, "the sea is water", lambda m: (m["sea"]["past"] >= PAST_SHORE and m["sea"]["out"] and m["sea"]["on_land"] and m["sea"]["state"] == "play",
                                          f"{m['sea']['past']} m past the shore, sank {m['sea']['sank']} m, player out of the car: {m['sea']['out']}, back on land: {m['sea']['on_land']}"))
 
+    def later(number, name, verdict):
+        """A check added after the rubric was frozen: the new model only."""
+        try:
+            state, detail = verdict(measured["new"])
+        except (KeyError, TypeError) as error:
+            state, detail = False, f"not measured ({error})"
+        rows[number] = {"name": name, "old": {"state": "NOT RUN", "detail": "added in round 3, the new model only"},
+                        "new": {"state": "PASS" if state else "FAIL", "detail": detail}}
+        print(f"{rows[number]['new']['state']:<8}P{number}. {name}   {detail}", flush=True)
+
+    def classes_verdict(m):
+        good = True
+        parts = []
+        for kind, real in CLASSES.items():
+            row = m["classes"][kind]
+            fine = (row["t100"] is not None and abs(row["t100"] - real["t"]) <= WITHIN * real["t"] and abs(row["top"] - real["top"]) <= WITHIN * real["top"]
+                    and row["brake"] >= row["brake_law"] and row["brake_turned"] <= TURNED)
+            good = good and fine
+            parts.append(f"{kind}{'' if fine else ' (FAIL)'}: 0-{real['upto']:.0f} km/h {row['t100']} s (real {real['t']}), top {row['top']} km/h (real {real['top']:.0f}), "
+                         f"brakes from {row['brake_from']} km/h {row['brake']} m (its tyres allow no less than {row['brake_law']}), turned {row['brake_turned']} deg")
+        return good, "; ".join(parts)
+
+    def crash_verdict(m):
+        good = True
+        parts = []
+        for row in m["crash"]:
+            fine = row["met"] and row["momentum_off"] <= MOMENTUM_WITHIN and row["energy_left"] <= 1.0 and row["other_after"] > 0 and min(row["hurt"]) > 0
+            good = good and fine
+            parts.append(f"{row['mine']} into a standing {row['other']}: they did not meet" if not row["met"] else
+                         f"{row['mine']} ({row['kg'][0]} kg) at {row['before']} m/s into a standing {row['other']} ({row['kg'][1]} kg){'' if fine else ' (FAIL)'}: "
+                         f"{row['mine_after']} and {row['other_after']} m/s after, mass x speed {row['momentum_off'] * 100:.1f}% off ({MOMENTUM_WITHIN * 100:.0f} allowed), "
+                         f"{row['energy_left'] * 100:.0f}% of the energy left, health lost {row['hurt'][0]} and {row['hurt'][1]}")
+        return good and len(m["crash"]) == len(CRASHES), "; ".join(parts)
+
+    later(13, "every other class against its real counterpart (15%)", classes_verdict)
+    later(14, "two vehicles keep what they carry between them", crash_verdict)
+
     unique = sorted(set(problems))
     passed = sum(1 for r in rows.values() if r["new"]["state"] == "PASS")
     before = sum(1 for r in rows.values() if r["old"]["state"] == "PASS")
@@ -474,10 +562,12 @@ def main():
                   "|---|---|---|---|---|---|---|---|---|"]
         for kind, row in core.items():
             facts.append(f"| {kind} | {row['t100']} | {row['top']} | {row['brake']} ({row['brakeFrom']}) | {row['brakeWet']} | {row['latG']} | {row['brakeCamber']}, {row['brakeCamberTurned']} | {row['slide']} | {row['stopsOverLimit']} |")
-        facts += ["", "Only the sedan and the motorbike are taken from a data sheet; the other six are scaled from them by class."]
+        facts += ["", "P13 and P14 were added after the rubric was frozen (round 3) and are measured in the built game on the new model only. "
+                  "Every class has a real counterpart: mass, wheelbase, torque, power and limiter are the maker's; gear ratios, drag area, "
+                  "tyre grip and what the engine has to spin up are set so that the timed run and the top speed come out as the maker's."]
     (ROOT / "test" / "batam-physics-facts.md").write_text("\n".join(facts) + "\n", encoding="utf-8")
-    print(f"PHYSICS {passed}/9 gates (the old model: {before}/9)" + (f", {failed} failed" if failed else ""), flush=True)
-    sys.exit(1 if failed or unique or passed < 9 else 0)
+    print(f"PHYSICS {passed}/{len(rows)} gates (the old model: {before}/9 of the nine it was measured on)" + (f", {failed} failed" if failed else ""), flush=True)
+    sys.exit(1 if failed or unique or passed < len(rows) else 0)
 
 
 if __name__ == "__main__":

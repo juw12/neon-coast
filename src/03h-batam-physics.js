@@ -6,25 +6,36 @@
 // resistance, the slope of the ground it stands on, and 9.81 m/s2 when it leaves the ground.
 // Figures: sedan = a 1.5 litre small saloon (79 kW, 140 N m, 2.55 m wheelbase, about 1,100 kg kerb),
 // motorbike = a 125 cc underbone (7.4 kW, 9.3 N m, 1.235 m, about 105 kg kerb); sources in the README.
-// The other cars are scaled from those by class, not taken from a data sheet. The city keeps its old model.
+// The others have a real counterpart each as well (mass, wheelbase, torque, power, and where the maker fits one
+// the speed limiter): taxi = the same saloon with a fare in it, van = a 2.5 litre diesel van (86 kW, 294 N m,
+// 2.985 m), pickup = a 2.4 litre diesel double cab (110 kW, 400 N m, 3.085 m), muscle = a 5 litre V8 coupe
+// (331 kW, 529 N m, 2.72 m, limited to 249 km/h), sports = a 3 litre rear-engined coupe (283 kW, 450 N m,
+// 2.45 m), police = a 4.6 litre V8 patrol saloon (186 kW, 403 N m, 2.911 m, limited to 208 km/h). What no data
+// sheet gives (gear ratios, drag area, tyre grip, what the engine has to spin up) is set so that the 0-100 km/h
+// time and the top speed come out as the maker's; test/batam_physics.py holds each to 15%. The city keeps its
+// old model.
 // Everything above the line "the game around it" is plain arithmetic and also runs outside a browser.
 // =====================================================================
 const B_G = 9.81;
+const B_DRIVER_KG = 75;                // kg: a car with nobody in it weighs this much less
 const B_PHYS = { on: true, sub: 1 / 240, wall: true, pad: false };
 const B_TYRE = { B: 9, C: 1.45, slide: 0.8, spin: 0.85, abs: 0.95, absRear: 0.7 };
 // m kg with the driver, L wheelbase, fw share of the weight on the front axle, hc height of the centre of mass,
 // drive axle, tq N m at rt rpm, tk how fast the torque falls off away from rt, red line, gears, fd final drive,
 // rw wheel radius, cda drag area m2, crr rolling resistance, mu tyre on dry tarmac, bf share of the brakes in front,
 // lock the most the front wheel turns (rad), k how far past the tyres' limit a full turn of the wheel asks,
-// rider: how hard whoever sits on it steers against a turn the bars did not ask for (rad per rad/s)
+// rider: how hard whoever sits on it steers against a turn the bars did not ask for (rad per rad/s),
+// lim: the speed at which the maker's limiter cuts the engine (m/s), where the real car has one,
+// tc: the share of the driven tyres' grip the traction control lets the engine use (0.85; 1 = launch control),
+// sh: how long a change of gear takes (s)
 const B_SPECS = {
   sedan: { m: 1180, L: 2.55, fw: 0.6, hc: 0.55, drive: 'f', tq: 140, rt: 4200, tk: 0.55, red: 6300, gears: [3.55, 1.9, 1.31, 0.97, 0.78], fd: 4.06, rw: 0.3, cda: 0.72, crr: 0.012, mu: 1, bf: 0.68 },
   taxi: { m: 1250, L: 2.55, fw: 0.6, hc: 0.56, drive: 'f', tq: 140, rt: 4200, tk: 0.55, red: 6300, gears: [3.55, 1.9, 1.31, 0.97, 0.78], fd: 4.06, rw: 0.3, cda: 0.7, crr: 0.011, mu: 1, bf: 0.68 },
-  van: { m: 1750, L: 2.75, fw: 0.55, hc: 0.75, drive: 'r', tq: 190, rt: 3600, tk: 0.5, red: 5600, gears: [3.9, 2.1, 1.4, 1, 0.8], fd: 4.3, rw: 0.32, cda: 1.15, crr: 0.012, mu: 0.9, bf: 0.66 },
-  pickup: { m: 1900, L: 3, fw: 0.56, hc: 0.72, drive: 'r', tq: 340, rt: 2200, tk: 0.35, red: 4500, gears: [4.3, 2.3, 1.45, 1, 0.75], fd: 3.7, rw: 0.37, cda: 1.1, crr: 0.012, mu: 0.9, bf: 0.66 },
-  muscle: { m: 1700, L: 2.75, fw: 0.54, hc: 0.52, drive: 'r', tq: 520, rt: 4200, tk: 0.4, red: 6500, gears: [3, 1.9, 1.35, 1, 0.75], fd: 3.4, rw: 0.34, cda: 0.75, crr: 0.012, mu: 1, bf: 0.66 },
-  sports: { m: 1450, L: 2.6, fw: 0.44, hc: 0.45, drive: 'r', tq: 480, rt: 5000, tk: 0.3, red: 8000, gears: [3.2, 2.1, 1.5, 1.15, 0.92, 0.75], fd: 3.7, rw: 0.33, cda: 0.62, crr: 0.012, mu: 1.15, bf: 0.62 },
-  police: { m: 1750, L: 2.85, fw: 0.55, hc: 0.55, drive: 'r', tq: 400, rt: 4000, tk: 0.4, red: 6200, gears: [3.2, 1.9, 1.3, 1, 0.75], fd: 3.5, rw: 0.33, cda: 0.75, crr: 0.012, mu: 1, bf: 0.66 },
+  van: { m: 2000, L: 2.985, fw: 0.55, hc: 0.8, drive: 'r', tq: 294, rt: 2000, tk: 0.38, red: 4400, gears: [4.31, 2.33, 1.44, 1, 0.79], fd: 3.7, rw: 0.33, cda: 1.28, crr: 0.012, mu: 0.9, bf: 0.66 },
+  pickup: { m: 2175, L: 3.085, fw: 0.56, hc: 0.72, drive: 'r', tq: 400, rt: 1800, tk: 0.288, red: 4400, gears: [4.78, 2.42, 1.44, 1, 0.78, 0.63], fd: 3.9, rw: 0.37, cda: 1.2, crr: 0.012, mu: 0.9, bf: 0.66 },
+  muscle: { m: 1755, L: 2.72, fw: 0.54, hc: 0.52, drive: 'r', tq: 529, rt: 4600, tk: 0.537, red: 7400, gears: [3.24, 2.1, 1.42, 1, 0.81, 0.62], fd: 3.55, rw: 0.345, cda: 0.8, crr: 0.012, mu: 1.12, bf: 0.66, spin: 0.0015, tc: 1, sh: 0.3, lim: 249 / 3.6 },
+  sports: { m: 1580, L: 2.45, fw: 0.38, hc: 0.45, drive: 'r', tq: 450, rt: 3500, tk: 0.14, red: 7400, gears: [3.91, 2.29, 1.65, 1.3, 1.08, 0.88, 0.62], fd: 3.44, rw: 0.34, cda: 0.6, crr: 0.012, mu: 1.2, bf: 0.6, spin: 0.0012, tc: 1, sh: 0.2 },
+  police: { m: 1965, L: 2.911, fw: 0.55, hc: 0.56, drive: 'r', tq: 403, rt: 4000, tk: 1.5, red: 5600, gears: [2.84, 1.55, 1, 0.7], fd: 3.55, rw: 0.345, cda: 0.82, crr: 0.012, mu: 1, bf: 0.66, lim: 208 / 3.6 },
   bike: { m: 175, L: 1.235, fw: 0.47, hc: 0.6, drive: 'r', tq: 9.3, rt: 4000, tk: 0.05, red: 9000, gears: [2.5, 1.55, 1.15, 0.923], fd: 8.375, rw: 0.29, cda: 0.52, crr: 0.015, mu: 1, bf: 0.6, spin: 0.0006, rider: 2 },
 };
 for (const key in B_SPECS) {
@@ -35,6 +46,7 @@ for (const key in B_SPECS) {
   c.lock = c.lock || 0.6;
   c.k = c.k || 1.1;
   c.spin = c.spin || 0.0025;
+  c.sh = c.sh || 0.45;              // how long a change of gear takes (0.3 s of it with no drive)
   c.idle = 900;
   c.launch = Math.min(c.rt, 2600);  // the clutch slips up to here when pulling away
 }
@@ -101,7 +113,7 @@ function bPhysCore(s, c, inp, env, dt) {
     if (s.shift <= 0) {
       if (gear < c.gears.length - 1 && wheel * c.gears[gear] > c.red * 0.97) {
         gear++;
-        s.shift = 0.45;
+        s.shift = c.sh;
       } else if (gear > 0 && wheel * c.gears[gear - 1] < c.red * (drive > 0.5 ? 0.8 : 0.5)) {
         gear--;
         s.shift = 0.3;
@@ -113,7 +125,7 @@ function bPhysCore(s, c, inp, env, dt) {
   const rpm = Math.max(drive > 0 ? c.launch : c.idle, wheel * ratio);
   s.rpm = rpm;
   let Fd = 0;
-  if (drive > 0 && s.shift <= 0.15 && rpm < c.red) {
+  if (drive > 0 && s.shift <= 0.15 && rpm < c.red && !(c.lim && Math.abs(u) >= c.lim)) {
     const x = (rpm - c.rt) / c.rt;
     // 0.9: what the gearbox and the axle lose. While the car gains speed the engine also has to spin itself
     // and the wheels up, which counts for most in a low gear (the usual mass factor for a car,
@@ -148,7 +160,7 @@ function bPhysCore(s, c, inp, env, dt) {
   // traction control, as cars have had for years: the engine is held back to what the driven tyres can
   // still take forwards once they have done their share of the cornering
   const shapeD = c.drive === 'f' ? shapeF : shapeR;
-  const room = (c.drive === 'f' ? capF : capR) * B_TYRE.spin * Math.sqrt(Math.max(0.04, 1 - shapeD * shapeD));
+  const room = (c.drive === 'f' ? capF : capR) * (c.tc || B_TYRE.spin) * Math.sqrt(Math.max(0.04, 1 - shapeD * shapeD));
   s.spin = drive > 0 && Math.abs(Fd) > room;
   if (s.spin) Fd = Math.sign(Fd) * room;
   let Fxf = c.drive === 'f' ? Fd : 0;
@@ -460,7 +472,9 @@ if (BATAM) {
     out.hit = false;
   };
   for (const key in B_SPECS) {
-    if (VEHICLE_TYPES[key]) VEHICLE_TYPES[key].mass = B_SPECS[key].m / B_SPECS.sedan.m;   // a van shoves a motorbike aside, not the other way round
+    if (!VEHICLE_TYPES[key]) continue;
+    VEHICLE_TYPES[key].mass = B_SPECS[key].m / B_SPECS.sedan.m;   // a van shoves a motorbike aside, not the other way round
+    VEHICLE_TYPES[key].loose = (B_SPECS[key].m - B_DRIVER_KG) / B_SPECS[key].m;   // and a parked car is its driver lighter, not half
   }
   // what the checks read and do
   BT.phys = {
@@ -493,6 +507,25 @@ if (BATAM) {
       v.p = null;
       bLift();
       return true;
+    },
+    // The crash check: a vehicle of `kind` with nobody in it stands `gap` m ahead of the player's car, which runs
+    // into it with no pedal. Returns the speed of both along that line in the step before they touch and after it.
+    crash(kind, gap) {
+      const v = player.car;
+      if (!v) return null;
+      const fx = Math.sin(v.h);
+      const fz = Math.cos(v.h);
+      const o = addVehicle(kind, v.x + fx * gap, v.z + fz * gap, v.h, null);
+      for (let k = 0; k < 600; k++) {
+        const before = v.vx * fx + v.vz * fz;
+        const hp = v.hp;
+        update(STEP, STEP, false);
+        if (Math.hypot(o.vx, o.vz) > 0.05) {
+          return { t: (k + 1) * STEP, before, mine: v.vx * fx + v.vz * fz, other: o.vx * fx + o.vz * fz, mMine: B_SPECS[v.type].m, mOther: B_SPECS[kind].m - B_DRIVER_KG,
+            hurtMine: hp - v.hp, hurtOther: o.t.hp - o.hp };
+        }
+      }
+      return null;
     },
     // Run the game `steps` steps with the keys held. held: w s a d space as 0/1; steer -1..1 through the thumb
     // stick instead of a/d; hold: a speed the pedal keeps (m/s); above / below: stop once the speed along the car

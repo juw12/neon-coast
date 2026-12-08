@@ -149,7 +149,7 @@ jobs:
             $code = $LASTEXITCODE
             "::endgroup::"
             if (Test-Path test/batam-physics-result.json) { Copy-Item test/batam-physics-result.json "logs/batam-physics-result-$attempt.json" }
-            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^PHYSICS \d/9" | Select-Object -Last 1).Line
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^PHYSICS \d+/\d+" | Select-Object -Last 1).Line
             foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) |^console errors")) {
               $text = $line.Line
               if ($text.Length -gt 600) { $text = $text.Substring(0, 600) }
