@@ -1584,3 +1584,87 @@ State: branch `agent/batam-map`, draft pull request 23, the code at `07453a1`, d
 3. Shop names among OpenStreetMap's road names, taken out of the list by the importer.
 4. The paid runs of run 13 in the list of the search panel.
 5. A way in for the big places, if OpenStreetMap gets entrances; until then the route ends on the road.
+
+
+# Run 15 (2026-12-08): "make this an app also and can resume like have sign in too"
+
+One artifact: Neon Coast with the Batam map as an app you can come back to (branch `agent/batam-map`,
+draft pull request 23). Started at `e96749a`. Rubric BA1 (`hone/rubric-batam-app.md`) was written and the
+baseline sheet `hone/judge/a0.md` scored before anything was built.
+
+## Run queue
+
+1. Carry on where you stopped on the Batam map: the spot, the vehicle, the time of day, your destination.
+2. An account that is optional: create, sign in, sign out, a way back in; the save follows to a second
+   device. The server (`server/`), deployed.
+3. An app: a button that installs it, and an address where the Batam map can be installed today without
+   touching the default branch.
+4. Checks in the built game, on GitHub: `test/batam_resume.py`, the server's own checks.
+5. Council, before and after.
+6. Docs: README, features list, this log, pull request 23.
+
+## Assumptions
+
+- Assumed: "this" is Neon Coast with the Batam map (the chat is about nothing else). "An app" is the
+  game installed from its page with its own icon, on a phone and a PC. It has been that on the default
+  branch since 1.5; the Batam map has no address at all, so it gets a preview address of its own. No store.
+- Assumed: "resume" is Continue on the Batam map putting him back where he stopped: the spot, in the
+  vehicle, at the time of day, with his own destination. Cash and the count of runs were kept already. A
+  paid run that was in progress is not resumed with its clock; the runs are offered again. The city keeps
+  what it kept (cash, jobs, property) and still starts at Sol Beach.
+- Assumed: "sign in" is an optional name and password, as in Nadaku v13 of the same day: the same
+  Cloudflare account, its free plan, no e-mail, a recovery code shown once. No Google or Apple sign-in.
+  Without an account the game is as it was: one file, offline, asking the network for nothing.
+- Assumed: when two devices differ, the newer save of each map wins whole; nothing is merged inside a save.
+- Assumed: picture quality, sound and the steering kind stay with the device and are not carried over.
+- Assumed: the PC is over its load limit, so no browser ran here; every browser check ran on GitHub.
+
+## Rounds (run 15)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | the Batam map at `e96749a`: every start on foot at the ferry terminal at 09:30, a save in one browser, no address to install it from | R1 to R11 not applicable | 4.2 (council, 3 judges, sheet `hone/judge/a0.md`) | - | baseline | rubric BA1 frozen in `afd5443` before anything was built |
+| 1 | `71850cb` the sync server; `fea41d2` the note and Continue; `a7ceb89` the account and the Install button; `393ec86` the checks and their job; `caf074f` a pause right after a save sends it (found by R7, case A19); `bf257a6`, `f7d29b6` the preview folder; `5cb2db5` Continue names the road at the spot | R1 to R11 11/11 on the first attempt (run 48111877067, a GitHub Mac, at `6a9059c`); server 23/23, account code 20/20 | 7.0 (council, 3 judges: 7.0, 7.0, 6.8; C1 7, C2 7, C3 7, C4 7; sheet `hone/judge/a1.md`, result `hone/judge/a1-score.json`) | not run | kept | size 2,798,715 to 2,829,052 bytes. Red runs before it: 48092681967 4/10 three times (one real fault, fixed; two on the check's own spot), 48096138870 no Mac in 15 minutes, 48099463049 10/11 twice (the check's own spot; a 30 s click with the frame cap off), 48100995473 on Windows 2/11 three times (pages not loaded in 30 s) |
+
+Checks changed after they were first written, each on a fault of the check and with no limit moved: `5d77b71`
+(R2 chooses its spot by a rule instead of a landmark; R2, R3, R4 and R11 compare the Continue button with
+the road the map has at the spot, which is stricter than before), `6a9059c` (the job keeps the browser's
+frame cap, as the other suites that take pictures do), `0050cb8` (`NEON_PATIENCE`, longer waits for the
+browser on a computer without a graphics card).
+
+Deployed: the sync server at <https://neon-coast-sync.juwenmondial.workers.dev> (14 calls from the build
+PC as expected, the throwaway account deleted) and the preview app at <https://neon-coast-batam.pages.dev/>
+(fetched after the last change of the game: 2,829,052 bytes, the build byte for byte; manifest, service
+worker `neon-coast-batam-6a9059c` and four icons answer).
+
+stop: after round 1 (2026-12-08), blocked on GitHub's Mac computers for the older suites, and on Juwen for
+the rest. Best score 7.0 (round 1), council-judged (3 judges), under DONE_SCORE 8.5; the gain was 2.8. The
+three fixes the judges name are a person on a real phone and PC (Juwen), saves encrypted end to end and a
+merge for two devices playing at once; the last two change the design (see the handoff) and were not
+started. Gates of this run: R1 to R11 11/11. The older suites for this build are in run 48105302100.
+
+## Handoff
+
+State: branch `agent/batam-map`, draft pull request 23, the game at `5cb2db5` (2,829,052 bytes), the
+checks at `0050cb8`, docs one commit later. Nothing is merged; the released address serves the city only.
+
+1. Run 48105302100 (every suite at `6a9059c`, the same game bytes) waited for GitHub's Macs behind another
+   chat's run (48103651475, branch `agent/look-test`, not to be cancelled). Read how it ended before
+   anything is merged: city, touch, gates, the pass line (`batam`, checks 4 and 6), physics, paid runs,
+   place search, pace, thrill, harbor, radio, havoc, chase. If it was cancelled or timed out, start it
+   again (an empty commit on the branch without `[skip ci]`, or `gh workflow run` with `only`).
+2. Juwen installs it on his phone and his PC from <https://neon-coast-batam.pages.dev/>, plays, pauses,
+   comes back, creates an account on one and signs in on the other. Whether **Install the app** shows in
+   his browser is not known: a headless Chrome never offers installing.
+3. Saves encrypted end to end: the key would have to come from the password, and then the recovery code
+   could bring the account back but not the save. Decide which of the two matters more first.
+4. Two devices at once without loss: cash cannot be merged from two totals; it needs a log of what was
+   earned and spent on each device since the last common save.
+5. A button to change the password (the server has the call, the game does not).
+6. An APK or a Windows program if "an app" meant a store or a file to install; the preview folder is what
+   a wrapper would load.
+7. After a merge and a release, the released address has to serve Batam as well, and the preview address
+   and the worker's list of allowed origins follow.
+8. `havoc` on the slow computer read 46 of 47 three times in run 48105302100 (a bin hit at 15 m/s kept
+   0.95 of its speed, the check asks for more than 0.96). The city code is not changed by this run, the
+   same job passed in 48079609792 and failed in 48074825198; it is not a required job. Not looked into.

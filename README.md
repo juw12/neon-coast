@@ -95,6 +95,118 @@ What these numbers do not say:
   one-way road), and check 4 passed twice (206 fps against 188, 135 against 114) and **failed once**
   (108 against 121). Whether that one was a busy shared Mac or the new driving is not known.
 
+### An app you can come back to: Continue, an account, installing it
+
+The order was "make this an app also and can resume like have sign in too". Three things were missing on
+the Batam map: every start was on foot at the ferry terminal at half past nine, whatever you had been
+doing; a save lived in one browser on one device; and the map had no address at all, so it could not be
+installed (the address of the released game serves the city only).
+
+**Install it.** Open <https://neon-coast-batam.pages.dev/> on the phone or the PC. It is a preview address
+for this branch, a copy of `NeonCoast.html` byte for byte that starts on the Batam map.
+
+- Android, or Chrome and Edge on a PC: the start screen shows **Install the app** where the browser offers
+  it; otherwise the browser's menu, *Install app* or *Add to Home screen*.
+- iPhone and iPad: Share, then *Add to Home Screen*.
+- After that first visit the icon opens the game full screen with no network.
+
+**Continue.** The Batam map notes where you are every 5 seconds of play, when you pause and when the page
+is put away: the spot, what you sit in and its paint, the time of day and the destination you chose. The
+start screen then says **Continue · <the road you stopped on>** (or "near" a district where the road has
+no name) and, beside it, **Start at the ferry terminal**.
+
+- In a vehicle you are back in it, same paint, same heading. Noted more than 12 m off the tarmac, it is
+  put on the left of the nearest road.
+- On foot you are back on foot, and a red motorbike waits at the kerb.
+- Your own destination is set again with its route. Traffic and walkers are new ones.
+- A paid run that was in progress is not brought back with its clock: the runs are offered again.
+- A save that is broken, or a spot with no road within 300 m, is never offered: the game starts plainly.
+- The city map is unchanged (it keeps cash, jobs and property and starts at Sol Beach).
+
+**Sign in (optional).** The **Sign in** button on the start screen: a name (3 to 64 characters) and a
+password (8 or more), then **Create account**. A recovery code (`XXXX-XXXX-XXXX-XXXX`) is shown once; write
+it down, because no e-mail is asked and it is the only way back in ("Lost the password?"). On the other
+device: the same name and password, **Sign in**, and Continue is where the first device stopped, with its
+cash.
+
+- The save is sent when you pause or leave (within 1.5 s) and every 60 s of play, and fetched when the
+  game opens. **Sync now**, **Sign out** (the save stays on the device) and **Delete account** are in the
+  same box.
+- The newer save of each map wins whole; nothing is merged inside a save. When you sign in to an account
+  that already has a save, the account's wins and what the device had is kept aside
+  (`neon-coast-before-sync-<map>` in the browser's storage). Picture quality, sound and the steering kind
+  stay with the device.
+- The password is not sent as typed: the device derives a key from it (PBKDF2-SHA256, 600,000 rounds,
+  salted with the name), sends only that, and the server stores a salted hash of it.
+- The server is a Cloudflare Worker on the free plan (`server/`,
+  <https://neon-coast-sync.juwenmondial.workers.dev>). It keeps the name, that hash, a hash of the recovery
+  code, the sessions and the saves. Limits: 1,500 saves a day for an account, 200,000 characters a save,
+  5 new accounts an hour from one address, 10 tries at a password in 15 minutes.
+- Without an account the game is what it was: one file, offline, and it asks the network for nothing.
+- With no network a signed-in game says so, plays from the save on the device and sends it later. A
+  server that does not answer is given up after 9 s.
+
+`test/batam_resume.py` holds the built game to this in real Chrome, on a GitHub Mac, with the same worker
+running on that computer on an empty store. Run 48111877067 (`6a9059c`): **11 of 11 on the first attempt**;
+before the browser, `server/test_server.mjs` 23 of 23 and `test/account_logic.mjs` 20 of 20.
+
+| check | measured |
+|---|---|
+| R1 a browser that never saw the game | no Continue, "Drive Batam", "Sign in"; 0 requests leave the file; the start screen fits 1280 x 720 |
+| R2 the note | 5.03 and 5.02 s of game time between notes (limit 6); on pause 0.04 m from the motorbike, hour 19.74, to Ocarina, on Jalan Laksamana Bintan, which is the road the map has there |
+| R3 reload, Continue | "Continue · Jalan Laksamana Bintan"; the same motorbike, same paint, 0.01 m from the note (limit 3), heading 0.000 rad off, hour 19.75 (noted 19.74), Ocarina still set with 5.53 km of route, 56 vehicles and 46 walkers around, 3,151 m from the ferry terminal (a plain start: 6 m) |
+| R4 stopped on foot | "Continue · near Batam Centre" (the road there has no name); back on foot 0.05 m from the spot, the red motorbike 3.8 m away |
+| R5 the other button | "Start at the ferry terminal" starts 0.00 m from the first start, cash kept; 0 requests in all of R1 to R5 |
+| R6 seven saves that are wrong | 7 of 7 start the game: a word, figures that are no numbers, a million kilometres away and a spot in the sea give a plain start; a vehicle the game does not have, a car 100 m off the road and an hour of 99 give Continue on a road |
+| R7 an account, typed | 35 keys typed (w, a, s, d among them), the game took 0 of them; the password is in 0 of 3 requests and not in the storage; 0 requests anywhere but the sync server; the server holds version 1; after +$111 and a pause it had $1,088 1.5 s later |
+| R8 a phone signs in | before: no Continue, $200; after: Continue, $1,088, a motorbike of the PC's paint 0.00 m from where the PC stopped, hour 15.26 on both, Ocarina |
+| R9 the phone plays on | 7,887 m further in a sedan, +$50; the PC, on its pause screen all the while, is opened again: Continue in a sedan 0.01 m from the phone's spot, $1,138 on the PC and on the server |
+| R10 when things go wrong | a server that never answers: the start button is back after 7.8 s (limit 12), "No network: playing from the save on this device.", the game plays; a wrong password: "Wrong name or password."; signing out keeps the save; the box fits a 390 x 844 phone, lowest button 44 points |
+| R11 the preview folder as an app | the game in it is the build byte for byte; the start page opens the Batam map; the manifest says "Neon Coast Batam", four icons load; after one visit, network off and server stopped, the app's address opens, says "Continue · Pelabuhan Batu Ampar" and puts the player 0.00 m from where he stopped; 0 requests elsewhere |
+
+How it got there, because four runs before it were red:
+
+- Run 48092681967 (the first build): 4 of 10, three times. R7 found a real fault: a pause right after a
+  save did not send it. Fixed; case A19 of `test/account_logic.mjs` fails on the code before and passes now.
+  R2 and R3 failed on the check's own spot (the Great Mosque is 530 m from the ferry terminal, the check
+  asks for 1,000).
+- Run 48096138870: GitHub had no Mac for 15 minutes and gave the job up.
+- Run 48099463049: 10 of 11 twice. R3 asked for five vehicles at the Batu Ampar port, whose service roads
+  carry no traffic in the game, in play either: the check's own spot again. The spot is now chosen by a
+  rule (the named main road nearest the terminal among those at least 3 km away) and no limit was changed.
+  One attempt in three stopped on a click that waited 30 s; the job now keeps the browser's frame cap.
+  The run's own output showed a fault no check asked about: Continue named the road of the place before.
+  Fixed (the note looks the road up at its own spot), and R2, R3, R4 and R11 now hold the button to the map.
+- Run 48100995473, a Windows computer without a graphics card: 2 of 11, three times, each stop a page that
+  had not loaded in 30 s. This suite needs the Mac.
+
+The live server was called 14 times from the build PC with the app's origin (sign up, save, sign in from
+a second session, read the same save back, an old save refused, delete, sign-in refused after deleting;
+another origin gets no permission). The preview address was fetched after the last deploy: the game there
+is `NeonCoast.html` byte for byte (2,829,052 bytes), the manifest, the service worker and four icons answer.
+
+A council of three judges scored fact sheets against `hone/rubric-batam-app.md`, written before anything
+was built: **4.2 before, 7.0 after** (7.0, 7.0 and 6.8; coming back 7, signing in 7, an app 7, proof 7).
+7 is the rubric's "built and measured"; everything above it needs the points below.
+
+What these numbers do not say:
+
+- Nobody has played, installed or signed in: not Juwen, not on a real phone. Every figure is a script in
+  a headless Chrome on a GitHub Mac.
+- The older suites (city, touch, the pass line, physics, paid runs, place search) were started for this
+  build in run 48105302100 while GitHub's Macs were full; see the pull request for how they ended.
+- The **Install the app** button was not seen in a browser: a headless Chrome never offers installing. The
+  live preview address was fetched, not opened in a browser; its start without a network was measured on
+  a copy of the folder (R11).
+- The browser checks use the worker's code on the GitHub computer, not the live server.
+- Two devices playing at the same time: the one that saves last wins whole, and what the other played
+  since its last save is lost. Nothing is merged.
+- The saves lie readable on the server (not encrypted end to end). No e-mail: a lost password and a lost
+  recovery code lose the account. The game has no button to change the password yet (the server can).
+- The free plan of Cloudflare has daily limits; the worker also answers a page opened as a file (origin
+  "null"), because that is how the one-file game is played.
+- No APK, no Windows program, no store. The released address still serves the city only.
+
 ### Where to? Finding a place on the Batam map
 
 The order was "batam i wanna go ocarina, so hard to use, fix this, also have bug". Two things were wrong.
@@ -1047,6 +1159,16 @@ Needs Python with Playwright and Chrome. Run from this folder after `python buil
 - `python test/batam_map.py` - twelve checks on finding a place on the Batam map and getting there (M1 to
   M12, see Where to? above): Ocarina against OpenStreetMap, the map that stays open, nine keys to a
   route, slips of the finger, kind words, a phone held both ways, the drive from the ferry terminal.
+- `python test/batam_resume.py` - eleven checks on coming back to the Batam map (R1 to R11, see An app you
+  can come back to above): the note, Continue in a vehicle and on foot, seven broken saves, an account
+  typed in the game, a phone that signs in and plays on, a server that does not answer, the preview
+  folder as an app with the network off. It starts the worker of `server/` on the same computer (it needs
+  Node and `npx wrangler`). `NEON_PATIENCE=4` makes it wait four times longer for the browser on a
+  computer without a graphics card; no limit of a check changes with it.
+- `node test/account_logic.mjs` - twenty cases on the account code of the game with no browser: which
+  save wins, what is sent when, a pause right after a save (A19).
+- `node server/test_server.mjs` - twenty-three cases on the sync server alone: sign up, sign in, the
+  recovery code, an older save refused, the limits, deleting an account.
 
 - `python test/fps_ab.py NeonCoast.html other-build.html` - frame rate of two builds measured in turn, for
   when the PC is busy and the frame-rate gate reads low.

@@ -246,6 +246,19 @@
   between two vehicles keeps mass times speed within 0.1% (P14); a parked car is 75 kg lighter, not half.
   Traffic stays on the old model held to real limits; nobody has driven it yet; no rain, kerbs or
   suspension. Figures only were taken from outside, no models, textures or sounds.
+- Batam, an app you can come back to (same branch, not released): the Batam map notes where you are every
+  5 s of play, on pause and when the page is put away (`src/05-batam-resume.js`), and the start screen
+  offers **Continue · <the road you stopped on>** beside **Start at the ferry terminal**: the same spot,
+  vehicle and paint, time of day and destination; on foot a red motorbike waits; a broken save is never
+  offered. An optional account (`src/06-account.js`, **Sign in** on the start screen): a name and a
+  password, a recovery code shown once, no e-mail; the save follows to a second device through a
+  Cloudflare Worker (`server/`, free plan). Without an account the game asks the network for nothing.
+  **Install the app** on the start screen where the browser offers it, and a preview address that starts
+  on the Batam map and opens offline after one visit (`tools/preview_site.py`,
+  <https://neon-coast-batam.pages.dev/>). `test/batam_resume.py`: R1 to R11 11 of 11 in the built game on
+  the first attempt (run 48111877067); the server's own checks 23 of 23, the account code 20 of 20.
+  Council 4.2 before, 7.0 after. Nobody has played, installed or signed in yet; two devices at once: the
+  last save wins whole; saves are readable on the server; no APK, no store.
 - A second car (release 2.2): after a jump out of a burning car with two or more stars on, no officer
   fires for 8 s, no police car hurts the player in that time, and the hint says so ("The police hold
   their fire: take another car."). A chasing police car pulls up 6.5 m short of a player on foot at any
