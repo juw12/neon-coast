@@ -11,7 +11,7 @@ Sources (nothing in the map is drawn by hand):
       SRTM-format 1 arc second tiles (about 30 m) from the public AWS Terrain Tiles set
 
 Outputs:
-  src/00-batam-data.js    the map block: one base64 string that build.py puts into NeonCoast.html
+  src/00-batam-data.js    the map block: one base64 string (and its unpacked size) that build.py puts into NeonCoast.html
   test/batam-ref.json.gz  the raw OpenStreetMap road and landmark positions, untouched by the packing,
                           for test/batam.py to measure the game against
 
@@ -1105,7 +1105,7 @@ def build():
     OUT_JS.write_text(
         "// Batam, packed by tools/batam_import.py. Map data (c) OpenStreetMap contributors, ODbL. Heights: SRTM.\n"
         "// Do not edit: run the importer again.\n"
-        f"const BATAM_PACK = '{text}';\n", encoding="ascii", newline="\n")
+        f"const BATAM_PACK = {{ size: {len(blob)}, data: '{text}' }};\n", encoding="ascii", newline="\n")
     ref_raw, ref_packed = write_reference(road_ways, landmarks)
 
     raw_sizes = {name: (CACHE / f"{name}.json").stat().st_size for name in LAYERS}
