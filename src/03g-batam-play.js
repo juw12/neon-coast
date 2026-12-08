@@ -1039,47 +1039,75 @@ function bUpdate(dt, realDt, shown) {
 }
 
 // ---------- a driver for the checks: follows the route, on the left ----------
-const bAuto = { still: 0, back: 0 };
+const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1 };
+// the point `dist` metres further along the found way than piece `i`, position `u` on it
+function bAlongRoute(i, u, dist, out) {
+  const pts = bNav.pts;
+  let left = dist;
+  for (let k = i; k < pts.length - 1; k++) {
+    const p0 = pts[k];
+    const p1 = pts[k + 1];
+    const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    if (len < 1e-6) continue;
+    const from = k === i ? u * len : 0;
+    if (left <= len - from || k === pts.length - 2) {
+      const w = Math.min(1, (from + left) / len);
+      out.x = lerp(p0[0], p1[0], w);
+      out.z = lerp(p0[1], p1[1], w);
+      out.dx = (p1[0] - p0[0]) / len;
+      out.dz = (p1[1] - p0[1]) / len;
+      out.e = p1[2];
+      return out;
+    }
+    left -= len - from;
+  }
+  return out;
+}
 function bAutopilot(car, dt) {
-  const pts = route.points;
+  const pts = bNav.pts;
   keys.KeyW = keys.KeyS = keys.Space = false;
   touch.sx = 0;
   if (pts.length < 2) {
     keys.Space = true;
     return;
   }
-  const speed = Math.abs(car.vf);
-  const at = (dist, out) => {
-    let left = dist;
-    for (let k = 1; k < pts.length; k++) {
-      const p0 = pts[k - 1];
-      const p1 = pts[k];
-      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-      if (len > 0 && (left <= len || k === pts.length - 1)) {
-        const u = Math.min(1, left / len);
-        out.x = lerp(p0[0], p1[0], u);
-        out.z = lerp(p0[1], p1[1], u);
-        out.dx = (p1[0] - p0[0]) / len;
-        out.dz = (p1[1] - p0[1]) / len;
-        out.e = p1[2];
-        return out;
-      }
-      left -= len;
+  // where the car is on the way: the nearest of the next few pieces, and how far along that piece
+  let i = Math.min(bNav.i, pts.length - 2);
+  let u = 0;
+  let best = 1e18;
+  for (let k = i; k < Math.min(pts.length - 1, bNav.i + 10); k++) {
+    const dx = pts[k + 1][0] - pts[k][0];
+    const dz = pts[k + 1][1] - pts[k][1];
+    const len2 = dx * dx + dz * dz;
+    const t = len2 > 0 ? clamp(((car.x - pts[k][0]) * dx + (car.z - pts[k][1]) * dz) / len2, 0, 1) : 0;
+    const d2 = dist2(pts[k][0] + dx * t, pts[k][1] + dz * t, car.x, car.z);
+    if (d2 < best - 1e-4) {
+      best = d2;
+      i = k;
+      u = t;
     }
-    return out;
-  };
-  const near = at(2, { x: car.x, z: car.z, dx: Math.sin(car.h), dz: Math.cos(car.h), e: pts[1][2] });
-  const aim = at(7 + speed * 0.5, { x: car.x, z: car.z, dx: near.dx, dz: near.dz, e: near.e });
-  const far = at(26 + speed * 1.2, { dx: aim.dx, dz: aim.dz });
+  }
+  const speed = Math.abs(car.vf);
+  const start = { x: car.x, z: car.z, dx: Math.sin(car.h), dz: Math.cos(car.h), e: pts[i + 1][2] };
+  const near = bAlongRoute(i, u, 1, Object.assign({}, start));
+  const aim = bAlongRoute(i, u, 6 + speed * 0.45, Object.assign({}, start));
+  // keep left: the left half of a two-way road, the left lane of a wide one-way road
   const half = BM.eHalf[aim.e];
   const off = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
   const turn = wrapPi(Math.atan2(aim.x + aim.dz * off - car.x, aim.z - aim.dx * off - car.z) - car.h);
   const steer = clamp(turn * 2.2, -1, 1);
   touch.sx = -Math.sign(steer) * Math.pow(Math.abs(steer), 2 / 3);
-  const bend = Math.max(1 - (near.dx * far.dx + near.dz * far.dz), 1 - (near.dx * aim.dx + near.dz * aim.dz));
-  let want = [21, 19, 16, 14, 11, 9, 7, 6][BM.ef[near.e] & 7] * (1 - 0.72 * clamp(bend * 1.6, 0, 1));
+  Object.assign(bAuto, { turn, steer, off, e: near.e, x: near.x, z: near.z, dx: near.dx, dz: near.dz });
+  // slow for what is coming: the sharpest change of direction within braking distance
+  let want = [21, 19, 16, 14, 11, 9, 7, 6][BM.ef[near.e] & 7];
+  const far = { dx: near.dx, dz: near.dz };
+  for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
+    bAlongRoute(i, u, d, far);
+    const bend = Math.acos(clamp(near.dx * far.dx + near.dz * far.dz, -1, 1));
+    if (bend > 0.12) want = Math.min(want, Math.max(4.5, 15 - bend * 9) + Math.max(0, d - 12) * 0.55);
+  }
   if (route.length < 45) want = Math.min(want, 5);
-  if (Math.abs(turn) > 0.5) want = Math.min(want, 6);
+  if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
   if (blockedAhead(car, 7 + speed * 0.9)) want = 0;
   if (speed < 0.5 && want > 0) bAuto.still += dt;
   else bAuto.still = Math.max(0, bAuto.still - dt);
@@ -1100,7 +1128,7 @@ function bAutopilot(car, dt) {
 // what the checks read and do (window.NEON.batam)
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
-  groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, findRoute: bFindRoute, settle: bSettle,
+  groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   // n points on the drawn roads, by length: [x, z, edge]
   sample(n, seed) {
     const m = BM;
@@ -1172,6 +1200,7 @@ const BT = BATAM ? {
     const car = player.car;
     return { trace, arrived: !mission.blip, left: mission.blip ? route.length : 0, x: car ? car.x : player.x, z: car ? car.z : player.z, hp: car ? car.hp : -1, state, searches: bNav.searches };
   },
+  auto: bAuto,
   hud(show) {
     $('hud').style.visibility = show ? '' : 'hidden';
   },
