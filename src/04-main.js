@@ -390,7 +390,7 @@ const blurMat = postMat({ map: { value: null }, dir: { value: new T.Vector2() } 
     gl_FragColor = vec4(c, 1.0);
   }`);
 // the last pass also smooths edges (FXAA) on top of the 4x multisampling of the scene target
-const mixMat = postMat({ map: { value: null }, glow: { value: null }, strength: { value: 0.5 }, px: { value: new T.Vector2() } }, `
+const mixMat = postMat({ map: { value: null }, glow: { value: null }, strength: { value: 0.5 }, px: { value: new T.Vector2() }, grade: { value: LOOK.on ? 1 : 0 }, tick: { value: 0 } }, `
   uniform sampler2D map;
   uniform sampler2D glow;
   uniform float strength;
@@ -415,9 +415,24 @@ const mixMat = postMat({ map: { value: null }, glow: { value: null }, strength: 
     float lb = dot(b, LUMA);
     return (lb < lo || lb > hi) ? a : b;
   }
+  uniform float grade;
+  uniform float tick;
   void main() {
     vec3 c = smoothEdges(vUv) + texture2D(glow, vUv).rgb * strength;
     vec2 q = vUv - 0.5;
+    if (grade > 0.5) {
+      // look test: a film grade. Deeper blacks leaning to violet, lights rolled off warm, a little grain
+      c = c / (1.0 + max(c - 0.8, 0.0) * 0.9);            // lights roll off instead of clipping
+      float l = dot(c, LUMA);
+      c = clamp(mix(vec3(l), c, 1.1), 0.0, 1.0);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
+      c += (1.0 - smoothstep(0.0, 0.35, l)) * vec3(0.012, 0.0, 0.03);
+      c *= mix(vec3(1.0), vec3(1.04, 1.0, 0.94), smoothstep(0.5, 1.0, l));
+      float grain = fract(sin(dot(vUv * 913.0 + tick, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      c += grain * 0.022;
+      gl_FragColor = vec4(c * (1.0 - dot(q, q) * 0.85), 1.0);
+      return;
+    }
     gl_FragColor = vec4(c * (1.0 - dot(q, q) * 0.5), 1.0);
   }`);
 const postQuad = new T.Mesh(new T.PlaneGeometry(2, 2), mixMat);
@@ -432,6 +447,10 @@ function postPass(material, source, target) {
 }
 
 function renderFrame() {
+  if (LOOK.on) {
+    lookRefl.on = post.on && !!post.full && !LOOK.noMirror;       // the mirror in the road is drawn with the glow, on the same rungs
+    lookReflect();
+  }
   if (!post.on || !post.full) {
     renderer.render(scene, camera);
     return;
@@ -449,6 +468,7 @@ function renderFrame() {
   mixMat.uniforms.glow.value = post.a.texture;
   mixMat.uniforms.px.value.set(1 / post.full.width, 1 / post.full.height);
   mixMat.uniforms.strength.value = lerp(0.3, 0.95, glowAmount);
+  mixMat.uniforms.tick.value = (frameNo % 97) * 0.731;
   postPass(mixMat, post.full, null);
 }
 
@@ -787,7 +807,7 @@ window.NEON = {
   addVehicle, removeVehicle, snapLane,
   props, ramps, fallen, jets, PROP_KINDS, PROP_HIT, PROP_BACK, BARREL_BACK, BLAST, SPIN, RAMP, NITRO, AHEAD, LOOSE_MASS, nitro, warp, kerbTaken, worksAt,
   knockProp, blast, shootProps, rampAt, rampHeight, kerbBusy, nearPlace, stuntJump, resetHavoc, spawnTraffic, roadStop, downPed,
-  addPed, insideBox, lampMesh, lamps, FERRY, START, styleSmash, hint, pace, STEP, MAX_STEPS,
+  LOOK, addPed, insideBox, lampMesh, lamps, FERRY, START, styleSmash, hint, pace, STEP, MAX_STEPS,
   style, STYLE, styleMult, DRIFT, CROWD, SPEED_FEEL, GETAWAY_PAY, HOLD_FIRE_SPEED, ROLLING_SPEED, BAIL_GRACE, FOOT_GAP, RAM_REST, FUSE, FUSE_DRIVER, FUSE_RUN, CRASH_SHARE, CRASH_SHARE_LOW, carSound, updateStyle, honk,
   get honks() {
     return honkCount;

@@ -1329,7 +1329,8 @@ function updateMarkers(dt) {
         addMoney(-price);
         setWanted(0);
         car.hp = car.t.hp;
-        const paint = mat(pick(VEHICLE_TYPES.sports.colors.concat(VEHICLE_TYPES.muscle.colors)));
+        const paintHex = pick(VEHICLE_TYPES.sports.colors.concat(VEHICLE_TYPES.muscle.colors));
+        const paint = car.mesh.userData.look ? lookPaint(paintHex) : mat(paintHex);
         for (const part of car.mesh.userData.painted) part.material = paint;
         sfx.cash();
         banner('pass', 'RESPRAYED', 'Repaired and clean.  -$' + price, 3);
