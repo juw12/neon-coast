@@ -40,7 +40,8 @@ R7 to R10 use the sync server of server/local.mjs (the worker that runs on Cloud
 memory), started here; the game is pointed at it through localStorage "neon-coast-sync-url". The server at
 Cloudflare is never touched. That needs node 24 or newer: without it R7 to R10 say NOT RUN and the suite fails.
 
-Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
+Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py; NEON_PATIENCE (a number, 1 if not
+set) multiplies how long the suite waits for the browser on a slow computer, and no limit of a check.
 """
 import functools
 import http.server
@@ -63,6 +64,10 @@ from playwright.sync_api import sync_playwright
 
 WINDOW = os.environ.get("NEON_WINDOW") == "1"
 EXTRA_ARGS = os.environ.get("NEON_CHROME_ARGS", "").split()
+# How long the suite waits for the browser (a page to load, a button to hold still, a state to be reached), as a
+# multiple of its usual patience: for a computer without a graphics card, where a load of the game takes longer
+# than 30 s. It changes no limit of any check: the metres, the seconds of R7 and R10 and the counts stay as they are.
+PATIENCE = max(1.0, float(os.environ.get("NEON_PATIENCE") or 1))
 BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "NeonCoast.html"
@@ -117,6 +122,8 @@ def xz(thing):
 def new_page(browser, width=1280, height=720, init=None, **context_options):
     """A browser of its own (storage and all). Returns the page and the list of its requests."""
     context = browser.new_context(viewport={"width": width, "height": height}, **context_options)
+    context.set_default_timeout(30000 * PATIENCE)
+    context.set_default_navigation_timeout(30000 * PATIENCE)
     if init:
         context.add_init_script(init)
     page = context.new_page()
@@ -142,8 +149,8 @@ def to_title(page, reload=False):
         page.reload()
     else:
         page.goto(URL)
-    page.wait_for_function("window.NEON && NEON.batam && NEON.batam.resume && NEON.account && NEON.state === 'title'", timeout=60000)
-    page.wait_for_function("!NEON.account.state.pulling", timeout=30000)
+    page.wait_for_function("window.NEON && NEON.batam && NEON.batam.resume && NEON.account && NEON.state === 'title'", timeout=60000 * PATIENCE)
+    page.wait_for_function("!NEON.account.state.pulling", timeout=30000 * PATIENCE)
     if page in touch_pages:
         page.wait_for_timeout(1200)
 
@@ -157,7 +164,7 @@ def press(page, selector):
 
 def start(page, selector):
     press(page, selector)
-    page.wait_for_function("NEON.state === 'play'", timeout=30000)
+    page.wait_for_function("NEON.state === 'play'", timeout=30000 * PATIENCE)
 
 
 def outside(log):
@@ -167,7 +174,7 @@ def outside(log):
 def shot(page, name):
     try:
         SHOTS.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(SHOTS / name), timeout=15000)
+        page.screenshot(path=str(SHOTS / name), timeout=15000 * PATIENCE)
     except Exception as err:                    # a picture is for the reader, never for a check
         print(f"        (no picture {name}: {type(err).__name__})", flush=True)
 
@@ -542,7 +549,7 @@ def check_account(browser):
     fields = pc.evaluate("() => [document.getElementById('acc-name').value, document.getElementById('acc-pass').value]")
     pc.click("#acc-signup")
     WHERE[0] = 'R7, the sign-up to be answered and the save sent'
-    pc.wait_for_function(SYNCED, arg=0, timeout=60000)
+    pc.wait_for_function(SYNCED, arg=0, timeout=60000 * PATIENCE)
     signed = pc.evaluate(LOOK)
     shown = pc.evaluate("() => ({ code: document.getElementById('acc-codetext').textContent, box: document.getElementById('acc-codebox').getClientRects().length > 0, "
                         "who: document.getElementById('acc-who').textContent, pass: document.getElementById('acc-pass').value, "
@@ -564,7 +571,7 @@ def check_account(browser):
     count = pc.evaluate("() => { NEON.addMoney(111); const n = NEON.account.state.pushes; NEON.pause(); return n; }")
     began = time.time()
     WHERE[0] = 'R7, the save to be sent after a pause'
-    pc.wait_for_function(SYNCED, arg=count, timeout=30000)
+    pc.wait_for_function(SYNCED, arg=count, timeout=30000 * PATIENCE)
     sent_after = time.time() - began
     pc_now = pc.evaluate(LOOK)
     version2, held2 = on_server(token)
@@ -607,7 +614,7 @@ def check_account(browser):
     phone.keyboard.type(PASSWORD, delay=15)
     phone.tap("#acc-login")
     WHERE[0] = 'R8, the phone to be signed in'
-    phone.wait_for_function("() => { const a = NEON.account.state; return !!a.token && !a.busy && !a.pulling && !a.pushing; }", timeout=60000)
+    phone.wait_for_function("() => { const a = NEON.account.state; return !!a.token && !a.busy && !a.pulling && !a.pushing; }", timeout=60000 * PATIENCE)
     layout_in = phone.evaluate(LAYOUT)
     phone.tap("#acc-delete")
     phone.wait_for_timeout(150)
@@ -637,13 +644,13 @@ def check_account(browser):
     # R9: the phone plays on; the PC has sat on its pause screen all the while
     count = phone.evaluate("(s) => { const B = NEON.batam; B.carAt(s.x, s.z, 'sedan'); NEON.addMoney(50); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["port"])
     WHERE[0] = "R9, the phone's save to be sent after a pause"
-    phone.wait_for_function(SYNCED, arg=count, timeout=30000)
+    phone.wait_for_function(SYNCED, arg=count, timeout=30000 * PATIENCE)
     phone_stop = phone.evaluate(LOOK)
     phone_note = phone_stop["note"] or {}
     pc_waiting = pc.evaluate(LOOK)
     to_title(pc, reload=True)                       # putting the page away writes the PC's old save once more
     WHERE[0] = 'R9, the PC to ask the account on opening'
-    pc.wait_for_function("() => { const a = NEON.account.state; return !a.pulling && !a.pushing && a.pulls > 0; }", timeout=30000)
+    pc.wait_for_function("() => { const a = NEON.account.state; return !a.pulling && !a.pushing && a.pulls > 0; }", timeout=30000 * PATIENCE)
     pc_title = pc.evaluate(LOOK)
     start(pc, "#btn-continue")
     pc_back = pc.evaluate(LOOK)
@@ -672,11 +679,11 @@ def check_account(browser):
     away, away_log = new_page(browser, init=away_init)
     away.goto(URL)
     WHERE[0] = 'R10, the title screen with a silent server'
-    away.wait_for_function("window.NEON && NEON.account && NEON.state === 'title'", timeout=60000)
+    away.wait_for_function("window.NEON && NEON.account && NEON.state === 'title'", timeout=60000 * PATIENCE)
     began = time.time()
     early = away.evaluate("() => ({ off: document.getElementById('btn-new').disabled, pulling: NEON.account.state.pulling, button: document.getElementById('btn-account').textContent })")
     WHERE[0] = 'R10, the start button to come back with a silent server'
-    away.wait_for_function("() => !document.getElementById('btn-new').disabled && !NEON.account.state.pulling", timeout=40000)
+    away.wait_for_function("() => !document.getElementById('btn-new').disabled && !NEON.account.state.pulling", timeout=40000 * PATIENCE)
     waited = time.time() - began
     away_title = away.evaluate(LOOK)
     start(away, "#btn-new")
@@ -690,7 +697,7 @@ def check_account(browser):
     phone.wait_for_timeout(200)
     phone.tap("#acc-logout")
     WHERE[0] = 'R10, the phone to be signed out'
-    phone.wait_for_function("() => !NEON.account.state.token && !NEON.account.state.busy", timeout=30000)
+    phone.wait_for_function("() => !NEON.account.state.token && !NEON.account.state.busy", timeout=30000 * PATIENCE)
     out = phone.evaluate(LOOK)
     phone.tap("#acc-name")
     phone.keyboard.type(NAME, delay=15)
@@ -698,7 +705,7 @@ def check_account(browser):
     phone.keyboard.type("not " + PASSWORD, delay=15)
     phone.tap("#acc-login")
     WHERE[0] = 'R10, the answer to a wrong password'
-    phone.wait_for_function("() => !NEON.account.state.busy && /Wrong|network|server|Too many/i.test(document.getElementById('acc-status').textContent)", timeout=60000)
+    phone.wait_for_function("() => !NEON.account.state.busy && /Wrong|network|server|Too many/i.test(document.getElementById('acc-status').textContent)", timeout=60000 * PATIENCE)
     wrong = phone.evaluate(LOOK)
     phone.tap("#acc-close")
     phone_end = phone.evaluate(LOOK)
@@ -749,7 +756,7 @@ def check_app(browser):
     try:
         WHERE[0] = "R11, the start page to open the Batam map"
         phone.goto(base)
-        phone.wait_for_function(ready, timeout=60000)
+        phone.wait_for_function(ready, timeout=60000 * PATIENCE)
         phone.wait_for_timeout(1200)
         where = phone.evaluate("() => location.pathname + location.hash")
         manifest_url = phone.evaluate("(document.querySelector('link[rel=manifest]') || {}).href || ''")
@@ -773,7 +780,7 @@ def check_app(browser):
 
         WHERE[0] = "R11, the service worker to take the page over"
         phone.evaluate("navigator.serviceWorker.ready.then(() => true)")
-        phone.wait_for_function("navigator.serviceWorker.controller !== null", timeout=20000)
+        phone.wait_for_function("navigator.serviceWorker.controller !== null", timeout=20000 * PATIENCE)
         phone.wait_for_timeout(800)
         phone.context.set_offline(True)
         server.shutdown()
@@ -781,7 +788,7 @@ def check_app(browser):
         WHERE[0] = "R11, the address the app starts on to open with the network off"
         phone.goto("about:blank")
         phone.goto(starts_on)
-        phone.wait_for_function(ready, timeout=60000)
+        phone.wait_for_function(ready, timeout=60000 * PATIENCE)
         phone.wait_for_timeout(1200)
         title = phone.evaluate(LOOK)
         start(phone, "#btn-continue")

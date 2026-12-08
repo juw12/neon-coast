@@ -262,9 +262,13 @@ jobs:
     name: batam resume (this commit)
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-resume' }}
     runs-on: ${{ github.event.inputs.os || 'macos-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ github.event.inputs.os && 60 || 30 }}
     env:
       PYTHONUTF8: "1"
+      # On a computer without a graphics card a load of the Batam map takes longer than the 30 s the suite
+      # waits (run 48100995473: Windows, 2 of 11 three times, every stop a page that was not there in 30 s).
+      # There it waits four times as long. No limit of a check is changed by that.
+      NEON_PATIENCE: ${{ github.event.inputs.os && '4' || '1' }}
     steps:
       - uses: actions/checkout@v4
 
