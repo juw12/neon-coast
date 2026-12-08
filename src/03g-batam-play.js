@@ -1175,6 +1175,8 @@ const BT = BATAM ? {
   hud(show) {
     $('hud').style.visibility = show ? '' : 'hidden';
   },
+  // where each landmark's model stands (cx, cz: the middle of its main part) and where to look at it from
+  landmarks: bLandmarkReport, marks: bMarks, solids: bSolids,
 } : null;
 
 function bStart() {

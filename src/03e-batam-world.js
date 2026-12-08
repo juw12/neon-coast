@@ -11,6 +11,8 @@ const bChunks = new Map();          // key -> { ci, cj, phase, group, tex, mat }
 const bData = new Map();            // key -> { mask, veg, h, anyLand, anySea }
 const bSkipBuilding = new Set();    // footprints a landmark model stands on (part 3f)
 const bSolids = [];                 // landmark parts that stop a car: { x, z, r }
+const bBare = [];                   // ground a landmark keeps free of trees: { x, z, r }
+const bIsBare = (x, z) => bBare.some((c) => dist2(c.x, c.z, x, z) < c.r * c.r);
 const bKey = (ci, cj) => cj * 256 + ci;
 const bRGB = (hex) => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
 const bHash = (i) => {
@@ -680,7 +682,9 @@ function bDeckSides(b, e, ax, az, bx, bz, nx, nz, half, s0, s1, x0, z0) {
   const d = bDecks[bDeckOf[e]];
   const u0 = bDeckOff[e] + (bDeckRev[e] ? BM.eLen[e] - s0 : s0);
   const u1 = bDeckOff[e] + (bDeckRev[e] ? BM.eLen[e] - s1 : s1);
-  if (Math.floor(u0 / 36) !== Math.floor(u1 / 36) && ya > 4 && d.L > 60) {
+  // no piers under the main span of a long cable-stayed bridge (Barelang): its pylons carry it
+  const hung = d.L > 500 && Math.abs(u0 / d.L - 0.5) < 0.26;
+  if (Math.floor(u0 / 36) !== Math.floor(u1 / 36) && ya > 4 && d.L > 60 && !hung) {
     bBox(b, ax - x0, az - z0, Math.min(1.3, half * 0.4), -3, ya - 1.5, B_CONCRETE);
   }
 }
@@ -854,7 +858,7 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       if (chance > (green > 200 ? 0.95 : green > 100 ? 0.3 : green > 40 ? 0.1 : 0)) continue;
       const x = x0 + lx;
       const z = z0 + lz;
-      if (bOnRoad(x, z, 3) || bBuildingAt(x, z) >= 0) continue;
+      if (bOnRoad(x, z, 3) || bBuildingAt(x, z) >= 0 || bIsBare(x, z)) continue;
       const tall = green > 200 ? 8 + size * 8 : 5 + size * 5;
       bTree(walls, lx, bTerrain(x, z) - 0.3, lz, tall * (0.34 + rnd() * 0.12), tall, B_TREE[Math.floor(rnd() * B_TREE.length)]);
     }
