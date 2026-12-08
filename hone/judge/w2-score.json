@@ -1,0 +1,137 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.35,
+    "C2": 0.25,
+    "C3": 0.2,
+    "C4": 0.2
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": "No person has used it. The player has not played this build.",
+        "C2": "The route ends on the nearest road (56 m from Ocarina), not at a way in",
+        "C3": "Measured by `test/batam_map.py` in the built game on a GitHub Mac",
+        "C4": "No person has used it."
+      },
+      "fixes": [
+        "Conduct a play-test with an outside person who lives there to validate finding places, driving, and device usage.",
+        "Investigate and explain the 'Not Responding' browser bug reported by the player.",
+        "Update routing logic or map data to end routes at a specific way-in entrance rather than the nearest road."
+      ],
+      "total": 7.0,
+      "seconds": 15.0
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 8.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": "All 'also' features verified by automated checks: kind words (M11 9/9), previous choices (M9), spelling slips (M10 7/7), typing in ≤10 keys (M3: 9 keys), phone in ≤3 taps. Only the 'person who lives there found three places without help' is missing: 'No person has used it.'",
+        "C2": "Route by road with name and distance on screen, scripted drive arrives (M8: 21 m from route end), replanning after wrong turn works (M12: new route 1.1 m from car). But 'The route ends on the nearest road (56 m from Ocarina), not at a way in' — explicit miss on the 10-criterion 'way in', and no person drove it.",
+        "C3": "All 7-criteria met in browser: map stays open (M2), keys captured (M4: wasdfm, 0.00 m moved), world waits (M5: 0.000 m, 0.000 s), fits phone both ways (M7). But 'His browser tab once said Not Responding that evening; that is not explained' — explicit miss on 'every fault he reported is explained', and no real-person verification.",
+        "C4": "Each claim has a number from test/batam_map.py run by GitHub (not the maker), and the 'Not verified, or known weak' section is admirably explicit. But 'No person has used it' — no outside play-test, and the Not Responding fault remains an open point on the main path."
+      },
+      "fixes": [
+        "Have a person who lives on Batam actually use the map to find three places without help — this single play-test would lift C1 toward 10 and supply the missing real-person evidence for C2, C3 and C4.",
+        "Explain or reproduce the 'Not Responding' browser tab incident (the current 'PC was over its load limit' is admitted as a guess, not a finding) — this closes the only open point on the main path and unblocks C3 and C4.",
+        "Make the route end at a place's entrance rather than the nearest road (56 m from Ocarina) — OpenStreetMap lacks entrances for these places, so add a small entrance offset or a 'walk the last 56 m' prompt to satisfy the C2 'way in' requirement."
+      ],
+      "total": 7.35,
+      "seconds": 9.0
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 8.0,
+        "C2": 8.0,
+        "C3": 7.5,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": "All three 10-features measured: 'M11: 9 of 9 kind words list only that kind', 'M10: 7 of 7 misspellings gave the place that was meant', 'M9: the first row is Ocarina, marked Earlier'; but 'No person has used it', so the resident-finds-three-places clause for 10 is unmet, and no worst-case key-count over all 2,104 names is given (only Ocarina at 9 keys).",
+        "C2": "7-anchor met: 'the top of the screen shows the name and the distance', 'M8: arrived 21 m from the end of the route'; re-routing after a wrong turn met ('M12: a new route began 1.1 m from the car... and still led to Ocarina'); but 'not at a way in' and no person drove it, so two of three 10-clauses fail.",
+        "C3": "7-anchor met in a browser: 'M4: the player moved 0.00 m, no key seen by the game', 'M7: map and list inside the screen' in both 844x390 and 390x844; but 10-anchor fails on both clauses: 'No person has used it' and the reported fault is unexplained ('that is a guess, not a finding').",
+        "C4": "Every claim carries a number and 'Not verified, or known weak' names the gaps candidly, including the check's own bug ('the check itself asked the game about one letter'); but 'the check is code, written by the maker' fails the not-graded-by-maker clause, there is no outside play-test, and an open point sits on the main path ('The route ends on the nearest road... not at a way in')."
+      },
+      "fixes": [
+        "Get a real person to play-test this build on a real computer and a real phone - have them find a few places by name and drive one route - since 'No person has used it' blocks the top anchor of C1, C2, C3 and C4 at once.",
+        "Chase down the player's actual report instead of guessing: ask which bug he meant and explain the 'Not Responding' tab hang with a measurement, not 'a guess, not a finding'.",
+        "Make the route end at the destination's way in (add entrances to the data or snap to a named access point) so the 56 m road-end gap on the main path is closed."
+      ],
+      "total": 7.7,
+      "seconds": 38.3
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.35,
+  "criterion_median": {
+    "C1": 8.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.0
+  },
+  "criterion_spread": {
+    "C1": 1.0,
+    "C2": 1.0,
+    "C3": 0.5,
+    "C4": 0.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    7.0,
+    7.7
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Conduct a play-test with an outside person who lives there to validate finding places, driving, and device usage."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Investigate and explain the 'Not Responding' browser bug reported by the player."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Update routing logic or map data to end routes at a specific way-in entrance rather than the nearest road."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Have a person who lives on Batam actually use the map to find three places without help — this single play-test would lift C1 toward 10 and supply the missing real-person evidence for C2, C3 and C4."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Explain or reproduce the 'Not Responding' browser tab incident (the current 'PC was over its load limit' is admitted as a guess, not a finding) — this closes the only open point on the main path and unblocks C3 and C4."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Make the route end at a place's entrance rather than the nearest road (56 m from Ocarina) — OpenStreetMap lacks entrances for these places, so add a small entrance offset or a 'walk the last 56 m' prompt to satisfy the C2 'way in' requirement."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Get a real person to play-test this build on a real computer and a real phone - have them find a few places by name and drive one route - since 'No person has used it' blocks the top anchor of C1, C2, C3 and C4 at once."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Chase down the player's actual report instead of guessing: ask which bug he meant and explain the 'Not Responding' tab hang with a measurement, not 'a guess, not a finding'."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Make the route end at the destination's way in (add entrances to the data or snap to a named access point) so the 56 m road-end gap on the main path is closed."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

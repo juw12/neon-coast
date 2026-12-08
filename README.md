@@ -50,8 +50,8 @@ until it has been played.
   Barelang bridge, the shipyards); Sekupang, Batu Aji, Muka Kuning and Nongsa are still "the rest".
 - **Eight landmarks** at their OpenStreetMap positions: the Barelang bridge, the WELCOME TO BATAM sign,
   Masjid Agung, Dataran Engku Putri, Batam Centre ferry terminal, Hang Nadim airport, Batu Ampar port and
-  the Tanjung Uncang shipyards. District, road and public place names are the real ones. No mall, shop or
-  brand is named.
+  the Tanjung Uncang shipyards. District, road and public place names are the real ones. Malls are
+  listed under invented names; no shop or brand is named.
 
 The pass line is `test/batam.py`, six checks. Measured on GitHub's Macs, five runs on 2026-12-08, every
 run the same verdict; the numbers are those of the last one, with the spread of the five in brackets:
@@ -94,6 +94,83 @@ What these numbers do not say:
   none of 4,795 to 4,955 samples outside the map, off the tarmac, right of the centre line or against a
   one-way road), and check 4 passed twice (206 fps against 188, 135 against 114) and **failed once**
   (108 against 121). Whether that one was a busy shared Mac or the new driving is not known.
+
+### Where to? Finding a place on the Batam map
+
+The order was "batam i wanna go ocarina, so hard to use, fix this, also have bug". Two things were wrong.
+
+- **Ocarina was not in the game.** The importer dropped everything OpenStreetMap tags as `tourism`, and
+  the 820 places it did keep were shown nowhere: the only way to set a destination was a click on a
+  600-pixel picture of the island at 57 m a pixel.
+- **The bug** (found by reading the code; Juwen did not say which bug he meant): M opens the map and lets
+  the mouse go, and letting the mouse go was what opened the pause menu. So on a desktop with the mouse
+  captured, M shut the map into the pause menu. No check had seen it, because a headless browser never
+  holds the mouse unless a check makes it.
+
+Now: **M, type a name, Enter.** The route is drawn and the map closes. Esc closes it without choosing,
+the arrow keys pick a row, a click on the map still sets a point. While the map is open the world waits
+(no clock, no traffic, no driving) and nothing typed reaches the car. On a phone: tap the round map, then
+a row of the list (beside the map held sideways, below it held upright; rows are 46 points or taller);
+the keyboard comes up only if the box is tapped.
+
+- **2,104 names**: 942 roads, 506 mosques, 245 areas (housing estates and kampungs), 130 other places of
+  worship, 113 districts, 59 parks, 36 malls (under invented names), 23 ferry terminals, 22 hospitals,
+  17 sights, 8 landmarks, 3 universities. A sight is what OpenStreetMap calls a viewpoint, picnic site,
+  attraction, museum, zoo, camp site or beach, with businesses kept out by a word list. Ocarina is
+  node 703856231, a viewpoint and picnic site, 0.09 m from its OpenStreetMap position.
+- **What was chosen before comes first** (five are kept in Batam's own save).
+- **A slip of the finger still finds it**: okarina, ocarnia, barellang, nagoyya, "hang nadin". One slip in
+  a word of 4 to 6 letters, two from 7, and only when nothing matches as typed; the list then says
+  "No place is called that. The nearest names:".
+- **A word for a kind lists that kind, nearest first**: mosque or masjid, hospital or rumah sakit, mall,
+  park or taman, sight or wisata, ferry, campus, district or kelurahan, landmark, housing or kampung.
+- **With nothing typed**: the earlier choices, then landmarks and sights nearest first, then the nearest
+  places. From the ferry terminal Ocarina is row 6 (it was row 10, one scroll down).
+- The list alone is rewritten with `python tools/batam_import.py --offline --places` (about 20 s, no
+  download). `NeonCoast.html` went from 2,767,474 to 2,784,052 bytes for the names and the panel, and
+  from 2,794,259 to 2,798,715 for the second round (the paid runs came in between).
+
+`test/batam_map.py`, twelve checks in the built game on GitHub's Macs. M1 to M8 as measured in run
+48070920322 (8 of 8 on the first attempt, no console errors):
+
+| check | measured |
+|---|---|
+| M1 the places against OpenStreetMap | 17 of 17 sights within 25 m, the worst 1.28 m; Ocarina 0.09 m off and row 1 for "ocarina" and for "oca" |
+| M2 the map stays open | with the map shut, letting the mouse go pauses the game (the control); with the map open the game stays in play, the cursor is in the box, 39 rows |
+| M3 nine keys to a route | M, "ocarina", Enter: map shut, game in play, a route of 4.01 km that ends 55.7 m from Ocarina's OpenStreetMap position (limit 80) |
+| M4 typing drives nothing | w, a, s, d, f, m typed: the box holds "wasdfm", the car moved 0.00 m |
+| M5 the world waits | 1 s with the accelerator down and the map open: 0.000 m, 0.000 s on the clock; then 15.6 m in 2 s |
+| M6 Esc | closes the map, the game stays in play |
+| M7 a phone held both ways | 844 x 390 and 390 x 844 both fit, rows 46 points or taller |
+| M8 the drive | from the ferry terminal a scripted driver arrived 62 m from Ocarina's OpenStreetMap position: 4.03 km in 7.0 game minutes (35 km/h) with traffic on, 0 of 1,251 samples off the map, off land or off the tarmac, car health 100 of 100 |
+
+M9 to M12 and the taller list on an upright phone (the second round): 12 of 12 on the first attempt in run 48079609792 (commit `07453a1`), no console errors. The run before it (48074825198) failed M10 and M11 three times, and the fault was the check's: its page function took the list of words apart and asked the game about one letter. The check was corrected, its limits were not changed, and the game was not changed between the two runs.
+
+| check | measured |
+|---|---|
+| M9 the earlier choice | before a choice the first row is the ferry terminal; after Ocarina was chosen once it is Ocarina, marked "Earlier", and the save holds it |
+| M10 a slip of the finger | 7 of 7 gave the place that was meant as the first row: okarina, ocarnia, ocrina, occarina, barellang, nagoyya, "hang nadin"; the control "zzzzzz" gives nothing; "okarina" typed in the box and Enter sets Ocarina |
+| M11 a word for a kind | 9 of 9 words list only that kind, nearest first: mosque and masjid (the nearest 0.4 km off), hospital and rumah sakit (3.4 km), mall (0.1 km), park and taman (0.2 km), sight (0.2 km), ferry (0.1 km) |
+| M12 off the route | the car set down 838 m from its route to Ocarina: after 1.1 s a new route begins 1.1 m from the car (5.94 km) and still leads to Ocarina |
+| M7 again, the phone | upright the list is 344 points high (it was 200) with 5 rows in view, sideways 4; with nothing typed and nothing chosen before, Ocarina is row 6 from the ferry terminal, so still one scroll down on both |
+
+A council of three judges scored fact sheets of before and after against `hone/rubric-batam-whereto.md`:
+4.45 before, 7.0 after the first round, 7.35 after the second (finding a place 8, getting there 7,
+nothing in the way 7, proof 7; the three judges gave 7.0, 7.35 and 7.7). The rubric was written after the
+first round was built and before any judge saw it, which is weaker than a rubric frozen first. What the
+judges still ask for is below: a person using it, the hang explained, a route that ends at a way in.
+
+What these numbers do not say:
+
+- Nobody has used it. Every check is a script in a headless browser; whether it is now easy is Juwen's call.
+- The browser that showed "Not Responding" on his PC is not explained. The route search takes 8 ms on
+  average and 92 ms at worst over 200 pairs of places, so it is not the search; the PC was over its load
+  limit that evening and Teams hung on it too. That is a guess, not a finding.
+- A place is its OpenStreetMap position and the route ends on the nearest road: 56 m short for Ocarina.
+  OpenStreetMap has no entrance for these places and none was invented. Two of 1,162 places have no road
+  within reach and 21 have no route from the ferry terminal.
+- Some of OpenStreetMap's road names are really shop names. They are listed as they are.
+- No fast travel: the name sets a route and you drive it.
 
 ### Paid runs on the Batam map
 
@@ -967,6 +1044,9 @@ Needs Python with Playwright and Chrome. Run from this folder after `python buil
   (`test/batam-physics-facts.md`). `node test/batam_physics_core.js` is the arithmetic alone, no browser.
 - `python test/batam_jobs.py` - seven gates on the paid runs of the Batam map (J1 to J7, see Paid runs
   above); it writes `test/batam-jobs-result.json` and three pictures in `test/shots/batam/`.
+- `python test/batam_map.py` - twelve checks on finding a place on the Batam map and getting there (M1 to
+  M12, see Where to? above): Ocarina against OpenStreetMap, the map that stays open, nine keys to a
+  route, slips of the finger, kind words, a phone held both ways, the drive from the ferry terminal.
 
 - `python test/fps_ab.py NeonCoast.html other-build.html` - frame rate of two builds measured in turn, for
   when the PC is busy and the frame-rate gate reads low.

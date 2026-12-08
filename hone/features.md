@@ -226,6 +226,14 @@
   of time means no pay and the same run again. Cash and clock on screen, a green $ on both maps, the count
   kept in Batam's save, and a destination the player set is never taken away. `test/batam_jobs.py`: 7 of 7
   gates in the built game. No run has been driven against its clock yet; no police, no story, no sounds.
+- Batam, where to? (same branch, not released): M, a name, Enter sets a route on the Batam map
+  (`src/03g-batam-play.js`): 2,104 names of roads, mosques, areas, districts, parks, malls (invented names),
+  ferry terminals, hospitals, sights and landmarks, Ocarina among the 17 sights the importer now keeps.
+  Earlier choices first (five in the save), a slip of the finger still finds the place, a word for a kind
+  (mosque, masjid, hospital, mall, park, sight, ferry) lists that kind nearest first. The map no longer
+  shuts into the pause menu when it lets the mouse go, the world waits while it is open, and a phone gets
+  a list for a thumb. `test/batam_map.py`: M1 to M12 12 of 12 in the built game (run 48079609792). Council 4.45 before, 7.35 after. Nobody has used it yet; the route ends on
+  the nearest road, not at a way in.
 - Batam, how the car drives (same branch, not released): on the Batam map the vehicle you drive moves by a
   model in real units (`src/03h-batam-physics.js`): mass, torque curve and gears, tyres with a limit set
   by load and surface, weight transfer, anti-lock brakes, traction control, speed-sensitive steering,

@@ -1,0 +1,122 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.35,
+    "C2": 0.25,
+    "C3": 0.2,
+    "C4": 0.2
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": null,
+        "C2": null,
+        "C3": null,
+        "C4": null
+      },
+      "fixes": [],
+      "salvaged": true,
+      "total": 7.0,
+      "seconds": 13.5
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": "M3: M, 'ocarina', Enter = 9 keys; M7: phone tap on row 10 sets destination. Meets 7 anchor (≤10 keys, ≤3 taps). Misses 10 anchor: 'No search by kind, no memory of earlier choices, no tolerance for a spelling mistake'; 'No person has used it.'",
+        "C2": "'sets a route by road; the top of the screen shows the name and the distance'; M8 scripted driver 'arrived 22 m from the end of the route'. Meets 7 anchor. Misses 10 anchor: 'The route ends on the nearest road (56 m from Ocarina), not at a way in'; no replanning after wrong turn; no person drove it.",
+        "C3": "M2/M4/M5/M6/M7 verify map stays open, keys captured, world waits, fits phone both ways. Meets 7 anchor. Misses 10 anchor: 'No person has used it'; 'His browser tab once said Not Responding that evening; that is not explained.'",
+        "C4": "'Measured by test/batam_map.py ... 8/8; the check is code, written by the maker, run by GitHub'; explicit 'Not verified, or known weak' section. Meets 7 anchor. Misses 10 anchor: no outside play-test; the unexplained 'Not Responding' is an open point that could touch the main path."
+      },
+      "fixes": [
+        "Arrange an outside-person play-test on a real computer and a real phone to verify the main path end-to-end and surface faults the automated checks cannot see.",
+        "Make the route end at the place's way in (currently 56 m from Ocarina) and add replanning after a wrong turn, so the 10 anchor of C2 is reachable.",
+        "Add search by kind, memory of earlier choices, and tolerance for spelling mistakes, and explain or reproduce the 'Not Responding' browser tab incident."
+      ],
+      "total": 7.0,
+      "seconds": 12.0
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 6.0
+      },
+      "evidence": {
+        "C1": "Partial-name search works and is measured ('M, \"ocarina\", Enter = 9 keys'), but the 7-anchor universality is unshown: nothing measures 'any named place... in ten key presses or fewer' across 2,104 names, and on phone even Ocarina is 'row 10 of 39... one scroll down (not on the first screen)', so three taps fails for the flagship place. 10-anchor features absent: 'No search by kind, no memory of earlier choices, no tolerance for a spelling mistake' and 'No person has used it'.",
+        "C2": "Meets the 7 anchor: 'a route by road; the top of the screen shows the name and the distance' and 'a scripted driver from the ferry terminal follows the route: arrived 22 m from the end of the route... 0 of 1,251 samples outside the map'. Not 10: 'The route ends on the nearest road (56 m from Ocarina), not at a way in', no re-planning after a wrong turn is mentioned, and 'No person has used it'.",
+        "C3": "7 anchor met in a browser: 'typed w, a, s, d, f, m with the map open: ... the player moved 0.00 m, no key seen by the game', 'car moved 0.000 m, game clock 0.000 s', 'phone 844 x 390 and 390 x 844: map and list inside the screen'. Not 10: 'No person has used it' on a real computer/phone, and 'His browser tab once said \"Not Responding\"... that is not explained'.",
+        "C4": "Claims carry numbers and the 'Not verified, or known weak' list is candid (route ends 56 m out, bug ambiguity, unexplained tab hang, parallel session on the branch). But the numbers come from 'the check is code, written by the maker, run by GitHub' — not 'a check the maker does not grade'; and there is no 'play-test by an outside person' while open points sit on the main path (route end, the player's bug)."
+      },
+      "fixes": [
+        "Have an outside person (ideally the player) use this build on a real computer and a real phone, and explain the 'Not Responding' tab hang — this one step blocks the top anchors of C1, C3 and C4 and resolves the unexplained reported fault.",
+        "Measure place-finding across all 2,104 names against the ten-key / three-tap limits and fix what it exposes — e.g. the default ordering that puts Ocarina at row 10 behind a scroll — then add search by kind, recent choices and spelling tolerance.",
+        "Make the route end at a way in to the chosen place instead of the nearest road 56 m away, and re-plan the route after a wrong turn."
+      ],
+      "total": 6.1,
+      "seconds": 45.0
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.0,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.0
+  },
+  "criterion_spread": {
+    "C1": 2.0,
+    "C2": 0.0,
+    "C3": 0.0,
+    "C4": 1.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    6.1,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Arrange an outside-person play-test on a real computer and a real phone to verify the main path end-to-end and surface faults the automated checks cannot see."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Make the route end at the place's way in (currently 56 m from Ocarina) and add replanning after a wrong turn, so the 10 anchor of C2 is reachable."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add search by kind, memory of earlier choices, and tolerance for spelling mistakes, and explain or reproduce the 'Not Responding' browser tab incident."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Have an outside person (ideally the player) use this build on a real computer and a real phone, and explain the 'Not Responding' tab hang — this one step blocks the top anchors of C1, C3 and C4 and resolves the unexplained reported fault."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Measure place-finding across all 2,104 names against the ten-key / three-tap limits and fix what it exposes — e.g. the default ordering that puts Ocarina at row 10 behind a scroll — then add search by kind, recent choices and spelling tolerance."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Make the route end at a way in to the chosen place instead of the nearest road 56 m away, and re-plan the route after a wrong turn."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

@@ -1521,3 +1521,66 @@ State: branch `agent/batam-map`, draft pull request 23, the runs at `6913594`, d
 5. Settings for this map (run queue 4), and the world items of run 12's handoff (rain, kerbs, bridge
    heights, traffic on the model, shots stopped by buildings), all untouched by this run.
 6. Council on the build with the runs, then the hone sync steps once the map is released.
+
+# Run 14 (2026-12-08): "batam i wanna go ocarina, so hard to use, fix this, also have bug, fix this hone la"
+
+One artifact: finding a place on the Batam map and getting there (branch `agent/batam-map`, draft pull
+request 23). Started at `9a9193d`. A second chat (run 13, the paid runs) pushed to the same branch during
+this run; each push cancelled the other's suites.
+
+## Run queue
+
+1. Ocarina in the game at its OpenStreetMap position. DONE (`0358d83`).
+2. A way to name where you want to go. DONE (`0bb1401`).
+3. The bug. DONE as far as it could be found: the map shut into the pause menu (`0bb1401`). Which bug
+   Juwen meant is not known.
+4. Checks in the built game. DONE: M1 to M8 (`8c9b2a7`), M9 to M12 (`4021f3a`).
+5. Council, before and after. DONE: 4.45, then 7.0 (round 1), then 7.35 (round 2).
+6. The council's second fix (search by kind, memory, spelling, Ocarina behind a scroll). DONE (`d99c8e8`).
+7. The council's first fix (a person uses it; the "Not Responding" explained). OPEN, needs Juwen.
+8. A route that ends at a way in. NOT DONE: OpenStreetMap has no entrance for these places.
+
+## Assumptions
+
+- Assumed: "Ocarina" is a public place (a viewpoint and picnic site in OpenStreetMap) and keeps its real
+  name. Businesses are kept out of the sights by a word list; 17 sights remain.
+- Assumed: "the bug" is the map shutting into the pause menu when M is pressed with the mouse captured.
+  It was found by reading the code, not seen on his screen. The browser "Not Responding" is not explained.
+- Assumed: the world waits while the map is open; choosing from the list closes the map; a desktop click
+  on the map keeps it open; a phone tap on the map sets the destination and closes it.
+- Assumed: housing estates, kampungs and roads are searchable under their real names; some of
+  OpenStreetMap's road names are shop names (left as they are); malls keep their invented names.
+- Assumed: five earlier choices are kept in Batam's own save; a slip is tried only when nothing matches as
+  typed; the kind words are a fixed English and Indonesian list; church and temple are not kind words
+  (the data has one mixed kind, "worship").
+- Assumed: the route ends on the nearest road. No fast travel.
+- Assumed: rubric BW1 (`hone/rubric-batam-whereto.md`) was written after round 1 was built and before any
+  judge saw it. That is weaker than a rubric frozen first, and the scores should be read that way.
+- Assumed: the PC is over its load limit, so no browser ran here; every browser check ran on GitHub. The
+  docs commit carries `[skip ci]` so that it does not cancel the run of the code.
+
+## Rounds (run 14)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | the Batam map at `9a9193d`: no names, a click on a 600-pixel map, M shuts the map into the pause menu on a desktop | M1 to M8 not applicable | 4.45 (council, 3 judges) | - | baseline | C1 4, C2 5, C3 4, C4 5 |
+| 1 | `0358d83` the importer keeps sights and localities (820 to 1,041 places); `0bb1401` the search panel, the pause bug, the world waits, Esc, the phone list; `8c9b2a7` `test/batam_map.py` M1 to M8 and its job | M1 to M8 8/8 on the first attempt (run 48070920322, at `f3962c6`) | 7.0 (council, 3 judges; each criterion 7) | not run | kept | run 48069874789 was cancelled by the other chat's push; 48070920322 was cancelled by mine after the map job had passed |
+| 2 | `d99c8e8` earlier choices first, slips of the finger, kind words, landmarks and sights nearest first, a taller list on an upright phone; `4021f3a` M9 to M12 | M1 to M12 12/12 on the first attempt (run 48079609792, at `07453a1`); before that M10 and M11 failed three times in run 48074825198 on a fault of the check (it asked about one letter), corrected in `07453a1` with the limits unchanged | 7.35 (council, 3 judges: 7.0, 7.35, 7.7; C1 8, C2 7, C3 7, C4 7) | not run | kept | size 2,794,259 to 2,798,715 bytes; `07453a1` corrects the check, not the game |
+
+stop: after round 2 (2026-12-08), on what is left: the three fixes all three judges name need Juwen (a
+person uses it; which bug he meant and why his browser hung) or data that does not exist (an entrance in
+OpenStreetMap). Best score 7.35 (round 2), council-judged (3 judges), under DONE_SCORE. The gain of round 2
+was 0.35. Gates: M1 to M12 12/12 at `07453a1`.
+
+## Handoff
+
+State: branch `agent/batam-map`, draft pull request 23, the code at `07453a1`, docs one commit later.
+
+1. Juwen plays it: M, "ocarina", Enter on the PC, the round map and the list on the phone. If the bug he
+   meant was another one, he names it. If the browser hangs again, the tab's task manager (Shift+Esc in
+   Chrome) says whether it is the game or the PC.
+2. The suites other than the map's own were still running at `07453a1` (run 48079609792) when the docs
+   were written; at `4021f3a` nine had passed and the rest were cancelled by the push of `07453a1`.
+3. Shop names among OpenStreetMap's road names, taken out of the list by the importer.
+4. The paid runs of run 13 in the list of the search panel.
+5. A way in for the big places, if OpenStreetMap gets entrances; until then the route ends on the road.
