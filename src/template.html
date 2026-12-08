@@ -124,6 +124,7 @@ SOFTWARE.
   #bplace-list i { grid-column: 2; font-style: normal; font-size: 12px; opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #bplace-list em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 12.5px; opacity: .9; white-space: nowrap; }
   #bplace-list p { margin: 14px 6px; font-size: 13.5px; text-align: left; white-space: normal; }
+  #bplace-list .near { margin: 2px 6px 0; font-size: 12.5px; opacity: .8; text-align: left; }
 
   #bl { position: absolute; left: 26px; bottom: 24px; display: flex; align-items: flex-end; gap: 16px; }
   #map { width: 196px; height: 196px; border-radius: 50%; border: 3px solid rgba(255,255,255,.75);
@@ -319,7 +320,8 @@ SOFTWARE.
     /* Batam, upright: the map above, the places below it (the city map has no list and stays as it was) */
     body.touch #bigmap.batam .maprow { flex-direction: column; align-items: stretch; gap: 8px; }
     body.touch #bigmap.batam canvas { width: min(600px, calc(100vw - 40px), calc(100vh - 330px)); height: min(600px, calc(100vw - 40px), calc(100vh - 330px)); margin: 0 auto; }
-    body.touch #bplaces { width: auto; min-width: 0; height: 200px; }
+    /* the list takes the height the map leaves: 6 or 7 rows on a tall phone, never fewer than 4 */
+    body.touch #bplaces { width: auto; min-width: 0; height: max(200px, calc(100vh - 150px - min(600px, calc(100vw - 40px)))); }
   }
 
   /* thumb stick and buttons */

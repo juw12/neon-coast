@@ -820,7 +820,36 @@ function bMapClick(ev) {
 const B_MARK_NAMES = { barelang: 'Barelang bridge', welcome: 'Welcome to Batam sign', mosque: 'Great Mosque', square: 'Engku Putri square', ferry: 'Batam Centre ferry terminal', airport: 'Hang Nadim airport', port: 'Batu Ampar port', shipyard: 'Tanjung Uncang shipyards' };
 const B_KIND_TEXT = { landmark: 'Landmark', sight: 'Sight', park: 'Park', mosque: 'Mosque', worship: 'Place of worship', ferry: 'Ferry terminal', hospital: 'Hospital', university: 'Campus', mall: 'Mall', area: 'Housing, kampung', district: 'District', road: 'Road' };
 const B_KIND_RANK = { landmark: 0, sight: 0.5, district: 1, road: 3 };     // of two that fit a text equally well: the landmark, then the sight
-const bPlaces = { list: null, shown: [], sel: 0, q: '' };
+// a word that stands for a kind of place lists that kind, nearest first (English and Indonesian)
+const B_KIND_WORDS = {
+  mosque: 'mosque', mosques: 'mosque', masjid: 'mosque', mall: 'mall', malls: 'mall', hospital: 'hospital', hospitals: 'hospital', 'rumah sakit': 'hospital',
+  park: 'park', parks: 'park', taman: 'park', ferry: 'ferry', ferries: 'ferry', sight: 'sight', sights: 'sight', wisata: 'sight',
+  campus: 'university', university: 'university', kampus: 'university', district: 'district', districts: 'district', kelurahan: 'district',
+  landmark: 'landmark', landmarks: 'landmark', housing: 'area', perumahan: 'area', kampung: 'area',
+};
+const B_WENT_KEPT = 5;          // so many earlier choices are kept and listed first
+const bPlaces = { list: null, shown: [], sel: 0, q: '', loose: false, earlier: 0 };
+// how many slips of a finger (a wrong letter, one missing, one too many, two swapped) turn a into b; more than `most` is not counted on
+function bSlips(a, b, most) {
+  if (Math.abs(a.length - b.length) > most) return most + 1;
+  let before = null;
+  let prev = [];
+  for (let j = 0; j <= b.length; j++) prev.push(j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (before && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, before[j - 2] + 1);
+      row.push(v);
+      if (v < low) low = v;
+    }
+    if (low > most) return most + 1;
+    before = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
 const bFold = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 function bPlaceList() {
   if (bPlaces.list) return bPlaces.list;
@@ -849,14 +878,25 @@ function bPlaceSearch(text) {
   const [px, pz] = focus();
   const words = bFold(text || '').split(' ').filter(Boolean);
   const far = (place) => Math.hypot(place.x - px, place.z - pz);
+  const byWay = (a, b) => far(a) - far(b);
+  bPlaces.loose = false;
+  bPlaces.earlier = 0;
   if (!words.length) {
-    // the sights come with the landmarks, so that on a phone Ocarina is a scroll and a tap away, with no keyboard
-    const byWay = (a, b) => far(a) - far(b);
-    const sights = list.filter((place) => place.kind === 'sight').sort(byWay);
-    const near = list.filter((place) => !['landmark', 'sight', 'road', 'district'].includes(place.kind)).sort(byWay);
-    return list.filter((place) => place.kind === 'landmark').concat(sights, near.slice(0, 14));
+    // what was chosen before comes first; then the landmarks and the sights, nearest first, so that on a phone
+    // a place like Ocarina is a tap away with no keyboard; then what else is near
+    const earlier = [];
+    for (const [kind, name, x, z] of save.bWent || []) {
+      const place = list.find((p) => p.kind === kind && p.name === name && Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5);
+      if (place && !earlier.includes(place)) earlier.push(place);
+    }
+    bPlaces.earlier = earlier.length;
+    const rest = (place) => !earlier.includes(place);
+    const marks = list.filter((place) => (place.kind === 'landmark' || place.kind === 'sight') && rest(place)).sort(byWay);
+    const near = list.filter((place) => !['landmark', 'sight', 'road', 'district'].includes(place.kind) && rest(place)).sort(byWay);
+    return earlier.concat(marks, near.slice(0, 14));
   }
   const whole = words.join(' ');
+  const ofKind = B_KIND_WORDS[whole] ? list.filter((place) => place.kind === B_KIND_WORDS[whole]).sort(byWay).slice(0, 40) : [];
   const found = [];
   for (const place of list) {
     let score = place.key === whole || place.key.startsWith(whole + ' ') ? -3 : 0;
@@ -871,8 +911,33 @@ function bPlaceSearch(text) {
     }
     if (score < 99) found.push([score * 10 + (B_KIND_RANK[place.kind] === undefined ? 2 : B_KIND_RANK[place.kind]) + Math.min(0.45, far(place) / 120000), place]);
   }
+  const rank = (place) => (B_KIND_RANK[place.kind] === undefined ? 2 : B_KIND_RANK[place.kind]) + Math.min(0.45, far(place) / 120000);
+  if (!found.length && !ofKind.length) {
+    // nothing has that name: the names a slip or two away from it (okarina, ocarnia, barellang)
+    for (const place of list) {
+      const keys = place.key.split(' ');
+      let slips = 0;
+      for (const word of words) {
+        if (word.length < 4) {
+          if (place.key.includes(word)) continue;
+          slips = 99;
+          break;
+        }
+        const most = word.length >= 7 ? 2 : 1;
+        let best = most + 1;
+        for (const key of keys) best = Math.min(best, bSlips(word, key, most), bSlips(word, key.slice(0, word.length), most));
+        if (best > most) {
+          slips = 99;
+          break;
+        }
+        slips += best;
+      }
+      if (slips < 99) found.push([slips * 10 + rank(place), place]);
+    }
+    bPlaces.loose = found.length > 0;
+  }
   found.sort((a, b) => a[0] - b[0]);
-  return found.slice(0, 40).map((row) => row[1]);
+  return ofKind.concat(found.map((row) => row[1]).filter((place) => !ofKind.includes(place))).slice(0, 40);
 }
 const bKm = (metres) => (metres >= 1000 ? (metres / 1000).toFixed(1) + ' km' : Math.round(metres / 10) * 10 + ' m');
 function bPlaceShow(text) {
@@ -889,6 +954,12 @@ function bPlaceShow(text) {
     box.append(none);
     return;
   }
+  if (bPlaces.loose) {
+    const note = document.createElement('div');
+    note.className = 'near';
+    note.textContent = 'No place is called that. The nearest names:';
+    box.append(note);
+  }
   bPlaces.shown.forEach((place, n) => {
     const row = document.createElement('button');
     row.type = 'button';
@@ -900,7 +971,7 @@ function bPlaceShow(text) {
     const name = document.createElement('span');
     name.textContent = place.name;
     const kind = document.createElement('i');
-    kind.textContent = B_KIND_TEXT[place.kind] + (place.kind === 'district' ? '' : '  \u00b7  ' + (zoneName(place.x, place.z) || 'Batam'));
+    kind.textContent = (n < bPlaces.earlier ? 'Earlier  \u00b7  ' : '') + B_KIND_TEXT[place.kind] + (place.kind === 'district' ? '' : '  \u00b7  ' + (zoneName(place.x, place.z) || 'Batam'));
     const away = document.createElement('em');
     away.textContent = bKm(Math.hypot(place.x - px, place.z - pz));
     row.append(mark, name, kind, away);
@@ -924,6 +995,10 @@ function bGoTo(place) {
   mission.blip = [hit.x, hit.z];
   bNav.target = null;
   bNav.name = place.name;
+  // remembered, the last one first, for the top of the list next time
+  const same = (w) => w[0] === place.kind && w[1] === place.name && Math.abs(w[2] - place.x) < 5 && Math.abs(w[3] - place.z) < 5;
+  save.bWent = [[place.kind, place.name, Math.round(place.x), Math.round(place.z)]].concat((save.bWent || []).filter((w) => !same(w))).slice(0, B_WENT_KEPT);
+  persist();
   if (bigMap.open) bToggleBigMap(false);
   bUpdateRoute();
   if (mission.blip) hint(place.name + ', ' + bKm(route.length) + (bNav.pts.length > 1 ? '. Follow the blue arrows.' : '. No road leads all the way: the arrow at the top points there.'), 7);
