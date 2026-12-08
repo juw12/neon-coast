@@ -210,6 +210,16 @@
   the power on (one thumb cannot hold GAS and HAND BRAKE together), the stick is finer near its middle
   (half the stick is a third of the wheel) and on Android a crash is felt as a short vibration.
   `test/touch.py` checks all of this on an emulated phone and on WebKit; no real phone has run it yet.
+- Batam, a second map (branch `agent/batam-map`, not released): the island at 1:1 from OpenStreetMap and
+  SRTM heights, packed by `tools/batam_import.py` (102.7 MB of downloads into 1.63 MB inside the HTML),
+  picked with the Batam map button on the start screen or `#batam`. 4,807 km of road with their real names,
+  123,585 buildings, 55 kelurahan, drawn in squares of 256 m around the player (7 x 7, on a phone 5 x 5).
+  Left-hand traffic, mostly motorbikes, a route line on the left side of the road. Eight landmarks at their
+  OpenStreetMap positions (Barelang bridge, the WELCOME TO BATAM sign, Masjid Agung, Dataran Engku Putri,
+  the ferry terminal, Hang Nadim, Batu Ampar port, the Tanjung Uncang shipyards). No jobs, story or police
+  there. `test/batam.py` is its pass line: five of six checks pass on GitHub's Macs, and the sixth (a
+  separate judge names 8 of 10 unlabelled screenshots) has not been run by anyone yet. No real phone has
+  run this map, and stage 2 (Sekupang, Batu Aji, Muka Kuning, Nongsa in the detail of stage 1) is open.
 - A second car (release 2.2): after a jump out of a burning car with two or more stars on, no officer
   fires for 8 s, no police car hurts the player in that time, and the hint says so ("The police hold
   their fire: take another car."). A chasing police car pulls up 6.5 m short of a player on foot at any

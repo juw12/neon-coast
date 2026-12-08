@@ -23,6 +23,70 @@ and Shift the nitro.
 Follow the arrows on the road to the yellow J marker for the first of six jobs. Press M for the whole map
 and P to pause. Progress is stored in your browser, so use the same browser and file location to resume.
 
+## Batam (a second map, not released yet)
+
+The island of Batam from OpenStreetMap, at 1:1, as a second map: the **Batam map** button on the start
+screen, or `NeonCoast.html#batam`. The city of the game is unchanged. Map only: no jobs, no story, no
+police. It is on the branch `agent/batam-map` and is not in the installed web app (`index.html`, `sw.js`)
+until it has been played.
+
+- **Data, nothing drawn by hand.** Roads, coast, water, land use, buildings, districts and places are
+  OpenStreetMap, through the Overpass API. Heights are SRTM 1 arc second (about 30 m).
+  `tools/batam_import.py` packs them: 102.7 MB downloaded, 2.14 MB as a map block, 1.22 MB deflated,
+  1.63 MB as text inside the HTML. `NeonCoast.html` grows from 935 KB to 2,673 KB: 1,587 KB of map and about 150 KB of code.
+  Credits: © OpenStreetMap contributors (ODbL), on the start screen; heights NASA SRTM.
+- **What is in the block:** 4,807 km of road (75,343 pieces, 942 road names), 154 coast rings (425 km² of
+  Batam itself), 3,334 land-use shapes, 123,585 buildings, 55 kelurahan and 12 kecamatan with their names,
+  heights every 60 m.
+- **Scale 1:1.** A metre in the game is a metre on the island, so nothing is moved to fit. Batam Centre
+  ferry terminal to the Barelang bridge is 20.7 km and takes 24 game minutes at 50 km/h.
+- **In squares of 256 m around the player**: 7 x 7 on a computer, 5 x 5 on a phone. The island is never
+  drawn at once.
+- **Left-hand traffic**, and more motorbikes than cars.
+- **Stage 1** (Batam Centre, Nagoya, Jodoh, Harbour Bay, Batu Ampar): buildings keep their true outline
+  where it is not a plain rectangle. **The rest of the island**: real roads, coast, land use, and buildings
+  as boxes of the right size and turn. **Stage 2** is done as far as its landmarks (the airport, the
+  Barelang bridge, the shipyards); Sekupang, Batu Aji, Muka Kuning and Nongsa are still "the rest".
+- **Eight landmarks** at their OpenStreetMap positions: the Barelang bridge, the WELCOME TO BATAM sign,
+  Masjid Agung, Dataran Engku Putri, Batam Centre ferry terminal, Hang Nadim airport, Batu Ampar port and
+  the Tanjung Uncang shipyards. District, road and public place names are the real ones. No mall, shop or
+  brand is named.
+
+The pass line is `test/batam.py`, six checks. Measured on GitHub's Macs, five runs on 2026-12-08, every
+run the same verdict; the numbers are those of the last one, with the spread of the five in brackets:
+
+| | check | result |
+|---|---|---|
+| 1 | 200 random road points within 15 m of the OpenStreetMap road | **pass**: 200 of 200, worst 0.87 m, median 0.11 m (worst of the five runs 1.02 m) |
+| 2 | every landmark within 25 m of its OpenStreetMap position | **pass**: bridge 1.7 m, sign, mosque, square, ferry terminal 0.0 m, airport 0.1 m, port 0.0 m, shipyards 14.8 m |
+| 3 | ferry terminal to the Barelang bridge on roads only, keeping left, inside the map | **pass**: arrived on the bridge, 20.7 km in 24.1 game minutes with traffic on; of 4,334 samples none outside the map, none with the middle of the car off the tarmac, none right of the centre line, none against a one-way road |
+| 4 | frame rate on an emulated phone no lower than the build before | **pass**: 190 fps against 170 (the five runs: 125/105, 132/131, 185/159, 144/111, 190/170) |
+| 5 | ten unlabelled screenshots, a separate judge names 8 of 10 | **not run**: no judge has seen them |
+| 6 | opens and plays with the network off | **pass**: no request outside the file, no error |
+
+What these numbers do not say:
+
+- Checks 1 and 2 measure the game against the raw OpenStreetMap coordinates (the test projects them itself).
+  They do not measure OpenStreetMap against the ground.
+- OpenStreetMap has no object named for Batu Ampar port or for the Tanjung Uncang shipyards. Their
+  positions are worked out from it (the port's industrial area; the shipyard marker lies about 630 m
+  inland of the yards, and the model stands 14.8 m from it).
+- Check 3: in 10 or 11 samples of each run a corner of the car was over the edge of the tarmac, and the car
+  ended with 63 to 100 of 100 health (bumps with traffic). The planned way is 21.44 km: its last 742 m are
+  the turn at the far end of the bridge and the way back on the other carriageway, which the game does not
+  ask for, because the trip ends 22 m from the bridge's position. Up to there the car passed within 12 m of
+  every 5 m of the plan.
+- Check 4 runs with Chrome's frame cap off on a Mac with a graphics card. No real phone has run this map.
+- Check 5: this computer was over its load limit all day, so no second assistant was started on it, and
+  GitHub Models, tried as a judge on GitHub's computers, answered every request with the two letters "OK".
+  The ten pictures of each run are kept with the run. The answers are a closed set of eight, and the
+  picture of the sign shows its own words.
+- Of 123,585 buildings 184 have a number of floors in OpenStreetMap; the heights of the others are
+  guessed from their kind and size. The landmark models are simple shapes from published descriptions.
+  Flyovers are flat, a bridge deck is raised only over water and the height of its arch is made up.
+- Known rough edges: far buildings pop in, building a square can cost a frame, shots pass through Batam's
+  buildings, and the sea is a wall you cannot see.
+
 ## Version 2.2 · Second Car
 
 A way to live through leaving a burning car. In 2.1 the car says when it burns and lets you out, but a
