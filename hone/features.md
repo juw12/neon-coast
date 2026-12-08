@@ -220,6 +220,15 @@
   there. `test/batam.py` is its pass line: five of six checks pass on GitHub's Macs, and the sixth (a
   separate judge names 8 of 10 unlabelled screenshots) has not been run by anyone yet. No real phone has
   run this map, and stage 2 (Sekupang, Batu Aji, Muka Kuning, Nongsa in the detail of stage 1) is open.
+- Batam, how the car drives (same branch, not released): on the Batam map the vehicle you drive moves by a
+  model in real units (`src/03h-batam-physics.js`): mass, torque curve and gears, tyres with a limit set
+  by load and surface, weight transfer, anti-lock brakes, traction control, speed-sensitive steering,
+  the slope of the real ground, 9.81 m/s2 in the air, half the grip off the road, and a sea the car sinks
+  in. Sedan from a data sheet: 0-100 km/h in 12.93 s (real 12), 175.3 km/h (170), 100-0 in 41.23 m (about
+  40), 0.91 g in a corner; 125 cc motorbike 98.5 km/h, leaning by the law of the turn. `test/batam_physics.py`
+  reads nine gates from the built game: the old driving passes 2, the new one 9. Traffic stays on the old
+  model held to real limits; the other six vehicles are scaled by class; nobody has driven it yet; no
+  rain, kerbs or suspension. Figures only were taken from outside, no models, textures or sounds.
 - A second car (release 2.2): after a jump out of a burning car with two or more stars on, no officer
   fires for 8 s, no police car hurts the player in that time, and the hint says so ("The police hold
   their fire: take another car."). A chasing police car pulls up 6.5 m short of a player on foot at any

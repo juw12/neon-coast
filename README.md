@@ -33,7 +33,7 @@ until it has been played.
 - **Data, nothing drawn by hand.** Roads, coast, water, land use, buildings, districts and places are
   OpenStreetMap, through the Overpass API. Heights are SRTM 1 arc second (about 30 m).
   `tools/batam_import.py` packs them: 102.7 MB downloaded, 2.14 MB as a map block, 1.22 MB deflated,
-  1.63 MB as text inside the HTML. `NeonCoast.html` grows from 935 KB to 2,673 KB: 1,587 KB of map and about 150 KB of code.
+  1.63 MB as text inside the HTML. `NeonCoast.html` grows from 935 KB to 2,700 KB: 1,587 KB of map and about 180 KB of code (27 KB of it is how the car drives, below).
   Credits: © OpenStreetMap contributors (ODbL), on the start screen; heights NASA SRTM.
 - **What is in the block:** 4,807 km of road (75,343 pieces, 942 road names), 154 coast rings (425 km² of
   Batam itself), 3,334 land-use shapes, 123,585 buildings, 55 kelurahan and 12 kecamatan with their names,
@@ -84,8 +84,84 @@ What these numbers do not say:
 - Of 123,585 buildings 184 have a number of floors in OpenStreetMap; the heights of the others are
   guessed from their kind and size. The landmark models are simple shapes from published descriptions.
   Flyovers are flat, a bridge deck is raised only over water and the height of its arch is made up.
-- Known rough edges: far buildings pop in, building a square can cost a frame, shots pass through Batam's
-  buildings, and the sea is a wall you cannot see.
+- Known rough edges: far buildings pop in, building a square can cost a frame and shots pass through
+  Batam's buildings. The sea is still a wall you cannot see for anybody on foot and for traffic; a car
+  you drive goes in and sinks (below).
+- The numbers in the table are from before the car got its new driving (next part). With it, the same
+  six checks were measured three more times: checks 1, 2, 3 and 6 passed every time (the drive now takes
+  26.6 to 27.5 game minutes at 45 to 47 km/h, because the car brakes for corners as a real one has to;
+  none of 4,795 to 4,955 samples outside the map, off the tarmac, right of the centre line or against a
+  one-way road), and check 4 passed twice (206 fps against 188, 135 against 114) and **failed once**
+  (108 against 121). Whether that one was a busy shared Mac or the new driving is not known.
+
+### How the car drives on the Batam map
+
+On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a
+second, no physics library). The city keeps its own handling.
+
+- **What it has:** mass and where it sits, an engine with a torque curve, gears and a clutch, front- or
+  rear-wheel drive, tyres that grip by slip angle up to a limit set by the load on them and by the
+  surface, weight moving to the front under the brakes, air drag, rolling resistance and engine braking.
+- **The help a real car has:** anti-lock brakes, traction control, and a wheel that turns less the faster
+  you go. A motorbike has a rider who keeps it straight under the brakes.
+- **The island acts on it:** the slope of the ground (SRTM heights) pulls the car downhill, grass and
+  earth beside the road have half the grip, off the ground it falls at 9.81 m/s², a building takes the
+  speed out of it and costs health, and the sea is water: the car sinks and you are put back on the
+  nearest road.
+- **Traffic is not on this model.** It follows its lane as before, held to real first-gear acceleration,
+  real top speed and 1.1 g of braking.
+
+The gates are `test/batam_physics.py`, nine checks read from the built game on a GitHub Mac, the old
+driving and the new in the same run (commit `d074c80`, seed 731338, first attempt):
+
+| | gate | real figure | before | now |
+|---|---|---|---|---|
+| P1 | sedan 100-0 km/h | about 40 m, and tyres at 1.0 allow no less than 37.4 m | 14.27 m | **41.23 m** in 3.13 s, turned 0.3° |
+| P2 | sedan 0-100 km/h, top speed | 12 s, 170 km/h | 5.97 s, 112.9 km/h | **12.93 s, 175.3 km/h** |
+| P3 | motorbike top speed, and its brakes | 100 to 110 km/h; no shorter than 35.4 m from 97 km/h | 103.4 km/h; never stops (rolls into reverse) | **98.5 km/h; 41.31 m** in 3.28 s, turned 0.0° |
+| P4 | the most the sedan corners | 0.8 to 1.0 g | 2.63 g | **0.91 g** |
+| P5 | the lean of the motorbike in a steady turn | atan(v² / (R g)) within 3° | 10.2° where the law says 49.3° | **28.8°** where the law says 28.8° (40.1 km/h round 23.0 m); 41.6° at most |
+| P6 | a real 7.8% slope of the map, 4 s | rolls with nothing held, stays with the handbrake | 0.0 m | **4.93 m**, and 0.0 m with the handbrake |
+| P7 | no pedal on the flat; falling | never faster; 9.81 m/s² | 15.0 m/s² | speed rose in **0 of 600** steps; **9.81 m/s²** |
+| P8 | flat out at 10 buildings | never inside, always hurt | 0 inside, 0 unhurt (113 km/h) | **0 inside, 0 unhurt** (175 km/h) |
+| P9 | off the coast | 5 m or more past the shore, sinks, player back on land | 4.6 m, a wall | **6.8 m**, sank 1.5 m, back on land |
+
+Before: 2 of 9. Now: 9 of 9. The bands are the real figure plus or minus 15%, or a law of physics; they
+were written down (`hone/rubric-batam-physics.md`) before the built game was run.
+
+`node test/batam_physics_core.js` runs the same arithmetic without a browser, for all eight vehicles
+(sedan: 0-100 in 12.9 s, 185.6 km/h, 100-0 in 41.6 m, 68.5 m on wet tarmac, 0.90 g).
+
+Where the figures come from. Figures only: no code, model, texture or sound was taken from anywhere, and
+no brand is named in the game.
+
+- The sedan: a 1.5 litre small saloon, 79 kW, 140 N m, 2,550 mm wheelbase, 0-100 km/h in 12 s, 170 km/h
+  ([auto-data.net](https://www.auto-data.net/en/toyota-vios-iii-1.5-vvti-109hp-27760), a public data sheet).
+- The motorbike: a 125 cc underbone, 7.4 kW, 9.3 N m, 1,235 mm wheelbase
+  ([owner's manual](https://www.wahanahonda.com/assets/upload/buku_manual/honda-supra-x-125-fi.pdf)); its
+  top speed of 100 to 110 km/h is what riders report, not a figure of the maker.
+- Tyres and braking: 1.0 on dry tarmac, 0.6 wet, about 40 m from 100 km/h, 0.8 to 1.0 g sideways (Bengt
+  Jacobson and others, [Vehicle Dynamics Compendium](https://research.chalmers.se/publication/513850/file/513850_AdditionalFile_6d6b2921.pdf),
+  Chalmers University of Technology).
+- Facts and physical laws are free to use; the three sources are named here and nothing of them is copied.
+  Heights are NASA SRTM (public domain), the map is © OpenStreetMap contributors (ODbL), as above.
+
+What these numbers do not say:
+
+- Nobody has driven it. No person and no real phone: "drivable" rests on the scripted driver of check 3
+  and on the brakes, traction control and steering above.
+- Only the sedan and the motorbike come from a data sheet. The other six (taxi, van, pickup, muscle,
+  sports, police) are scaled from them by class and were checked by arithmetic only. The sports car
+  reaches 334 km/h and the muscle car 298 km/h there, more than a road car of their kind.
+- The first version of the model passed 8 of 9 (it cornered at 1.00 to 1.02 g twice, and the motorbike
+  stopped in 25 m because a slide ended faster than friction can end it). Both were faults, both were
+  fixed, and the gates were made stricter afterwards, not looser.
+- It never rains in the game: the wet figure is arithmetic. No kerbs. Flyovers and the deck of the
+  Barelang bridge do not have their real height. There is no suspension: the body rolls and dips in the
+  picture only.
+- Understeer and oversteer were not measured as such. Two vehicles hitting each other are pushed by the
+  ratio of their masses, but nothing measured that, and a car with nobody in it counted as 45% lighter
+  than it is (a rule of the city).
 
 ## Version 2.2 · Second Car
 
@@ -799,6 +875,12 @@ Needs Python with Playwright and Chrome. Run from this folder after `python buil
   (2 of 2 runs) and for 1.7 (2 of 2) on this laptop, whose software WebKit cannot keep up with the Auto
   graphics of 1.6 while other work is running. Before the merge, Tail Lights read 9 of 9 alone. A clean 1.7
   run on the Mac is still to do.
+
+- `python test/batam.py` - the pass line of the Batam map, six checks (see the Batam part above). It needs
+  the reference `test/batam-ref.json.gz` that `tools/batam_import.py` writes.
+- `python test/batam_physics.py` - nine gates on how the car and the motorbike drive on the Batam map,
+  read from the built game: the old driving and the new one in the same run, and a fact sheet
+  (`test/batam-physics-facts.md`). `node test/batam_physics_core.js` is the arithmetic alone, no browser.
 
 - `python test/fps_ab.py NeonCoast.html other-build.html` - frame rate of two builds measured in turn, for
   when the PC is busy and the frame-rate gate reads low.
