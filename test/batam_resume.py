@@ -1,0 +1,711 @@
+"""Carrying on where you stopped on the Batam map, and the account, in real Chrome: python test/batam_resume.py
+
+Added on 2026-12-08 (run 15), after the owner of the game asked for "an app" that "can resume" and has a
+"sign in". Until then the Batam map kept cash and counts, and every start was on foot at the ferry terminal at
+half past nine. This suite holds the game to what was built: the title screen offers to go on from the road
+where the player stopped, and an account (a name and a password, if he wants one) takes that to another
+device. It changes none of the older suites.
+
+ R1  a browser that never saw the game: no Continue, "Drive Batam", a "Sign in" button, and not one request
+     leaves the file
+ R2  while playing, the spot is noted at least every 6 s of game time (the game: 5) and on pause: where, in what, its paint, the time
+     of day, the destination the player chose
+ R3  reload, "Continue . <road>": on the same motorbike within 3 m, same heading, same time of day, Ocarina
+     still the destination with a route, traffic around. The control: a plain start is at the ferry terminal.
+ R4  stopped on foot: back on foot at the spot, a red motorbike at the kerb
+ R5  "Start at the ferry terminal" still starts there and takes no cash away; nothing was asked of the network
+     in all of R1 to R5
+ R6  seven saves that are wrong (a word, figures that are no numbers, a million kilometres away, in the sea, a
+     vehicle the game does not have, a car 100 m off the road, an hour of 99): the game always starts, the
+     player always stands near a road, Continue is only offered where a road is within reach
+ R7  an account is created by typing in the page: the keys go nowhere else, a recovery code is shown, the
+     password is in no request and not in the browser's storage, the save reaches the server, and a pause
+     sends the next one. Requests go to the sync server and nowhere else.
+ R8  a phone (390 x 844, touch) signs in: Continue at the PC's spot, in the PC's vehicle, with the PC's cash
+ R9  played on the phone, then the PC that sat on its pause screen all the while is opened again: it goes on
+     at the phone's spot with the phone's cash, and what the phone saved is still what the server holds
+ R10 when things go wrong: with a server that never answers the start buttons are back within 12 s and the
+     game says "No network"; a wrong password is refused in words; signing out keeps the save. And the
+     account dialog fits the phone (inputs and buttons 44 points high, text 16 points, nothing wider than the
+     screen), the title screen fits 1280 x 720 without scrolling.
+
+R7 to R10 use the sync server of server/local.mjs (the worker that runs on Cloudflare, on an empty store in
+memory), started here; the game is pointed at it through localStorage "neon-coast-sync-url". The server at
+Cloudflare is never touched. That needs node 24 or newer: without it R7 to R10 say NOT RUN and the suite fails.
+
+Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
+"""
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+WINDOW = os.environ.get("NEON_WINDOW") == "1"
+EXTRA_ARGS = os.environ.get("NEON_CHROME_ARGS", "").split()
+BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+ROOT = Path(__file__).resolve().parent.parent
+GAME = ROOT / "NeonCoast.html"
+URL = GAME.as_uri() + "#batam"
+SHOTS = ROOT / "test" / "shots"
+PORT = 8794
+API = f"http://127.0.0.1:{PORT}"
+
+BACK_WITHIN = 3.0             # metres between where the player stopped and where he is put back
+HEADING_WITHIN = 0.2          # radians
+HOUR_WITHIN = 0.1             # hours of the game's day
+NOTE_WITHIN = 6.0             # seconds of game time: no two notes further apart than this (the game: 5)
+FAR = 1000.0                  # metres from the ferry terminal that count as "somewhere else"
+ROAD_REACH = 320.0            # metres: wherever the game puts the player, a road is this near
+KERB = 20.0                   # metres from a walker to the motorbike that waits for him
+AWAY_SECONDS = 12.0           # a server that never answers: the start buttons are back by then (the game: 9)
+FINGER = 44.0                 # points
+TEXT = 16.0                   # points: smaller text makes a phone zoom into the box
+WANTED = "Ocarina"
+CHECKS = 10
+
+NAME = "wasd.fm-" + format(int(time.time() * 1000), "x")          # the letters are keys of the game
+PASSWORD = "mp wasd " + format(int(time.time() * 7919) % 10**8, "08d")
+SYNC_INIT = f"try {{ localStorage.setItem('neon-coast-sync-url', '{API}'); }} catch (err) {{}}"
+
+results = {}
+numbers = {}
+problems = []
+noise = []
+touch_pages = set()
+
+
+def check(number, name, state, detail=""):
+    """state: True, False or None (not run)."""
+    word = "NOT RUN" if state is None else "PASS" if state else "FAIL"
+    results[number] = {"name": name, "state": word, "detail": detail}
+    print(f"{word:<8}R{number}. {name}   {detail}", flush=True)
+
+
+def apart(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def turn(a, b):
+    return abs((a - b + math.pi) % (2 * math.pi) - math.pi)
+
+
+def xz(thing):
+    return (thing["x"], thing["z"])
+
+
+def new_page(browser, width=1280, height=720, init=None, **context_options):
+    """A browser of its own (storage and all). Returns the page and the list of its requests."""
+    context = browser.new_context(viewport={"width": width, "height": height}, **context_options)
+    if init:
+        context.add_init_script(init)
+    page = context.new_page()
+    log = []
+
+    def said(message):
+        if message.type not in ("error", "warning"):
+            return
+        text = f"console.{message.type}: {message.text}"[:300]
+        # a refused sign-in and a server that is away are what R9 and R10 ask for; Chrome prints each one
+        (noise if "Failed to load resource" in text else problems).append(text)
+
+    page.on("console", said)
+    page.on("pageerror", lambda err: problems.append(f"pageerror: {err}"[:300]))
+    page.on("request", lambda request: log.append((request.method, request.url, request.post_data or "")))
+    if context_options.get("has_touch"):
+        touch_pages.add(page)
+    return page, log
+
+
+def to_title(page, reload=False):
+    if reload:
+        page.reload()
+    else:
+        page.goto(URL)
+    page.wait_for_function("window.NEON && NEON.batam && NEON.batam.resume && NEON.account && NEON.state === 'title'", timeout=60000)
+    page.wait_for_function("!NEON.account.state.pulling", timeout=30000)
+    if page in touch_pages:
+        page.wait_for_timeout(1200)
+
+
+def press(page, selector):
+    if page in touch_pages:
+        page.tap(selector)
+    else:
+        page.click(selector)
+
+
+def start(page, selector):
+    press(page, selector)
+    page.wait_for_function("NEON.state === 'play'", timeout=30000)
+
+
+def outside(log):
+    return [url for _, url, _ in log if not url.startswith(("file:", "data:", "blob:", "about:"))]
+
+
+def shot(page, name):
+    try:
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(SHOTS / name), timeout=15000)
+    except Exception as err:                    # a picture is for the reader, never for a check
+        print(f"        (no picture {name}: {type(err).__name__})", flush=True)
+
+
+# what the game says about itself, in one go
+LOOK = """() => {
+    const B = NEON.batam, p = NEON.player, car = p.car, a = NEON.account.state;
+    const el = (id) => document.getElementById(id);
+    const shown = (id) => !!el(id) && el(id).getClientRects().length > 0 && getComputedStyle(el(id)).visibility !== 'hidden';
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem('neon-coast-batam-v1') || 'null'); } catch (err) { stored = null; }
+    const blip = NEON.mission.blip;
+    const x = car ? car.x : p.x, z = car ? car.z : p.z;
+    const road = B.roadAt(x, z, 320);
+    const panel = document.querySelector('#title .panel');
+    return {
+        state: NEON.state, x, z, h: car ? car.h : p.h, ride: car ? car.type : '', paint: car ? car.paint || '' : '', hp: p.hp,
+        tod: B.resume.tod, money: NEON.save.money, blip: blip ? [blip[0], blip[1]] : null, name: B.nav.name, route: NEON.route.length,
+        vehicles: NEON.vehicles.length, walkers: NEON.peds.length, clock: NEON.clock, home: [B.home.x, B.home.z],
+        road: road ? { d: road.d, half: road.half, name: road.name } : null,
+        bikes: NEON.vehicles.filter(v => v !== car && v.type === 'bike' && v.paint === '#c8102e').map(v => Math.hypot(v.x - x, v.z - z)).sort((m, n) => m - n).slice(0, 1),
+        cont: shown('btn-continue'), contText: el('btn-continue').textContent, newText: el('btn-new').textContent,
+        accText: el('btn-account').textContent, accShown: shown('btn-account'), newOff: el('btn-new').disabled,
+        fits: panel ? panel.scrollHeight <= panel.clientHeight + 1 : null,
+        note: stored && stored.bAt !== undefined ? stored.bAt : null, storedMoney: stored ? stored.money : null,
+        acc: { user: a.user, token: a.token, busy: a.busy, pulling: a.pulling, pushing: a.pushing, dirty: a.dirty, requests: a.requests,
+               pushes: a.pushes, pulls: a.pulls, adopted: a.adopted, note: a.note },
+        held: Object.keys(NEON.keys).filter(k => NEON.keys[k]), map: NEON.bigMap.open,
+        dialog: !el('account').classList.contains('hidden'), status: el('acc-status').textContent,
+        focus: document.activeElement ? document.activeElement.id : '',
+        signedAs: localStorage.getItem('neon-coast-account-v1'),
+    };
+}"""
+
+SYNCED = "(n) => { const a = NEON.account.state; return !!a.token && !a.busy && !a.pulling && !a.pushing && !a.dirty && a.pushes > n; }"
+
+# the account dialog as it lies on the screen
+LAYOUT = """() => {
+    const card = document.querySelector('#account .card'), r = card.getBoundingClientRect();
+    const items = [...document.querySelectorAll('#account input, #account button')]
+        .filter(el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+        .map(el => { const b = el.getBoundingClientRect(); return { id: el.id, tag: el.tagName, h: b.height, left: b.left, right: b.right, font: parseFloat(getComputedStyle(el).fontSize) }; });
+    return { vw: innerWidth, vh: innerHeight, card: [r.left, r.top, r.right, r.bottom], scrolls: card.scrollHeight > card.clientHeight + 1,
+             wide: document.documentElement.scrollWidth > innerWidth + 1 || card.scrollWidth > card.clientWidth + 1, items };
+}"""
+
+
+def layout_faults(layout):
+    faults = []
+    left, top, right, bottom = layout["card"]
+    if left < -0.5 or top < -0.5 or right > layout["vw"] + 0.5 or bottom > layout["vh"] + 0.5:
+        faults.append(f"the card {[round(v) for v in layout['card']]} leaves the screen {layout['vw']} x {layout['vh']}")
+    if layout["wide"]:
+        faults.append("something is wider than the screen")
+    for item in layout["items"]:
+        if item["h"] < FINGER - 0.5:
+            faults.append(f"{item['id']} is {item['h']:.0f} points high")
+        if item["tag"] == "INPUT" and item["font"] < TEXT:
+            faults.append(f"{item['id']} has text of {item['font']:.0f} points")
+        if item["left"] < left - 0.5 or item["right"] > right + 0.5:
+            faults.append(f"{item['id']} leaves the card")
+    return faults
+
+
+# ---------- R1 to R5: one browser, no account ----------
+def check_resume(browser):
+    page, log = new_page(browser)
+    to_title(page)
+    first = page.evaluate(LOOK)
+    start(page, "#btn-new")
+    page.wait_for_timeout(600)
+    plain = page.evaluate(LOOK)
+    from_home = apart(xz(plain), plain["home"])
+    asked = outside(log)
+    ok = (not first["cont"] and first["newText"] == "Drive Batam" and first["accShown"] and first["accText"] == "Sign in"
+          and first["note"] is None and not asked and plain["acc"]["requests"] == 0 and first["fits"] is True)
+    numbers["fresh"] = {"continue_shown": first["cont"], "start_button": first["newText"], "account_button": first["accText"],
+                        "requests_outside_the_file": len(asked), "requests_counted_by_the_game": plain["acc"]["requests"],
+                        "start_metres_from_the_ferry_road": round(from_home, 1), "title_fits_720p": first["fits"], "vehicles_at_a_plain_start": plain["vehicles"]}
+    check(1, "a browser that never saw the game: no Continue, no request", ok,
+          f"Continue is {'SHOWN' if first['cont'] else 'not shown'}, the start button says {first['newText']!r}, the account button says "
+          f"{first['accText']!r}; {len(asked)} requests left the file ({plain['acc']['requests']} counted by the game); the title "
+          f"{'fits' if first['fits'] else 'does NOT fit'} 1280 x 720; a plain start is {from_home:.0f} m from the ferry terminal's road, {plain['vehicles']} vehicles around")
+
+    # R2: on a motorbike at the Great Mosque, in the evening, on the way to Ocarina
+    marks = page.evaluate("() => { const m = NEON.batam.map.landmarks, out = {}; for (const k in m) out[k] = { x: m[k].x, z: m[k].z }; return out; }")
+    seen = page.evaluate(
+        """async (spot) => {
+            const B = NEON.batam;
+            const put = B.carAt(spot.x, spot.z, 'bike');
+            NEON.setTime(19.5);
+            NEON.addMoney(345);
+            const went = B.goTo(B.placeSearch('ocarina')[0]);
+            const read = () => { try { return JSON.parse(localStorage.getItem('neon-coast-batam-v1')).bAt || null; } catch (err) { return null; } };
+            let last = read();
+            const notes = [[NEON.clock, last ? last.at : 0]];
+            const began = performance.now();
+            while (notes.length < 4 && performance.now() - began < 40000) {
+                await new Promise(done => setTimeout(done, 30));
+                const now = read();
+                if (now && (!last || now.at !== last.at)) { notes.push([NEON.clock, now.at]); last = now; }
+            }
+            return { put, went, notes, every: B.resume.cfg.every, wall: (performance.now() - began) / 1000 };
+        }""", marks["mosque"])
+    page.evaluate("() => NEON.pause()")
+    paused = page.evaluate(LOOK)
+    note = paused["note"] or {}
+    gaps = [b[0] - a[0] for a, b in zip(seen["notes"][1:], seen["notes"][2:])]
+    to = note.get("to") or [0, 0, ""]
+    ok = (bool(seen["put"]) and seen["went"] is True and len(gaps) == 2 and all(0 < g <= NOTE_WITHIN for g in gaps) and seen["every"] == 5
+          and paused["state"] == "paused" and note.get("ride") == "bike" and re.fullmatch(r"#[0-9a-f]{6}", str(note.get("paint", ""))) is not None
+          and apart((note.get("x", 1e9), note.get("z", 1e9)), xz(paused)) <= 0.2 and abs(note.get("tod", -9) - paused["tod"]) <= 0.02
+          and 19.5 <= paused["tod"] < 20.5 and to[2] == WANTED and paused["blip"] is not None and apart(to, paused["blip"]) <= 1.0
+          and apart(xz(paused), paused["home"]) >= FAR and paused["money"] == plain["money"] + 345 and paused["storedMoney"] == paused["money"])
+    numbers["note"] = {"game_seconds_between_notes": [round(g, 2) for g in gaps], "note": note, "vehicle": paused["ride"], "paint": paused["paint"],
+                       "metres_from_the_ferry_road": round(apart(xz(paused), paused["home"])), "hour": round(paused["tod"], 3), "cash": paused["money"]}
+    check(2, "the spot is noted while playing and on pause", ok,
+          f"notes {', '.join(f'{g:.2f}' for g in gaps) or 'NOT SEEN'} s of game time apart (limit {NOTE_WITHIN:.0f}; the game's setting: {seen['every']}); on pause the note says "
+          f"{note.get('ride') or 'on foot'} {note.get('paint')}, {apart((note.get('x', 1e9), note.get('z', 1e9)), xz(paused)):.2f} m from where the motorbike stands, "
+          f"hour {note.get('tod')} (the game: {paused['tod']:.2f}), to {to[2]!r}, on {note.get('road') or 'a road with no name'}; "
+          f"{apart(xz(paused), paused['home']):.0f} m from the ferry terminal; cash ${paused['money']}")
+
+    # R3: the page is opened again
+    to_title(page, reload=True)
+    title = page.evaluate(LOOK)
+    shot(page, "resume-title.png")
+    start(page, "#btn-continue")
+    back = page.evaluate(LOOK)
+    page.wait_for_timeout(1500)
+    later = page.evaluate(LOOK)
+    label = title["contText"]
+    said_where = (note.get("road") in label) if note.get("road") else ("near " in label)
+    off = apart(xz(back), (note.get("x", 1e9), note.get("z", 1e9)))
+    ok = (title["cont"] and label.startswith("Continue \u00b7 ") and said_where and title["newText"] == "Start at the ferry terminal"
+          and back["ride"] == "bike" and back["paint"] == note.get("paint") and off <= BACK_WITHIN and turn(back["h"], note.get("h", 9)) <= HEADING_WITHIN
+          and abs(back["tod"] - note.get("tod", -9)) <= HOUR_WITHIN and back["name"] == WANTED and back["blip"] is not None
+          and apart(back["blip"], to) <= 2.0 and back["route"] > 100 and back["vehicles"] >= 5
+          and apart(xz(back), back["home"]) >= FAR and from_home < 100 and back["money"] == paused["money"]
+          and later["state"] == "play" and later["hp"] > 0 and later["ride"] == "bike")
+    numbers["continue"] = {"button": label, "other_button": title["newText"], "metres_from_the_note": round(off, 2), "heading_off_radians": round(turn(back["h"], note.get("h", 9)), 3),
+                           "hour": round(back["tod"], 3), "destination": back["name"], "route_metres": round(back["route"]), "vehicles": back["vehicles"],
+                           "walkers": back["walkers"], "metres_from_the_ferry_road": round(apart(xz(back), back["home"])), "cash": back["money"],
+                           "after_1_5_s": {"state": later["state"], "health": later["hp"], "vehicle": later["ride"]}}
+    check(3, "reload, Continue: the same motorbike at the same spot, hour and destination", ok,
+          f"the button says {label!r}, the other one {title['newText']!r}; back on a {back['ride'] or 'NO VEHICLE'} {back['paint']} {off:.2f} m from the note "
+          f"(limit {BACK_WITHIN:.0f}), heading {turn(back['h'], note.get('h', 9)):.3f} rad off, hour {back['tod']:.2f} (noted {note.get('tod')}), "
+          f"destination {back['name']!r} with {back['route'] / 1000:.2f} km of route, {back['vehicles']} vehicles and {back['walkers']} walkers around, "
+          f"{apart(xz(back), back['home']):.0f} m from the ferry terminal (the control, a plain start: {from_home:.0f} m), cash ${back['money']}; "
+          f"1.5 s later: {later['state']}, health {later['hp']:.0f}")
+
+    # R4: stopped on foot, on the tarmac nearest the Welcome to Batam sign
+    spot = page.evaluate(
+        """(mark) => {
+            const B = NEON.batam;
+            let best = null, least = Infinity;
+            for (const [x, z] of B.sample(6000, 3)) {
+                const d = (x - mark.x) ** 2 + (z - mark.z) ** 2;
+                if (d < least) { least = d; best = { x, z }; }
+            }
+            B.teleport(best.x, best.z, 1.0);
+            NEON.pause();
+            return best;
+        }""", marks["welcome"])
+    walked = page.evaluate(LOOK)
+    foot_note = walked["note"] or {}
+    to_title(page, reload=True)
+    foot_title = page.evaluate(LOOK)
+    start(page, "#btn-continue")
+    foot = page.evaluate(LOOK)
+    off = apart(xz(foot), xz(spot))
+    kerb = foot["bikes"][0] if foot["bikes"] else None
+    ok = (foot_note.get("ride") == "" and apart((foot_note.get("x", 1e9), foot_note.get("z", 1e9)), xz(spot)) <= 0.2 and foot_title["cont"]
+          and foot["ride"] == "" and off <= BACK_WITHIN and kerb is not None and kerb <= KERB and foot["name"] == WANTED and foot["money"] == paused["money"]
+          and apart(xz(spot), xz(note)) > 200)
+    numbers["on_foot"] = {"button": foot_title["contText"], "metres_from_the_spot": round(off, 2), "metres_to_the_red_motorbike": None if kerb is None else round(kerb, 1),
+                          "metres_from_the_spot_of_R3": round(apart(xz(spot), xz(note))), "destination": foot["name"]}
+    check(4, "stopped on foot: back on foot at the spot, a red motorbike at the kerb", ok,
+          f"the button says {foot_title['contText']!r}; back {'on foot' if foot['ride'] == '' else 'IN A ' + foot['ride']} {off:.2f} m from the spot (limit {BACK_WITHIN:.0f}), "
+          f"{apart(xz(spot), xz(note)):.0f} m from where R3 was; the red motorbike is "
+          f"{'NOT THERE' if kerb is None else f'{kerb:.1f} m away'} (limit {KERB:.0f}); destination {foot['name']!r}")
+
+    # R5: the other button
+    page.evaluate("() => NEON.pause()")
+    to_title(page, reload=True)
+    start(page, "#btn-new")
+    page.wait_for_timeout(600)
+    again = page.evaluate(LOOK)
+    asked = outside(log)
+    ok = (apart(xz(again), xz(plain)) <= 2.0 and again["ride"] == "" and again["money"] == paused["money"] and not asked and again["acc"]["requests"] == 0)
+    numbers["plain_start_again"] = {"metres_from_the_first_start": round(apart(xz(again), xz(plain)), 2), "cash": again["money"],
+                                    "requests_outside_the_file_R1_to_R5": len(asked), "requests_of_the_page": len(log)}
+    check(5, "\"Start at the ferry terminal\" still starts there, with the cash", ok,
+          f"{apart(xz(again), xz(plain)):.2f} m from where the first start was, {'on foot' if again['ride'] == '' else 'in a ' + again['ride']}, cash ${again['money']} "
+          f"(was ${paused['money']}); in all of R1 to R5 {len(asked)} requests left the file")
+
+    # two spots for R6, found by the game's own map
+    odd = page.evaluate(
+        """() => {
+            const B = NEON.batam, m = B.map.landmarks, out = { sea: null, off: null };
+            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+            for (const k in m) { x0 = Math.min(x0, m[k].x); x1 = Math.max(x1, m[k].x); z0 = Math.min(z0, m[k].z); z1 = Math.max(z1, m[k].z); }
+            for (let x = x0; x <= x1 && !out.sea; x += 350) {
+                for (let z = z0; z <= z1; z += 350) {
+                    if (!B.roadAt(x, z, 320) && B.maskAt(x, z) !== 1) { out.sea = { x, z }; break; }
+                }
+            }
+            for (const [x, z] of B.sample(200, 9)) {
+                for (let k = 0; k < 8 && !out.off; k++) {
+                    const qx = x + 100 * Math.cos(k * Math.PI / 4), qz = z + 100 * Math.sin(k * Math.PI / 4);
+                    const road = B.roadAt(qx, qz, 300);
+                    if (road && road.d > road.half + 60) out.off = { x: qx, z: qz, d: road.d };
+                }
+                if (out.off) break;
+            }
+            return out;
+        }""")
+    page.context.close()
+    return note, odd
+
+
+# ---------- R6: saves that are wrong ----------
+def check_broken(browser, good, odd):
+    if not good or not odd.get("sea") or not odd.get("off"):
+        check(6, "seven saves that are wrong never stop the game", False, f"no spots to try with: note {bool(good)}, sea {odd.get('sea')}, off the road {odd.get('off')}")
+        return
+    cases = [
+        ("a word for a spot", "rubbish", False, ""),
+        ("figures that are no numbers", {"x": "12", "z": None, "h": 0, "tod": 9, "ride": "bike"}, False, ""),
+        ("a million kilometres away", {"x": 1e9, "z": -1e9, "h": 0, "tod": 12, "ride": "bike"}, False, ""),
+        ("in the sea", dict(good, x=odd["sea"]["x"], z=odd["sea"]["z"]), False, ""),
+        ("a vehicle the game does not have", dict(good, ride="tank", paint="red"), True, "foot"),
+        ("a car 100 m off the road", dict(good, x=odd["off"]["x"], z=odd["off"]["z"], ride="sedan"), True, "road"),
+        ("an hour of 99 and a destination that is no place", dict(good, tod=99, h=1e6, to=["x", None, 5]), True, "hour"),
+    ]
+    rows = []
+    for name, bad, offered, kind in cases:
+        save = json.dumps({"money": 321, "bAt": bad})
+        init = f"try {{ if (!localStorage.getItem('r6')) {{ localStorage.setItem('r6', '1'); localStorage.setItem('neon-coast-batam-v1', {json.dumps(save)}); }} }} catch (err) {{}}"
+        page, log = new_page(browser, init=init)
+        row = {"case": name, "ok": False, "why": ""}
+        rows.append(row)
+        try:
+            to_title(page)
+            title = page.evaluate(LOOK)
+            start(page, "#btn-continue" if title["cont"] else "#btn-new")
+            now = page.evaluate(LOOK)
+            page.wait_for_timeout(800)
+            later = page.evaluate(LOOK)
+            row.update(continue_offered=title["cont"], state=now["state"], vehicle=now["ride"], hour=round(now["tod"], 2),
+                       metres_to_a_road=None if now["road"] is None else round(now["road"]["d"], 1), cash=now["money"])
+            faults = []
+            if title["cont"] != offered:
+                faults.append(f"Continue {'offered' if title['cont'] else 'not offered'}")
+            if later["state"] != "play" or later["hp"] <= 0:
+                faults.append(f"0.8 s later: state {later['state']}, health {later['hp']}")
+            if not all(isinstance(now[k], (int, float)) and math.isfinite(now[k]) for k in ("x", "z", "h", "tod")) or now["road"] is None:
+                faults.append("the player is nowhere near a road")
+            if now["money"] != 321:
+                faults.append(f"cash {now['money']}")
+            if not offered and apart(xz(now), now["home"]) > 100:
+                faults.append("a plain start that is not at the ferry terminal")
+            if kind == "foot" and (now["ride"] != "" or apart(xz(now), xz(good)) > BACK_WITHIN):
+                faults.append(f"{now['ride'] or 'on foot'} {apart(xz(now), xz(good)):.1f} m from the spot")
+            if kind == "road" and (now["ride"] != "sedan" or now["road"] is None or now["road"]["d"] > now["road"]["half"] + 0.5 or apart(xz(now), xz(odd["off"])) < 40):
+                faults.append(f"{now['ride'] or 'on foot'}, {now['road']['d'] if now['road'] else '?'} m from the middle of the road")
+            if kind == "hour" and (now["ride"] != "bike" or not 0 <= now["tod"] <= 24.01 or apart(xz(now), xz(good)) > BACK_WITHIN):
+                faults.append(f"{now['ride'] or 'on foot'}, hour {now['tod']}")
+            if outside(log):
+                faults.append("a request left the file")
+            row["ok"] = not faults
+            row["why"] = "; ".join(faults)
+        except Exception as err:
+            row["why"] = f"{type(err).__name__}: {str(err).splitlines()[0][:200]}"
+        page.context.close()
+    numbers["wrong_saves"] = rows
+    good_rows = sum(1 for row in rows if row["ok"])
+    check(6, "seven saves that are wrong never stop the game", good_rows == len(rows),
+          f"{good_rows}/{len(rows)}: " + "; ".join(
+              f"{row['case']}: " + (f"{'Continue' if row.get('continue_offered') else 'plain start'}, {row.get('vehicle') or 'on foot'}, "
+                                    f"{row.get('metres_to_a_road')} m from the middle of a road" if row["ok"] else "FAILED (" + row["why"] + ")") for row in rows))
+
+
+# ---------- the sync server on this computer ----------
+def start_server():
+    node = shutil.which("node")
+    if not node:
+        return None, "node is not installed"
+    server = subprocess.Popen([node, str(ROOT / "server" / "local.mjs"), str(PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(80):
+        try:
+            with urllib.request.urlopen(API + "/v1/health", timeout=1) as answer:
+                if answer.status == 200:
+                    return server, ""
+        except Exception:
+            time.sleep(0.1)
+        if server.poll() is not None:
+            return None, f"server/local.mjs stopped with code {server.returncode} (it needs node 24 or newer)"
+    server.kill()
+    return None, "server/local.mjs did not answer within 8 s"
+
+
+def on_server(token):
+    """What the server holds for this account: its version and the two saves."""
+    request = urllib.request.Request(API + "/v1/state", headers={"Authorization": "Bearer " + token})
+    with urllib.request.urlopen(request, timeout=10) as answer:
+        data = json.loads(answer.read())
+    return data.get("version"), json.loads(data["blob"]) if data.get("blob") else {}
+
+
+# ---------- R7 to R10 ----------
+def check_account(browser):
+    marks_js = "() => { const m = NEON.batam.map.landmarks, out = {}; for (const k in m) out[k] = { x: m[k].x, z: m[k].z }; return out; }"
+
+    # the PC: plays without an account first
+    pc, pc_log = new_page(browser, init=SYNC_INIT)
+    to_title(pc)
+    start(pc, "#btn-new")
+    marks = pc.evaluate(marks_js)
+    pc.evaluate("(s) => { const B = NEON.batam; B.carAt(s.x, s.z, 'bike'); NEON.setTime(15.25); NEON.addMoney(777); B.goTo(B.placeSearch('ocarina')[0]); NEON.pause(); }", marks["welcome"])
+    pc_stop = pc.evaluate(LOOK)
+    to_title(pc, reload=True)
+    before = pc.evaluate(LOOK)
+    asked_before = len(outside(pc_log))
+
+    # R7: the account is typed in
+    pc.click("#btn-account")
+    pc.wait_for_timeout(200)
+    opened = pc.evaluate(LOOK)
+    pc.keyboard.type(NAME, delay=20)
+    pc.keyboard.press("Tab")
+    pc.keyboard.type(PASSWORD, delay=20)
+    pc.wait_for_timeout(100)
+    typed = pc.evaluate(LOOK)
+    fields = pc.evaluate("() => [document.getElementById('acc-name').value, document.getElementById('acc-pass').value]")
+    pc.click("#acc-signup")
+    pc.wait_for_function(SYNCED, arg=0, timeout=60000)
+    signed = pc.evaluate(LOOK)
+    shown = pc.evaluate("() => ({ code: document.getElementById('acc-codetext').textContent, box: document.getElementById('acc-codebox').getClientRects().length > 0, "
+                        "who: document.getElementById('acc-who').textContent, pass: document.getElementById('acc-pass').value, "
+                        "storage: JSON.stringify(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) })")
+    shot(pc, "resume-account-code.png")
+    token = signed["acc"]["token"]
+    version, held = on_server(token)
+    kept = (held.get("batam") or {})
+    kept_at = kept.get("bAt") or {}
+    asked = outside(pc_log)
+    elsewhere = [url for url in asked if not url.startswith(API + "/")]
+    leaked = [url for method, url, body in pc_log if PASSWORD in url or PASSWORD in body or PASSWORD.replace(" ", "%20") in url]
+    keys_sent = sum(1 for method, url, body in pc_log if url.endswith("/v1/signup") and method == "POST" and re.search(r'"authKey":"[A-Za-z0-9_-]{43}"', body))
+
+    pc.click("#acc-codeok")
+    pc.click("#acc-close")
+    closed = pc.evaluate(LOOK)
+    start(pc, "#btn-continue")
+    count = pc.evaluate("() => { NEON.addMoney(111); const n = NEON.account.state.pushes; NEON.pause(); return n; }")
+    began = time.time()
+    pc.wait_for_function(SYNCED, arg=count, timeout=30000)
+    sent_after = time.time() - began
+    pc_now = pc.evaluate(LOOK)
+    version2, held2 = on_server(token)
+    ok = (asked_before == 0 and before["acc"]["requests"] == 0 and opened["dialog"] and opened["focus"] == "acc-name"
+          and fields == [NAME, PASSWORD] and typed["state"] == "title" and not typed["held"] and not typed["map"] and typed["dialog"]
+          and signed["acc"]["user"] == NAME and len(token) == 43 and re.fullmatch(r"([A-Z2-9]{4}-){3}[A-Z2-9]{4}", shown["code"]) is not None and shown["box"]
+          and shown["who"] == NAME and shown["pass"] == "" and signed["accText"] == NAME + " \u2713"
+          and PASSWORD not in shown["storage"] and not leaked and keys_sent == 1 and len(asked) > 0 and not elsewhere
+          and version is not None and version >= 1 and kept.get("money") == pc_stop["money"] and kept_at.get("ride") == "bike"
+          and apart((kept_at.get("x", 1e9), kept_at.get("z", 1e9)), xz(pc_stop)) <= 1.0 and (kept_at.get("to") or [0, 0, ""])[2] == WANTED
+          and not closed["dialog"] and closed["state"] == "title"
+          and version2 > version and (held2.get("batam") or {}).get("money") == pc_now["money"] == pc_stop["money"] + 111)
+    numbers["sign_up"] = {"name": NAME, "requests_before_signing_up": asked_before, "requests_after": len(asked), "requests_not_to_the_sync_server": len(elsewhere),
+                          "requests_with_the_password_in_them": len(leaked), "sign_ups_that_sent_a_43_character_key": keys_sent,
+                          "password_in_the_browser_storage": PASSWORD in shown["storage"], "token_in_the_browser_storage": token in shown["storage"],
+                          "recovery_code_shape_ok": re.fullmatch(r"([A-Z2-9]{4}-){3}[A-Z2-9]{4}", shown["code"]) is not None,
+                          "keys_held_by_the_game_while_typing": typed["held"], "game_state_while_typing": typed["state"], "server_version": [version, version2],
+                          "server_cash": [kept.get("money"), (held2.get("batam") or {}).get("money")], "seconds_from_pause_to_saved": round(sent_after, 2),
+                          "account_button": signed["accText"], "status": signed["status"]}
+    check(7, "an account is created by typing; the password stays on the device; a pause sends the save", ok,
+          f"before signing up {asked_before} requests; the cursor was in {opened['focus'] or 'nothing'}; typed {len(NAME) + len(PASSWORD)} keys (w, a, s, d, f, m, p and a space among them): "
+          f"the fields hold {'what was typed' if fields == [NAME, PASSWORD] else 'SOMETHING ELSE'}, the game holds {len(typed['held'])} keys and is on its {typed['state']} screen; "
+          f"signed in as {signed['acc']['user']!r}, recovery code {'of the right shape' if re.fullmatch(r'([A-Z2-9]{4}-){3}[A-Z2-9]{4}', shown['code']) else 'WRONG: ' + repr(shown['code'])}, "
+          f"the button says {signed['accText']!r}; the password is in {len(leaked)} of {len(asked)} requests and {'IN' if PASSWORD in shown['storage'] else 'not in'} the storage "
+          f"(the session token is: that is how the device stays signed in); {len(elsewhere)} requests went elsewhere than the sync server; the server holds "
+          f"version {version}, ${kept.get('money')}, a {kept_at.get('ride')} {apart((kept_at.get('x', 1e9), kept_at.get('z', 1e9)), xz(pc_stop)):.1f} m from where the PC stopped, to "
+          f"{(kept_at.get('to') or [0, 0, ''])[2]!r}; after +$111 and a pause the server had ${(held2.get('batam') or {}).get('money')} {sent_after:.1f} s later (version {version2})")
+
+    # R8: the phone
+    phone, phone_log = new_page(browser, 390, 844, init=SYNC_INIT, device_scale_factor=2, is_mobile=True, has_touch=True)
+    to_title(phone)
+    fresh = phone.evaluate(LOOK)
+    phone.tap("#btn-account")
+    phone.wait_for_timeout(300)
+    layout_out = phone.evaluate(LAYOUT)
+    shot(phone, "resume-account-phone.png")
+    phone.tap("#acc-name")
+    phone.keyboard.type(NAME, delay=15)
+    phone.tap("#acc-pass")
+    phone.keyboard.type(PASSWORD, delay=15)
+    phone.tap("#acc-login")
+    phone.wait_for_function("() => { const a = NEON.account.state; return !!a.token && !a.busy && !a.pulling && !a.pushing; }", timeout=60000)
+    layout_in = phone.evaluate(LAYOUT)
+    phone.tap("#acc-delete")
+    phone.wait_for_timeout(150)
+    layout_delete = phone.evaluate(LAYOUT)
+    phone.tap("#acc-delete")
+    phone.tap("#acc-close")
+    phone_title = phone.evaluate(LOOK)
+    shot(phone, "resume-title-phone.png")
+    start(phone, "#btn-continue")
+    phone_back = phone.evaluate(LOOK)
+    pc_note = pc_now["note"] or {}
+    off = apart(xz(phone_back), (pc_note.get("x", 1e9), pc_note.get("z", 1e9)))
+    phone_elsewhere = [url for url in outside(phone_log) if not url.startswith(API + "/")]
+    ok = (not fresh["cont"] and fresh["money"] == 200 and phone_title["cont"] and phone_title["contText"].startswith("Continue \u00b7 ")
+          and phone_title["money"] == pc_now["money"] and phone_title["accText"] == NAME + " \u2713" and not phone_title["dialog"]
+          and phone_back["ride"] == "bike" and phone_back["paint"] == pc_note.get("paint") and off <= BACK_WITHIN
+          and abs(phone_back["tod"] - pc_note.get("tod", -9)) <= HOUR_WITHIN and phone_back["name"] == WANTED and phone_back["money"] == pc_now["money"]
+          and not phone_elsewhere and phone_back["acc"]["adopted"] >= 1)
+    numbers["phone_signs_in"] = {"before": {"continue_shown": fresh["cont"], "cash": fresh["money"]}, "button": phone_title["contText"], "cash": phone_back["money"],
+                                 "vehicle": phone_back["ride"], "paint": phone_back["paint"], "metres_from_the_pc_spot": round(off, 2), "hour": round(phone_back["tod"], 3),
+                                 "destination": phone_back["name"], "requests_not_to_the_sync_server": len(phone_elsewhere)}
+    check(8, "a phone signs in: Continue at the PC's spot, in its vehicle, with its cash", ok,
+          f"before: Continue {'SHOWN' if fresh['cont'] else 'not shown'}, ${fresh['money']}; after signing in the button says {phone_title['contText']!r} and the cash is "
+          f"${phone_title['money']} (the PC: ${pc_now['money']}); Continue puts the phone on a {phone_back['ride'] or 'NO VEHICLE'} {phone_back['paint']} (the PC's: {pc_note.get('paint')}) "
+          f"{off:.2f} m from where the PC stopped (limit {BACK_WITHIN:.0f}), hour {phone_back['tod']:.2f} (the PC: {pc_note.get('tod')}), destination {phone_back['name']!r}")
+
+    # R9: the phone plays on; the PC has sat on its pause screen all the while
+    count = phone.evaluate("(s) => { const B = NEON.batam; B.carAt(s.x, s.z, 'sedan'); NEON.addMoney(50); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["mosque"])
+    phone.wait_for_function(SYNCED, arg=count, timeout=30000)
+    phone_stop = phone.evaluate(LOOK)
+    phone_note = phone_stop["note"] or {}
+    pc_waiting = pc.evaluate(LOOK)
+    to_title(pc, reload=True)                       # putting the page away writes the PC's old save once more
+    pc.wait_for_function("() => { const a = NEON.account.state; return !a.pulling && !a.pushing && a.pulls > 0; }", timeout=30000)
+    pc_title = pc.evaluate(LOOK)
+    start(pc, "#btn-continue")
+    pc_back = pc.evaluate(LOOK)
+    pc.evaluate("() => NEON.pause()")
+    version3, held3 = on_server(token)
+    off = apart(xz(pc_back), (phone_note.get("x", 1e9), phone_note.get("z", 1e9)))
+    moved = apart(xz(phone_stop), xz(pc_waiting))
+    ok = (pc_waiting["state"] == "paused" and moved > 200 and phone_stop["money"] == pc_now["money"] + 50 and pc_title["cont"] and pc_title["money"] == phone_stop["money"]
+          and pc_title["fits"] is True and pc_back["ride"] == "sedan" and off <= BACK_WITHIN and pc_back["money"] == phone_stop["money"]
+          and (held3.get("batam") or {}).get("money") == phone_stop["money"] and pc_title["acc"]["adopted"] >= 1)
+    numbers["phone_then_pc"] = {"phone_moved_metres": round(moved), "phone_cash": phone_stop["money"], "pc_button": pc_title["contText"], "pc_cash": pc_back["money"],
+                                "pc_vehicle": pc_back["ride"], "pc_metres_from_the_phone_spot": round(off, 2), "server_cash": (held3.get("batam") or {}).get("money"),
+                                "server_version": version3, "title_fits_720p_signed_in": pc_title["fits"]}
+    check(9, "played on the phone, then the PC that sat on its pause screen: it goes on where the phone stopped", ok,
+          f"the phone went {moved:.0f} m further in a sedan and earned $50 (${phone_stop['money']}); the PC, {pc_waiting['state']} all the while, was opened again: the button says "
+          f"{pc_title['contText']!r}, cash ${pc_title['money']}; Continue puts it in a {pc_back['ride'] or 'NO VEHICLE'} {off:.2f} m from the phone's spot (limit {BACK_WITHIN:.0f}); "
+          f"the server still holds ${(held3.get('batam') or {}).get('money')} (version {version3})")
+
+    # R10a: a server that takes the call and never answers
+    silent = socket.socket()
+    silent.bind(("127.0.0.1", 0))
+    silent.listen(16)
+    away_init = (f"try {{ localStorage.setItem('neon-coast-sync-url', 'http://127.0.0.1:{silent.getsockname()[1]}'); "
+                 "if (!localStorage.getItem('neon-coast-account-v1')) localStorage.setItem('neon-coast-account-v1', JSON.stringify({ user: 'away', token: 'x'.repeat(43), version: 3 })); "
+                 "if (!localStorage.getItem('neon-coast-batam-v1')) localStorage.setItem('neon-coast-batam-v1', JSON.stringify({ money: 432 })); } catch (err) {}")
+    away, away_log = new_page(browser, init=away_init)
+    away.goto(URL)
+    away.wait_for_function("window.NEON && NEON.account && NEON.state === 'title'", timeout=60000)
+    began = time.time()
+    early = away.evaluate("() => ({ off: document.getElementById('btn-new').disabled, pulling: NEON.account.state.pulling, button: document.getElementById('btn-account').textContent })")
+    away.wait_for_function("() => !document.getElementById('btn-new').disabled && !NEON.account.state.pulling", timeout=40000)
+    waited = time.time() - began
+    away_title = away.evaluate(LOOK)
+    start(away, "#btn-new")
+    away_play = away.evaluate(LOOK)
+    away.context.close()
+    silent.close()
+
+    # R10b: the phone signs out, then tries a wrong password
+    to_title(phone, reload=True)
+    phone.tap("#btn-account")
+    phone.wait_for_timeout(200)
+    phone.tap("#acc-logout")
+    phone.wait_for_function("() => !NEON.account.state.token && !NEON.account.state.busy", timeout=30000)
+    out = phone.evaluate(LOOK)
+    phone.tap("#acc-name")
+    phone.keyboard.type(NAME, delay=15)
+    phone.tap("#acc-pass")
+    phone.keyboard.type("not " + PASSWORD, delay=15)
+    phone.tap("#acc-login")
+    phone.wait_for_function("() => !NEON.account.state.busy && /Wrong|network|server|Too many/i.test(document.getElementById('acc-status').textContent)", timeout=60000)
+    wrong = phone.evaluate(LOOK)
+    phone.tap("#acc-close")
+    phone_end = phone.evaluate(LOOK)
+    faults = {"signed out": layout_faults(layout_out), "signed in": layout_faults(layout_in), "signed in, delete open": layout_faults(layout_delete)}
+    all_faults = [f"{view}: {fault}" for view, found in faults.items() for fault in found]
+    ok = (early["off"] is True and early["pulling"] is True and waited <= AWAY_SECONDS and away_title["acc"]["note"].startswith("No network")
+          and away_title["acc"]["token"] != "" and away_title["money"] == 432 and away_play["state"] == "play"
+          and out["status"] == "Signed out. The save stays on this device." and out["signedAs"] is None and out["cont"] and out["money"] == phone_stop["money"]
+          and out["accText"] == "Sign in" and wrong["status"] == "Wrong name or password." and wrong["acc"]["token"] == "" and wrong["money"] == phone_stop["money"]
+          and phone_end["cont"] and not all_faults and pc_title["fits"] is True)
+    numbers["when_things_go_wrong"] = {"silent_server": {"start_button_off_at_first": early["off"], "seconds_until_it_is_back": round(waited, 2), "said": away_title["acc"]["note"],
+                                                         "still_signed_in": away_title["acc"]["token"] != "", "cash": away_title["money"], "then": away_play["state"]},
+                                       "signed_out": {"said": out["status"], "continue_shown": out["cont"], "cash": out["money"], "kept_in_storage": out["signedAs"]},
+                                       "wrong_password": {"said": wrong["status"], "signed_in": wrong["acc"]["token"] != ""},
+                                       "dialog_on_the_phone": {"faults": all_faults, "signed_out": layout_out, "signed_in": layout_in, "delete_open": layout_delete},
+                                       "title_fits_720p_signed_in": pc_title["fits"], "expected_console_lines": sorted(set(noise))[:6]}
+    least = min((item["h"] for view in (layout_out, layout_in, layout_delete) for item in view["items"]), default=0)
+    check(10, "a silent server, a wrong password, signing out; the dialog fits the phone, the title fits 720p", ok,
+          f"a server that never answers: the start button is {'off' if early['off'] else 'NOT off'} at first and back after {waited:.1f} s (limit {AWAY_SECONDS:.0f}), the game says "
+          f"{away_title['acc']['note']!r}, keeps ${away_title['money']} and then plays ({away_play['state']}); signing out says {out['status']!r}, Continue is "
+          f"{'still there' if out['cont'] else 'GONE'} with ${out['money']}; a wrong password: {wrong['status']!r}; the dialog on 390 x 844: "
+          f"{'nothing wrong' if not all_faults else '; '.join(all_faults[:6])} in three views, the lowest button or box {least:.0f} points high, "
+          f"{'scrolls' if layout_out['scrolls'] or layout_in['scrolls'] or layout_delete['scrolls'] else 'no scrolling needed'}; the signed-in title "
+          f"{'fits' if pc_title['fits'] else 'does NOT fit'} 1280 x 720")
+    phone.context.close()
+    pc.context.close()
+
+
+def main():
+    print(f"Batam: carrying on where you stopped, and the account, {GAME.stat().st_size / 1024:.0f} KB", flush=True)
+    server, why = start_server()
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+            good, odd = None, {}
+            try:
+                good, odd = check_resume(browser)
+            except Exception as err:
+                check("1 to 5 (stopped)", "going on where you stopped", False, f"{type(err).__name__}: {str(err).splitlines()[0][:300]}")
+            try:
+                check_broken(browser, good, odd)
+            except Exception as err:
+                check("6 (stopped)", "saves that are wrong", False, f"{type(err).__name__}: {str(err).splitlines()[0][:300]}")
+            if server is None:
+                for number in (7, 8, 9, 10):
+                    check(number, "the account", None, why)
+            else:
+                try:
+                    check_account(browser)
+                except Exception as err:
+                    check("7 to 10 (stopped)", "the account", False, f"{type(err).__name__}: {str(err).splitlines()[0][:300]}")
+            browser.close()
+    finally:
+        if server is not None:
+            server.kill()
+
+    unique = sorted(set(problems))
+    numbers["console"] = unique[:8]
+    if unique:
+        print("console errors or warnings:", unique[:6], flush=True)
+    passed = sum(1 for r in results.values() if r["state"] == "PASS")
+    failed = sum(1 for r in results.values() if r["state"] == "FAIL")
+    (ROOT / "test" / "batam-resume-result.json").write_text(json.dumps({"results": results, "numbers": numbers}, indent=2, default=str), encoding="utf-8")
+    print(f"BATAM RESUME {passed}/{CHECKS} checks" + (f", {failed} failed" if failed else ""), flush=True)
+    sys.exit(1 if failed or unique or passed < CHECKS else 0)
+
+
+if __name__ == "__main__":
+    main()
