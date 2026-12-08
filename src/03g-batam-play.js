@@ -1239,6 +1239,8 @@ function bStart() {
     }
   }
   document.title = 'Neon Coast \u00b7 Batam';
+  const tag = document.querySelector('#title .tag');
+  if (tag) tag.textContent = 'Batam at full size, from OpenStreetMap: every road of the island, the coast and eight landmarks. Drive it by car or motorbike, on the left. The map only for now: no jobs, no police.';
   bRenderSettings();
 }
 
