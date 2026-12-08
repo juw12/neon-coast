@@ -24,6 +24,7 @@ function run(type, seconds, input, env, start, each) {
   return { s, x, y, h };
 }
 const out = {};
+const wrong = [];
 for (const type of Object.keys(B_SPECS)) {
   const o = {};
   // 0-100 km/h and the top speed
@@ -68,6 +69,45 @@ for (const type of Object.keys(B_SPECS)) {
   // wet tarmac (0.6): braking takes longer by about 1 / 0.6
   const wet = run(type, 14, { thr: -1, steer: 0 }, { mu: 0.6, crr: 0, gf: 0, gl: 0, air: false }, { u: v0, gear: 2 }, (s) => s.u > 0.01);
   o.brakeWet = +wet.x.toFixed(2);
+  // Nothing stops faster than its tyres, the air and the engine can stop it: the most speed over the ground
+  // lost in any quarter of a second, against that limit, (a) under full brakes on a road that slopes 2% to
+  // one side, where the car must also stay straight, (b) sliding sideways at 15 m/s with no pedal,
+  // (c) the same with the handbrake on.
+  const most = (start, input, env) => {
+    let worst = 0;
+    let turned = 0;
+    let far = 0;
+    const window = [];
+    run(type, 12, input, env, start, (s, t, x, y, h) => {
+      const sp = Math.hypot(s.u, s.v);
+      window.push(sp);
+      if (window.length > 60) {
+        const lost = (window.shift() - sp) / (60 * DT);
+        const limit = c.mu * env.mu * B_G + (0.6 * c.cda * sp * sp) / c.m + c.crr * B_G + 0.45;
+        worst = Math.max(worst, lost / limit);
+      }
+      turned = Math.max(turned, Math.abs(h));
+      far = Math.hypot(x, y);
+      return sp > 0.05;
+    });
+    return { worst: +worst.toFixed(3), turned: +((turned * 180) / Math.PI).toFixed(1), far: +far.toFixed(2) };
+  };
+  const side = { mu: 1, crr: 0, gf: 0, gl: -B_G * 0.02, air: false };
+  const camber = most({ u: v0, gear: 2 }, { thr: -1, steer: 0 }, side);
+  o.brakeCamber = camber.far;
+  o.brakeCamberTurned = camber.turned;
+  const slide = most({ u: 0.2, v: 15 }, { thr: 0, steer: 0 }, flat);
+  const slideHand = most({ u: 0.2, v: 15 }, { thr: 0, steer: 0, hand: true }, flat);
+  o.slide = slide.far;
+  o.slideHand = slideHand.far;
+  o.stopsOverLimit = Math.max(camber.worst, slide.worst, slideHand.worst);     // 1 = as fast as the limit allows
+  if (o.brakeCamberTurned > 10) wrong.push(`${type}: turned ${o.brakeCamberTurned} degrees under full brakes on a 2% side slope`);
+  if (o.stopsOverLimit > 1.02) wrong.push(`${type}: lost speed ${o.stopsOverLimit} times as fast as its tyres, the air and the engine allow`);
+  if (o.speedRose) wrong.push(`${type}: the speed rose in ${o.speedRose} steps with no pedal`);
   out[type] = o;
 }
 console.log(JSON.stringify(out));
+if (wrong.length) {
+  console.error(wrong.join('\n'));
+  process.exit(1);
+}

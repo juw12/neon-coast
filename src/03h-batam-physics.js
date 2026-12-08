@@ -11,11 +11,12 @@
 // =====================================================================
 const B_G = 9.81;
 const B_PHYS = { on: true, sub: 1 / 240, wall: true, pad: false };
-const B_TYRE = { B: 9, C: 1.45, slide: 0.8, spin: 0.85, abs: 0.95 };
+const B_TYRE = { B: 9, C: 1.45, slide: 0.8, spin: 0.85, abs: 0.95, absRear: 0.7 };
 // m kg with the driver, L wheelbase, fw share of the weight on the front axle, hc height of the centre of mass,
 // drive axle, tq N m at rt rpm, tk how fast the torque falls off away from rt, red line, gears, fd final drive,
 // rw wheel radius, cda drag area m2, crr rolling resistance, mu tyre on dry tarmac, bf share of the brakes in front,
-// lock the most the front wheel turns (rad), k how far past the tyres' limit a full turn of the wheel asks
+// lock the most the front wheel turns (rad), k how far past the tyres' limit a full turn of the wheel asks,
+// rider: how hard whoever sits on it steers against a turn the bars did not ask for (rad per rad/s)
 const B_SPECS = {
   sedan: { m: 1180, L: 2.55, fw: 0.6, hc: 0.55, drive: 'f', tq: 140, rt: 4200, tk: 0.55, red: 6300, gears: [3.55, 1.9, 1.31, 0.97, 0.78], fd: 4.06, rw: 0.3, cda: 0.72, crr: 0.012, mu: 1, bf: 0.68 },
   taxi: { m: 1250, L: 2.55, fw: 0.6, hc: 0.56, drive: 'f', tq: 140, rt: 4200, tk: 0.55, red: 6300, gears: [3.55, 1.9, 1.31, 0.97, 0.78], fd: 4.06, rw: 0.3, cda: 0.7, crr: 0.011, mu: 1, bf: 0.68 },
@@ -24,7 +25,7 @@ const B_SPECS = {
   muscle: { m: 1700, L: 2.75, fw: 0.54, hc: 0.52, drive: 'r', tq: 520, rt: 4200, tk: 0.4, red: 6500, gears: [3, 1.9, 1.35, 1, 0.75], fd: 3.4, rw: 0.34, cda: 0.75, crr: 0.012, mu: 1, bf: 0.66 },
   sports: { m: 1450, L: 2.6, fw: 0.44, hc: 0.45, drive: 'r', tq: 480, rt: 5000, tk: 0.3, red: 8000, gears: [3.2, 2.1, 1.5, 1.15, 0.92, 0.75], fd: 3.7, rw: 0.33, cda: 0.62, crr: 0.012, mu: 1.15, bf: 0.62 },
   police: { m: 1750, L: 2.85, fw: 0.55, hc: 0.55, drive: 'r', tq: 400, rt: 4000, tk: 0.4, red: 6200, gears: [3.2, 1.9, 1.3, 1, 0.75], fd: 3.5, rw: 0.33, cda: 0.75, crr: 0.012, mu: 1, bf: 0.66 },
-  bike: { m: 175, L: 1.235, fw: 0.47, hc: 0.6, drive: 'r', tq: 9.3, rt: 4000, tk: 0.05, red: 9000, gears: [2.5, 1.55, 1.15, 0.923], fd: 8.375, rw: 0.29, cda: 0.52, crr: 0.015, mu: 1, bf: 0.6, spin: 0.0006 },
+  bike: { m: 175, L: 1.235, fw: 0.47, hc: 0.6, drive: 'r', tq: 9.3, rt: 4000, tk: 0.05, red: 9000, gears: [2.5, 1.55, 1.15, 0.923], fd: 8.375, rw: 0.29, cda: 0.52, crr: 0.015, mu: 1, bf: 0.6, spin: 0.0006, rider: 2 },
 };
 for (const key in B_SPECS) {
   const c = B_SPECS[key];
@@ -56,7 +57,14 @@ function bPhysCore(s, c, inp, env, dt) {
   const u = s.u;
   let v = s.v;
   let r = s.r;
-  const d = inp.steer * bSteerMax(c, u, mu);
+  let d = inp.steer * bSteerMax(c, u, mu);
+  if (c.rider && Math.abs(u) > 3 && !env.air) {
+    // Somebody sits on a motorbike and keeps it pointing the way it is asked to go: when it starts to turn
+    // faster or slower than the bars ask for (the tail stepping out under the brakes), the rider steers
+    // against it. It is still only the tyres that move the bike.
+    const asked = Math.max(-1, Math.min(1, (u * Math.tan(d)) / c.L / ((0.9 * mu * B_G) / Math.abs(u)))) * ((0.9 * mu * B_G) / Math.abs(u));
+    d += Math.max(-0.3, Math.min(0.3, c.rider * (asked - r) * Math.sign(u)));
+  }
   s.d = d;
   const dragK = (0.6 * c.cda) / m;                 // half the density of air (1.2 kg/m3) times the drag area
   if (env.air || gN <= 0) {
@@ -145,9 +153,13 @@ function bPhysCore(s, c, inp, env, dt) {
   if (s.spin) Fd = Math.sign(Fd) * room;
   let Fxf = c.drive === 'f' ? Fd : 0;
   let Fxr = c.drive === 'f' ? 0 : Fd;
-  // the brakes stop short of locking a wheel, so the car still steers
-  const Bf = Math.min(brake * c.bf * m * B_G * 1.2, capF * B_TYRE.abs);
-  const Br = inp.hand ? 0 : Math.min(brake * (1 - c.bf) * m * B_G * 1.2, capR * B_TYRE.abs);
+  // The brakes stop short of locking a wheel, so the car still steers, and the rear ones are held further
+  // back so that the tail keeps enough grip sideways to follow the front on a road that slopes to one side.
+  // A wheel only brakes along the way it rolls: a tyre that is moving sideways has that grip left to slide on.
+  const rollF = Math.hypot(u, vyf) > 0.5 ? Math.abs(u * cd + vyf * sd) / Math.hypot(u, vyf) : 1;
+  const rollR = Math.hypot(u, vyr) > 0.5 ? Math.abs(u) / Math.hypot(u, vyr) : 1;
+  const Bf = Math.min(brake * c.bf * m * B_G * 1.2, capF * B_TYRE.abs) * rollF;
+  const Br = inp.hand ? 0 : Math.min(brake * (1 - c.bf) * m * B_G * 1.2, capR * B_TYRE.absRear) * rollR;
   const kf = capF > 0 ? Math.min(1, (Math.abs(Fxf) + Bf) / capF) : 1;
   const kr = capR > 0 ? Math.min(1, (Math.abs(Fxr) + Br) / capR) : 1;
   // sideways: what is left of each tyre's grip, by its slip angle
@@ -178,15 +190,20 @@ function bPhysCore(s, c, inp, env, dt) {
   // the brakes and the rolling resistance take speed off, and can hold the car where it stands
   const hold = ((Bf + Br + held) / m + (c.crr + env.crr) * gN) * dt;
   un = Math.abs(un) <= hold ? 0 : un - Math.sign(un) * hold;
-  v += (FY / m + env.gl - u * r) * dt;
+  const coast = v + (env.gl - u * r) * dt;             // sideways without the tyres
+  v = coast + (FY / m) * dt;
   r += (MZ / c.iz) * dt;
-  // at a crawl the tyres do not slip: the car goes where its wheels point
-  const k = Math.min(1, Math.max(0, (Math.abs(un) - 1.5) / 3));
+  // at a crawl the tyres do not slip: the car goes where its wheels point. (By its speed over the ground, not
+  // along itself: a car sliding sideways is not at a crawl. And the tyres never take more speed off sideways
+  // in a step than their grip allows, so no slide ends faster than friction can end it.)
+  const k = Math.min(1, Math.max(0, (Math.hypot(un, v) - 1.5) / 3));
   if (k < 1) {
     const rk = (un * Math.tan(d)) / c.L;
     const w = k === 0 ? 1 : Math.min(1, (1 - k) * 30 * dt);
     r += (rk - r) * w;
     v += (rk * c.b - v) * w;
+    const most = mu * gN * dt;
+    v = coast + Math.max(-most, Math.min(most, v - coast));
   }
   const ease = Math.min(1, dt / 0.08);
   s.ax += ((un - u) / dt - s.v * s.r - env.gf - s.ax) * ease;
@@ -479,7 +496,7 @@ if (BATAM) {
     },
     // Run the game `steps` steps with the keys held. held: w s a d space as 0/1; steer -1..1 through the thumb
     // stick instead of a/d; hold: a speed the pedal keeps (m/s); above / below: stop once the speed along the car
-    // has passed it; loop [x, z, len]: a stretch of road used over and over, the car is set back to its start
+    // has passed it; stop: stop once the speed over the ground is down to it; loop [x, z, len]: a stretch of road used over and over, the car is set back to its start
     // each time it reaches the end. Returns the time, the way gone, how often the speed rose, and a sample
     // [t, x, z, h, speed, vf, y, vy, air, hp, lean, mask] every `every` steps.
     run(steps, held, every) {
@@ -493,6 +510,7 @@ if (BATAM) {
         if (!v || state !== 'play') break;
         if (held.above !== undefined && v.vf >= held.above) break;
         if (held.below !== undefined && v.vf <= held.below) break;
+        if (held.stop !== undefined && Math.hypot(v.vx, v.vz) <= held.stop) break;
         keys.KeyW = held.hold !== undefined ? v.vf < held.hold : !!held.w;
         keys.KeyS = !!held.s;
         keys.KeyA = !!held.a;

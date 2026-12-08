@@ -11,6 +11,11 @@ corners and the lean of the motorbike are measured on a level tarmac pad (NEON.b
 no car park in Batam is 70 m wide: the same model and the same steps, with the ground level and nothing in
 the way. The arithmetic part of P6 is run by node (test/batam_physics_core.js); without node it says NOT RUN.
 
+Stricter than the rubric since the first run of 2026-12-08, in which the motorbike spun round under full brakes
+on a road that slopes a little to one side and "stopped" in 25 m: P1 and P3 now also ask that the vehicle
+turns no more than 10 degrees while it brakes, P3 that the motorbike stops no shorter than tyres holding 1.0 g
+allow, and a braking distance ends when the vehicle stands, not when it no longer moves along itself.
+
 Settings (environment): BATAM_SEED, NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
 """
 import json
@@ -42,6 +47,7 @@ T100 = (10.2, 13.8)           # s, real: 12
 TOP_CAR = (144.5, 195.5)      # km/h, real: 170
 TOP_BIKE = (89.3, 120.8)      # km/h, real: 100 to 110
 CORNER = (0.80, 1.00)         # g
+TURNED = 10.0                 # degrees a vehicle may turn under full brakes on the straight (added after the first run, see below)
 LEAN_WITHIN = 3.0             # degrees
 LEAN_MOST = 50.0              # degrees
 SLOPE_WITHIN = 0.10
@@ -63,6 +69,11 @@ def open_batam(browser):
     page.click("#btn-new")
     page.wait_for_function("NEON.state === 'play'", timeout=30000)
     page.wait_for_timeout(600)
+    # From here on the game only moves when a check steps it. Its own loop would go on stepping it between two
+    # commands with no key held, for as long as the computer happened to take: on the first run of these gates
+    # (2026-12-08) that alone moved the most the sedan corners between 0.97 and 1.02 g from one try to the next.
+    page.evaluate("() => { window.requestAnimationFrame = () => 0; }")
+    page.wait_for_timeout(100)
     return page
 
 
@@ -221,11 +232,13 @@ def straight_line(page, site, kind, on):
     sit(page, kind, loop[0], loop[1], h, v0 + 1.5, on)
     page.evaluate(RUN, [600, {"below": v0, "loop": loop}, 0])       # roll down to the speed
     start = page.evaluate(READ)
-    got = page.evaluate(RUN, [1200, {"s": 1, "below": 0.05, "loop": loop}, 0])
+    got = page.evaluate(RUN, [1200, {"s": 1, "stop": 0.05, "loop": loop}, 6])      # until it stands, not until it points another way
     out["brake_from"] = round(start["vf"] * KMH, 1)
     out["brake"] = round(got["dist"], 2)
     out["brake_100"] = round(got["dist"] * (100 / KMH / start["vf"]) ** 2, 2) if start["vf"] > 1 else None
     out["brake_s"] = round(got["t"], 2)
+    out["brake_law"] = round(start["vf"] ** 2 / (2 * 1.0 * G) * 0.95, 2)           # tyres that hold 1.0 g, less 5% for the air
+    out["brake_turned"] = round(max([abs(math.degrees(math.remainder(row[3] - h, math.tau))) for row in got["trace"]] or [0.0]), 1)
     return out
 
 
@@ -416,11 +429,13 @@ def main():
         rows[number] = row
         print(f"{row['new']['state']:<8}P{number}. {name}   {row['new']['detail']}   [before: {row['old']['state']}, {row['old']['detail']}]", flush=True)
 
-    gate(1, "100-0 km/h", lambda m: (between(m["car"]["brake_100"], BRAKE) and m["car"]["brake_100"] >= BRAKE_LAW,
-                                     f"{m['car']['brake_100']} m (from {m['car']['brake_from']} km/h: {m['car']['brake']} m in {m['car']['brake_s']} s); real about 40, band {BRAKE[0]} to {BRAKE[1]}, the law allows no less than {BRAKE_LAW:.1f}"))
+    gate(1, "100-0 km/h", lambda m: (between(m["car"]["brake_100"], BRAKE) and m["car"]["brake_100"] >= BRAKE_LAW and m["car"]["brake_turned"] <= TURNED,
+                                     f"{m['car']['brake_100']} m (from {m['car']['brake_from']} km/h: {m['car']['brake']} m in {m['car']['brake_s']} s, turned {m['car']['brake_turned']} deg on the way, {TURNED:.0f} allowed); real about 40, band {BRAKE[0]} to {BRAKE[1]}, the law allows no less than {BRAKE_LAW:.1f}"))
     gate(2, "0-100 km/h and top speed of the sedan", lambda m: (between(m["car"]["t100"], T100) and between(m["car"]["top"], TOP_CAR),
                                                               f"{m['car']['t100']} s (real 12, band {T100[0]} to {T100[1]}), {m['car']['top']} km/h (real 170, band {TOP_CAR[0]} to {TOP_CAR[1]})"))
-    gate(3, "top speed of the motorbike", lambda m: (between(m["bike"]["top"], TOP_BIKE), f"{m['bike']['top']} km/h (real 100 to 110, band {TOP_BIKE[0]} to {TOP_BIKE[1]}); 100-0 or from its top speed: {m['bike']['brake']} m from {m['bike']['brake_from']} km/h"))
+    gate(3, "top speed of the motorbike", lambda m: (between(m["bike"]["top"], TOP_BIKE) and m["bike"]["brake"] >= m["bike"]["brake_law"] and m["bike"]["brake_turned"] <= TURNED,
+                                                   f"{m['bike']['top']} km/h (real 100 to 110, band {TOP_BIKE[0]} to {TOP_BIKE[1]}); its brakes from {m['bike']['brake_from']} km/h: {m['bike']['brake']} m in {m['bike']['brake_s']} s "
+                                                   f"(the law allows no less than {m['bike']['brake_law']}), turned {m['bike']['brake_turned']} deg on the way ({TURNED:.0f} allowed)"))
     gate(4, "the most the sedan corners", lambda m: (between(m["corner"]["most_g"], CORNER), f"{m['corner']['most_g']} g (real 0.8 to 1.0; its tyres hold 1.0)"))
     gate(5, "the lean of the motorbike", lambda m: (m["lean"]["off"] <= LEAN_WITHIN and m["lean"]["most"] <= LEAN_MOST and m["lean"]["lean"] > 1,
                                                   f"{m['lean']['lean']} deg shown at {m['lean']['kmh']} km/h round {m['lean']['radius']} m, the law says {m['lean']['law']} ({m['lean']['off']} off, {LEAN_WITHIN} allowed); the most with the bars hard over {m['lean']['most']} (50 allowed)"))
@@ -453,6 +468,13 @@ def main():
              "| gate | what | old model | new model |", "|---|---|---|---|"]
     for number, row in rows.items():
         facts.append(f"| P{number} | {row['name']} | {row['old']['state']}: {row['old']['detail']} | {row['new']['state']}: {row['new']['detail']} |")
+    if core:
+        facts += ["", "Arithmetic of the same model outside a browser (node test/batam_physics_core.js), every vehicle of the map:", "",
+                  "| vehicle | 0-100 km/h s | top km/h | brakes m (from km/h) | on wet tarmac m | most cornering g | full brakes on a 2% side slope: m, degrees turned | sliding sideways from 15 m/s: m (friction at 0.82 g: 13.99) | fastest stop against what tyres, air and engine allow |",
+                  "|---|---|---|---|---|---|---|---|---|"]
+        for kind, row in core.items():
+            facts.append(f"| {kind} | {row['t100']} | {row['top']} | {row['brake']} ({row['brakeFrom']}) | {row['brakeWet']} | {row['latG']} | {row['brakeCamber']}, {row['brakeCamberTurned']} | {row['slide']} | {row['stopsOverLimit']} |")
+        facts += ["", "Only the sedan and the motorbike are taken from a data sheet; the other six are scaled from them by class."]
     (ROOT / "test" / "batam-physics-facts.md").write_text("\n".join(facts) + "\n", encoding="utf-8")
     print(f"PHYSICS {passed}/9 gates (the old model: {before}/9)" + (f", {failed} failed" if failed else ""), flush=True)
     sys.exit(1 if failed or unique or passed < 9 else 0)
