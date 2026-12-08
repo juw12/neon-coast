@@ -329,4 +329,19 @@ if (onWeb) {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || local)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Chrome and Edge (Android, Windows, macOS) say when the page can be installed: then there is a button for it.
+  // Safari says nothing; the line of text under HOW TO PLAY tells an iPhone what to tap.
+  let installOffer = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installOffer = e;
+    $('btn-install').classList.remove('hidden');
+  });
+  $('btn-install').onclick = () => {
+    if (!installOffer) return;
+    installOffer.prompt();
+    installOffer = null;
+    $('btn-install').classList.add('hidden');
+  };
+  window.addEventListener('appinstalled', () => $('btn-install').classList.add('hidden'));
 }

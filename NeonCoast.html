@@ -239,6 +239,25 @@ SOFTWARE.
   details.news summary strong { color: var(--cyan); }
   details.news ul { margin: 8px 0 0; padding-left: 18px; opacity: .8; line-height: 1.55; }
   .fine { margin-top: 18px; font-size: 12px; opacity: .55; }
+  /* the account (part 6) and the install button: on a wide screen the account button sits in the corner, out of the row */
+  button:disabled { opacity: .45; cursor: default; }
+  #btn-account { position: fixed; top: 16px; right: 18px; max-width: 170px; padding: 9px 16px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 1240px) { #btn-account { position: static; } }
+  body.touch #btn-account { position: static; }
+  #account { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(4,5,14,.8); }
+  #account .card { position: relative; width: min(540px, 100%); max-height: 100%; overflow: auto; background: rgba(8,10,24,.97); }
+  #account p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; }
+  #account p.fine { font-size: 12.5px; opacity: .7; }
+  #account .accrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  #account input { flex: 1 1 180px; min-width: 0; height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.3);
+    background: rgba(8,10,24,.75); color: #fff; font: 600 16px "Segoe UI", Arial, sans-serif; outline: none; -webkit-user-select: text; user-select: text; }
+  #account input:focus { border-color: var(--cyan); }
+  #account input::placeholder { color: rgba(255,255,255,.6); }
+  #account .seg { min-height: 44px; }
+  #acc-close { position: absolute; top: 10px; right: 10px; }
+  #acc-codebox { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--gold); }
+  #acc-codetext { font: 700 17px Consolas, Menlo, monospace; letter-spacing: 1px; color: var(--gold); -webkit-user-select: all; user-select: all; }
+  #acc-status { min-height: 21px; margin: 0; color: var(--gold); }
   .fine.support { margin-top: 6px; }
   .fine.support a { color: inherit; }
   h3 { margin: 0 0 14px; font-size: 52px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
@@ -473,6 +492,8 @@ SOFTWARE.
       <button id="btn-new" class="big">New Game</button>
       <button id="btn-ferry" class="big">Harbor courier shift ↗</button>
       <button id="btn-map" class="big">Batam map ↗</button>
+      <button id="btn-install" class="big hidden">Install the app</button>
+      <button id="btn-account" class="big">Sign in</button>
     </div>
     <p class="turnnote for-touch">Works upright, but turn the phone on its side for a wider view of the road.</p>
     <div class="cols menu">
@@ -564,6 +585,42 @@ SOFTWARE.
     </div>
     <p class="pausenote for-keys">M opens the map and what its marks mean. Every key is on the main menu.</p>
     <p class="pausenote for-touch">Tap the round map for the whole island. Every control is on the main menu.</p>
+  </div>
+</div>
+
+<div id="account" class="hidden" role="dialog" aria-label="Account">
+  <div class="card">
+    <button id="acc-close" class="seg">Close</button>
+    <h2>ACCOUNT · OPTIONAL</h2>
+    <div id="acc-out">
+      <p>Sign in and your cash, your jobs and the spot where you stopped follow you to another phone or PC. Without an account everything stays on this device and the game asks the network for nothing.</p>
+      <div class="accrow">
+        <input id="acc-name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="Name" aria-label="Account name">
+        <input id="acc-pass" type="password" autocomplete="current-password" maxlength="200" placeholder="Password (8 or more)" aria-label="Password">
+        <input id="acc-code" class="hidden" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Recovery code" aria-label="Recovery code">
+      </div>
+      <div class="accrow">
+        <button id="acc-login" class="seg on">Sign in</button>
+        <button id="acc-signup" class="seg">Create account</button>
+        <button id="acc-recover" class="seg on hidden">Set the new password</button>
+        <button id="acc-forgot" class="seg">Lost the password?</button>
+      </div>
+      <p class="fine">No e-mail is asked, so nobody can send you a new password: a new account gets a recovery code instead. The password is not sent as typed. The saves lie readable on the server.</p>
+    </div>
+    <div id="acc-in" class="hidden">
+      <p>Signed in as <b id="acc-who"></b>. The save is sent when you pause or leave the game, and the newer one is fetched when the game opens.</p>
+      <p id="acc-codebox" class="hidden">Recovery code: <b id="acc-codetext"></b><br>Write it down now. It is shown once and is the only way back in if the password is lost. <button id="acc-codeok" class="seg">I wrote it down</button></p>
+      <div class="accrow">
+        <button id="acc-sync" class="seg on">Sync now</button>
+        <button id="acc-logout" class="seg">Sign out</button>
+        <button id="acc-delete" class="seg">Delete account…</button>
+      </div>
+      <div class="accrow hidden" id="acc-delrow">
+        <input id="acc-delpass" type="password" autocomplete="current-password" maxlength="200" placeholder="Password, to delete" aria-label="Password, to delete the account">
+        <button id="acc-delgo" class="seg">Delete it and its saves on the server</button>
+      </div>
+    </div>
+    <p id="acc-status" role="status" aria-live="polite"></p>
   </div>
 </div>
 
@@ -2965,6 +3022,7 @@ function buildCar(type, colorHex) {
 
 function addVehicle(type, x, z, h, driver, colorHex) {
   const t = VEHICLE_TYPES[type];
+  let paint = colorHex;             // kept on the vehicle: the Batam map puts you back in a car of the same colour
   const v = {
     type, t, x, z, h,
     vx: 0, vz: 0, vf: 0, slip: 0, steer: 0,
@@ -2975,8 +3033,9 @@ function addVehicle(type, x, z, h, driver, colorHex) {
     y: 0, vy: 0, air: false, airT: 0, climb: 0, onRamp: -1, jump: null, tilt: 0, spin: 0, stun: 0, shoved: 0,
     input: { thr: 0, st: 0 },
     ai: { d: 0, ti: 0, tj: 0, nd: -1, stuck: 0, rev: 0, block: 0, cruise: rand(10, 15), los: 0, direct: false, wasDirect: false, fire: 1, cx: 0, cz: 0, want: 0 },
-    mesh: buildCar(type, colorHex || pick(t.colors)),
+    mesh: buildCar(type, paint || (paint = pick(t.colors))),
   };
+  v.paint = paint;
   v.mesh.position.set(x, 0, z);
   v.mesh.rotation.order = 'YXZ';         // nose up and down (ramps, flight) in the car's own frame
   v.mesh.rotation.y = h;
@@ -6395,6 +6454,21 @@ if (onWeb) {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || local)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Chrome and Edge (Android, Windows, macOS) say when the page can be installed: then there is a button for it.
+  // Safari says nothing; the line of text under HOW TO PLAY tells an iPhone what to tap.
+  let installOffer = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installOffer = e;
+    $('btn-install').classList.remove('hidden');
+  });
+  $('btn-install').onclick = () => {
+    if (!installOffer) return;
+    installOffer.prompt();
+    installOffer = null;
+    $('btn-install').classList.add('hidden');
+  };
+  window.addEventListener('appinstalled', () => $('btn-install').classList.add('hidden'));
 }
 
 // =====================================================================
@@ -12861,6 +12935,564 @@ window.NEON = {
   batam: BT,                      // null in the city
 };
 if (BATAM) bStart();
+
+// ---------- part 5: Batam, carry on where you stopped ----------
+// Until run 15 the Batam map kept cash and counts and nothing else: every start was at the ferry terminal at
+// half past nine. Now the save also holds where the player is, what he sits in, the time of day and the
+// destination he chose, noted every few seconds of play and whenever the game is paused or put away, and the
+// title screen offers to go on from there. A paid run that was in progress is not brought back with its
+// clock: the runs are offered again. The city map is untouched by this part.
+const B_RESUME_EVERY = 5;        // seconds of play between two notes
+const B_RESUME_REACH = 300;      // metres: a noted spot further than this from every road is not used
+const B_RESUME_NEAR = 12;        // metres past the edge of the road within which a vehicle is put back exactly
+const bResume = { t: 0, used: 0 };
+
+function bResumeNote() {
+  if ((state !== 'play' && state !== 'paused') || player.hp <= 0) return;
+  const car = player.car;
+  const x = car ? car.x : player.x;
+  const z = car ? car.z : player.z;
+  const h = car ? car.h : player.h;
+  if (![x, z, h, tod].every(Number.isFinite)) return;
+  const own = bJobOwn() ? [Math.round(mission.blip[0]), Math.round(mission.blip[1]), String(bNav.name || '').slice(0, 80)] : null;
+  save.bAt = {
+    x: +x.toFixed(1), z: +z.toFixed(1), h: +h.toFixed(3), ride: car ? car.type : '', paint: car ? car.paint || '' : '',
+    tod: +tod.toFixed(2), to: own, road: bRoadShown, at: Date.now(),
+  };
+}
+// the noted spot, if it can be used: every figure a number and a road within reach; otherwise null
+function bResumeSpot() {
+  const at = save.bAt;
+  if (!at || typeof at !== 'object') return null;
+  if (![at.x, at.z, at.h, at.tod].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const hit = {};
+  if (!bNearRoad(at.x, at.z, B_RESUME_REACH, 7, hit)) return null;
+  return { at, hit };
+}
+// what the Continue button says: the road he stood on, else the district whose name lies nearest
+function bResumeLabel(spot) {
+  const at = spot.at;
+  if (typeof at.road === 'string' && at.road) return at.road.slice(0, 60);
+  let best = '';
+  let bestD = Infinity;
+  for (const [name, x, z] of BM.head.labels) {
+    const d = dist2(x, z, at.x, at.z);
+    if (d < bestD) {
+      bestD = d;
+      best = name;
+    }
+  }
+  return best ? 'near ' + best : 'where you stopped';
+}
+function bResumeApply(spot) {
+  const at = spot.at;
+  const hit = spot.hit;
+  for (const v of vehicles.slice()) removeVehicle(v);
+  for (const ped of peds) scene.remove(ped.mesh);
+  peds.length = 0;
+  bEdgePoint(hit.e, hit.s, bEdgeAt);
+  const along = Math.atan2(bEdgeAt.dx, bEdgeAt.dz);
+  const half = BM.eHalf[hit.e];
+  const ride = Object.prototype.hasOwnProperty.call(VEHICLE_TYPES, at.ride) ? at.ride : '';
+  let x = at.x;
+  let z = at.z;
+  let h = at.h;
+  if (ride && hit.d > half + B_RESUME_NEAR) {
+    // a vehicle noted well off the tarmac goes back on the left of the nearest road, along it
+    const off = BM.ef[hit.e] & 8 ? 0 : half * 0.5;
+    x = hit.x + bEdgeAt.dz * off;
+    z = hit.z - bEdgeAt.dx * off;
+    h = along;
+  }
+  bPlacePlayer(x, z, h);
+  if (ride) {
+    enterCar(addVehicle(ride, x, z, h, null, /^#[0-9a-f]{6}$/i.test(at.paint) ? at.paint : undefined));
+  } else {
+    // on foot: a motorbike waits at the kerb of the nearest road
+    const side = half + 0.8;
+    addVehicle('bike', hit.x + bEdgeAt.dz * side, hit.z - bEdgeAt.dx * side, along, null, '#c8102e');
+  }
+  tod = clamp(at.tod, 0, 24);
+  const keep = bView.radius;
+  bView.radius = 1;
+  bSettle(x, z);
+  bView.radius = keep;
+  bLift();
+  for (let k = 0; k < 70; k++) bSpawnTraffic(22, 250, k % 4 === 0);
+  for (let k = 0; k < 50; k++) bSpawnWalker(30, 150);
+  let going = '';
+  if (Array.isArray(at.to) && Number.isFinite(at.to[0]) && Number.isFinite(at.to[1])) {
+    mission.blip = [at.to[0], at.to[1]];
+    bNav.target = null;
+    bNav.name = typeof at.to[2] === 'string' ? at.to[2].slice(0, 80) : '';
+    bUpdateRoute();
+    if (mission.blip) going = (bNav.name || 'Your destination') + ' is still set: ' + bKm(route.length) + '.';
+  }
+  bResume.used++;
+  bResume.t = 0;
+  hint('Back where you stopped: ' + bResumeLabel(spot) + '. ' + (going || (ride ? '' : 'The red motorbike at the kerb is yours.')), 8);
+}
+function bResumeGo() {
+  const spot = bResumeSpot();
+  startGame(false);
+  if (spot) bResumeApply(spot);
+}
+
+if (BATAM) {
+  const bPersistPlain = persist;
+  persist = function () {
+    bResumeNote();
+    bPersistPlain();
+  };
+  const bUpdateJobs = update;
+  update = function (dt, realDt, shown) {
+    bUpdateJobs(dt, realDt, shown);
+    if (state === 'play' && (bResume.t += dt) >= B_RESUME_EVERY) {
+      bResume.t = 0;
+      persist();
+    }
+  };
+  const bSettingsJobs = renderSettings;
+  renderSettings = function () {
+    bSettingsJobs();
+    const spot = bResumeSpot();
+    $('btn-continue').style.display = spot ? '' : 'none';
+    if (spot) $('btn-continue').textContent = 'Continue \u00b7 ' + bResumeLabel(spot);
+    $('btn-new').textContent = spot ? 'Start at the ferry terminal' : 'Drive Batam';
+  };
+  $('btn-continue').onclick = bResumeGo;
+  // a phone that puts the page away may never say so in any other way
+  window.addEventListener('pagehide', () => persist());
+  BT.resume = { state: bResume, note: bResumeNote, spot: bResumeSpot, label: bResumeLabel, go: bResumeGo, get tod() { return tod; }, cfg: { every: B_RESUME_EVERY, reach: B_RESUME_REACH, near: B_RESUME_NEAR } };
+  renderSettings();
+}
+
+// ---------- part 6: an account, if you want one ----------
+// Added in run 15. Without an account nothing here does anything: no request leaves the page and the save
+// stays in this browser, as before. With one, the saves of both maps are kept on a small server as well
+// (server/worker.js: one Cloudflare Worker) and follow the player to another phone or PC.
+// - The password never leaves the device as typed. A key is derived from it here (PBKDF2-SHA256, 600,000
+//   rounds, salted with the name) and only that key is sent; the server stores a salted hash of the key.
+// - What is kept there: the two saves as they lie in this browser's storage. The server can read them.
+// - Two devices that differ: the newer save of each map wins whole. Picture quality, sound and the kind of
+//   steering belong to the device and are never taken from another one.
+const ACC_API = 'https://neon-coast-sync.juwenmondial.workers.dev';
+const ACC_KEY = 'neon-coast-account-v1';       // who is signed in on this device
+const ACC_META = 'neon-coast-sync-v1';         // when each map's save last changed on this device
+const ACC_BACKUP = 'neon-coast-before-sync-';  // + the map: the save of this device that an account's save replaced last
+const ACC_URL = 'neon-coast-sync-url';         // another server, for the checks (test/batam_resume.py)
+const ACC_SAVES = { city: 'neon-coast-save-v1', batam: 'neon-coast-batam-v1' };
+const ACC_MAP = BATAM ? 'batam' : 'city';
+const ACC_DEVICE = ['quality', 'sound', 'steer'];
+const ACC_ROUNDS = 600000;
+const ACC_PATIENCE = 9;                        // seconds a request may take
+const ACC_PUSH_EVERY = 60;                     // seconds between two saves sent while the game is played
+const ACC_NAME = /^[a-z0-9][a-z0-9._@+-]{2,63}$/;
+const acc = { user: '', token: '', version: 0, busy: false, pulling: false, pushing: false, dirty: false, mark: 0, lastPush: 0, timer: 0, note: '', code: '', requests: 0, mode: 'sign', pushes: 0, pulls: 0, adopted: 0 };
+const accMeta = { city: 0, batam: 0 };
+
+function accGet(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch (err) {
+    return null;
+  }
+}
+function accSet(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    // storage blocked: the account lasts until the page is closed
+  }
+}
+function accStore() {
+  accSet(ACC_KEY, acc.token ? { user: acc.user, token: acc.token, version: acc.version } : null);
+}
+function accApi() {
+  let other = '';
+  try {
+    other = localStorage.getItem(ACC_URL) || '';
+  } catch (err) {
+    // the default
+  }
+  return other || ACC_API;
+}
+async function accCall(method, path, body, keepalive) {
+  acc.requests++;
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (acc.token) headers.Authorization = 'Bearer ' + acc.token;
+  // a request that hangs is given up after nine seconds: the start buttons wait for the first one
+  const stop = keepalive || typeof AbortController === 'undefined' ? null : new AbortController();
+  const giveUp = stop ? setTimeout(() => stop.abort(), ACC_PATIENCE * 1000) : 0;
+  let response;
+  try {
+    response = await fetch(accApi() + path, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      keepalive: !!keepalive, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop ? stop.signal : undefined,
+    });
+  } finally {
+    clearTimeout(giveUp);
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (err) {
+    // an answer that is not JSON counts as empty
+  }
+  return { status: response.status, data: data || {} };
+}
+async function accDerive(username, password) {
+  const text = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', text.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: text.encode('neon-coast:' + username), iterations: ACC_ROUNDS }, base, 256);
+  let binary = '';
+  for (const byte of new Uint8Array(bits)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function accClock() {
+  const now = new Date();
+  return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+// ---------- the two saves ----------
+function accLocal(map) {
+  if (map === ACC_MAP) return save;
+  const stored = accGet(ACC_SAVES[map]);
+  return stored && typeof stored === 'object' ? stored : null;
+}
+// what counts as a change of a save: everything but the moment of the note and what belongs to the device.
+// A page that is put away while paused writes the same save again; that must not make it the newer one,
+// or a PC left on its pause screen would overwrite what was played on the phone since.
+function accPrint() {
+  return JSON.stringify(save, (key, value) => (key === 'at' || ACC_DEVICE.includes(key) ? undefined : value));
+}
+let accSeen = '';
+function accBlob() {
+  return JSON.stringify({ v: 1, at: { city: accMeta.city, batam: accMeta.batam }, city: accLocal('city'), batam: accLocal('batam') });
+}
+function accAdopt(map, data) {
+  const mine = accLocal(map) || {};
+  const next = Object.assign({}, data);
+  for (const key of ACC_DEVICE) {
+    if (key in mine) next[key] = mine[key];
+    else delete next[key];
+  }
+  acc.adopted++;
+  if (accLocal(map)) accSet(ACC_BACKUP + map, accLocal(map));      // what this device had, kept once
+  if (map !== ACC_MAP) {
+    accSet(ACC_SAVES[map], next);
+    return;
+  }
+  for (const key of Object.keys(save)) delete save[key];
+  Object.assign(save, SAVE_DEFAULTS, next);
+  save.packages = (Array.isArray(save.packages) ? save.packages : []).slice();
+  save.props = Object.assign({}, save.props);
+  save.spotted = (Array.isArray(save.spotted) ? save.spotted : []).slice();
+  save.jumps = (Array.isArray(save.jumps) ? save.jumps : []).slice();
+  accSet(ACC_SAVES[map], save);
+  accSeen = accPrint();
+  applySettings();
+  renderSettings();
+}
+// take from the server's copy what is newer there; true when this device holds something newer.
+// On signing in to an account that exists (`theirsFirst`), what the account holds is taken whatever the
+// dates say: a phone that was played for a minute before signing in must not wipe the account.
+function accTake(remote, theirsFirst) {
+  let ahead = false;
+  for (const map of ['city', 'batam']) {
+    const theirs = remote && remote.at && Number.isFinite(remote.at[map]) ? remote.at[map] : 0;
+    const mine = accMeta[map] || 0;
+    const usable = remote && remote[map] && typeof remote[map] === 'object' && !Array.isArray(remote[map]);
+    if (usable && theirs > 0 && (theirs > mine || theirsFirst)) {
+      // the map being played is never changed under the player: his own save is the newer one in a moment
+      if (map === ACC_MAP && state !== 'title') {
+        ahead = true;
+        continue;
+      }
+      accAdopt(map, remote[map]);
+      accMeta[map] = theirs;
+    } else if (mine > theirs) {
+      ahead = true;
+    } else if (!mine && !theirs && accLocal(map)) {
+      accMeta[map] = Date.now();        // a save from before there were accounts
+      ahead = true;
+    }
+  }
+  accSet(ACC_META, accMeta);
+  return ahead;
+}
+function accParse(data) {
+  if (!data || data.enc !== 'json' || typeof data.blob !== 'string') return null;
+  try {
+    const remote = JSON.parse(data.blob);
+    return remote && typeof remote === 'object' ? remote : null;
+  } catch (err) {
+    return null;
+  }
+}
+function accForget(why) {
+  Object.assign(acc, { user: '', token: '', version: 0, dirty: false, code: '', note: why || '' });
+  accStore();
+  accRender();
+}
+async function accPush(keepalive) {
+  if (!acc.token || acc.pushing) return;
+  acc.pushing = true;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const mark = acc.mark;
+      const answer = await accCall('PUT', '/v1/state', { baseVersion: acc.version, enc: 'json', blob: accBlob() }, keepalive);
+      if (answer.status === 200) {
+        // a save written while this one was on its way is not sent yet
+        Object.assign(acc, { version: answer.data.version, dirty: acc.mark !== mark, lastPush: Date.now(), note: 'Saved to your account at ' + accClock() + '.' });
+        acc.pushes++;
+        if (acc.dirty && !acc.timer) {
+          acc.timer = setTimeout(() => {
+            acc.timer = 0;
+            if (acc.dirty) accPush();
+          }, 1500);
+        }
+        break;
+      }
+      if (answer.status === 409) {          // another device saved in between: take what is newer there, send again
+        acc.version = answer.data.version || 0;
+        accTake(accParse(answer.data));
+        continue;
+      }
+      if (answer.status === 401) {
+        accForget('Signed out on this device. Sign in again; nothing is lost here.');
+        break;
+      }
+      acc.note = answer.status === 429 ? 'Saved on this device. The account takes no more saves today.' : 'Saved on this device. The server said ' + answer.status + '.';
+      break;
+    }
+  } catch (err) {
+    acc.note = 'No network: saved on this device, sent to your account later.';
+  }
+  acc.pushing = false;
+  accStore();
+  accRender();
+}
+async function accPull(theirsFirst) {
+  if (!acc.token || acc.pulling) return;
+  acc.pulling = true;
+  accRender();
+  try {
+    const answer = await accCall('GET', '/v1/state');
+    if (answer.status === 401) {
+      acc.pulling = false;
+      accForget('Signed out on this device. Sign in again; nothing is lost here.');
+      return;
+    }
+    if (answer.status !== 200) throw new Error('status ' + answer.status);
+    acc.version = answer.data.version || 0;
+    acc.pulls++;
+    const ahead = accTake(accParse(answer.data), theirsFirst === true);
+    acc.note = 'Up to date at ' + accClock() + '.';
+    accStore();
+    if (ahead) await accPush();
+  } catch (err) {
+    acc.note = 'No network: playing from the save on this device.';
+  }
+  acc.pulling = false;
+  accRender();
+}
+function accSchedule() {
+  acc.dirty = true;
+  acc.mark++;
+  const playing = state === 'play';
+  if (acc.timer && playing) return;
+  clearTimeout(acc.timer);
+  const wait = playing ? Math.max(2000, ACC_PUSH_EVERY * 1000 - (Date.now() - acc.lastPush)) : 1500;
+  acc.timer = setTimeout(() => {
+    acc.timer = 0;
+    if (acc.dirty) accPush();
+  }, wait);
+}
+
+// ---------- signing in and out ----------
+const ACC_SAID = { name_taken: 'That name is taken.', invalid_login: 'Wrong name or password.', invalid_recovery: 'Wrong name or recovery code.', rate_limited: 'Too many tries. Wait a quarter of an hour.' };
+function accFields() {
+  const username = $('acc-name').value.trim().toLowerCase();
+  const password = $('acc-pass').value;
+  if (!ACC_NAME.test(username)) return 'A name is 3 to 64 letters, digits or . _ - @ +, starting with a letter or a digit.';
+  if (password.length < 8) return 'A password is 8 characters or more.';
+  if (!window.crypto || !crypto.subtle) return 'This browser cannot sign in from here: open the game on its https address.';
+  return { username, password };
+}
+async function accSign(kind) {
+  if (acc.busy) return;
+  const fields = accFields();
+  if (typeof fields === 'string') {
+    acc.note = fields;
+    accRender();
+    return;
+  }
+  const code = $('acc-code').value.trim();
+  if (kind === 'recover' && code.replace(/[^a-z0-9]/gi, '').length !== 16) {
+    acc.note = 'The recovery code is 16 letters and digits.';
+    accRender();
+    return;
+  }
+  acc.busy = true;
+  acc.note = 'One moment: the password is being turned into a key on this device.';
+  accRender();
+  try {
+    const authKey = await accDerive(fields.username, fields.password);
+    const device = (touch.on ? 'phone' : 'computer') + ', ' + (navigator.platform || '').slice(0, 30);
+    const body = kind === 'recover' ? { username: fields.username, recoveryCode: code, newAuthKey: authKey, device } : { username: fields.username, authKey, device };
+    const answer = await accCall('POST', '/v1/' + kind, body);
+    if (answer.status === 200 || answer.status === 201) {
+      Object.assign(acc, { user: answer.data.username, token: answer.data.token, version: 0, code: answer.data.recoveryCode || '', mode: 'sign', note: '' });
+      accStore();
+      for (const id of ['acc-pass', 'acc-code']) $(id).value = '';
+      acc.busy = false;
+      await accPull(kind !== 'signup');
+    } else {
+      acc.note = ACC_SAID[answer.data.error] || 'The server said ' + answer.status + '. Nothing was changed.';
+    }
+  } catch (err) {
+    acc.note = 'No network: an account needs one to sign in. The game plays without.';
+  }
+  acc.busy = false;
+  accRender();
+}
+async function accOut() {
+  if (acc.busy || !acc.token) return;
+  acc.busy = true;
+  if (acc.dirty) await accPush();
+  try {
+    await accCall('POST', '/v1/logout');
+  } catch (err) {
+    // the session ends on this device all the same
+  }
+  acc.busy = false;
+  accForget('Signed out. The save stays on this device.');
+}
+async function accDelete() {
+  if (acc.busy || !acc.token) return;
+  const password = $('acc-delpass').value;
+  if (password.length < 8) {
+    acc.note = 'Type the password to delete the account.';
+    accRender();
+    return;
+  }
+  acc.busy = true;
+  acc.note = 'One moment.';
+  accRender();
+  try {
+    const answer = await accCall('DELETE', '/v1/account', { authKey: await accDerive(acc.user, password) });
+    acc.busy = false;
+    if (answer.status === 200) {
+      $('acc-delpass').value = '';
+      accForget('The account and its saves on the server are deleted. The save on this device stays.');
+      return;
+    }
+    acc.note = answer.status === 401 ? 'Wrong password. Nothing was deleted.' : 'The server said ' + answer.status + '. Nothing was deleted.';
+  } catch (err) {
+    acc.note = 'No network. Nothing was deleted.';
+  }
+  acc.busy = false;
+  accRender();
+}
+
+// ---------- what is shown ----------
+function accRender() {
+  const signed = !!acc.token;
+  $('acc-out').classList.toggle('hidden', signed);
+  $('acc-in').classList.toggle('hidden', !signed);
+  $('acc-who').textContent = acc.user;
+  $('acc-codebox').classList.toggle('hidden', !acc.code);
+  $('acc-codetext').textContent = acc.code;
+  const recover = acc.mode === 'recover';
+  $('acc-code').classList.toggle('hidden', !recover);
+  $('acc-login').classList.toggle('hidden', recover);
+  $('acc-signup').classList.toggle('hidden', recover);
+  $('acc-recover').classList.toggle('hidden', !recover);
+  $('acc-pass').placeholder = recover ? 'New password (8 or more)' : 'Password (8 or more)';
+  $('acc-forgot').textContent = recover ? 'Back to sign in' : 'Lost the password?';
+  $('acc-status').textContent = acc.note;
+  for (const button of document.querySelectorAll('#account button')) button.disabled = acc.busy && button.id !== 'acc-close';
+  // the start buttons wait for the newer save, a few seconds at most
+  for (const button of document.querySelectorAll('#title .buttons button')) button.disabled = acc.pulling && button.id !== 'btn-account' && button.id !== 'btn-install';
+  $('btn-account').textContent = !signed ? 'Sign in' : acc.pulling ? acc.user + ' \u00b7 fetching' : acc.user + ' \u2713';
+}
+function accShow(open) {
+  $('account').classList.toggle('hidden', !open);
+  if (open) {
+    accRender();
+    if (!acc.token && !touch.on) $('acc-name').focus();
+  }
+}
+
+{
+  const stored = accGet(ACC_KEY);
+  if (stored && typeof stored.token === 'string' && typeof stored.user === 'string') Object.assign(acc, { user: stored.user, token: stored.token, version: Number(stored.version) || 0 });
+  const meta = accGet(ACC_META);
+  if (meta && typeof meta === 'object') {
+    for (const map of ['city', 'batam']) accMeta[map] = Number.isFinite(meta[map]) ? meta[map] : 0;
+  }
+  accSeen = accPrint();
+  const accPersistPlain = persist;
+  persist = function () {
+    accPersistPlain();
+    // a setting tapped on the title screen is not progress: a new phone must not look newer than the account
+    if (state === 'title') return;
+    const now = accPrint();
+    if (now === accSeen) return;
+    accSeen = now;
+    accMeta[ACC_MAP] = Date.now();
+    accSet(ACC_META, accMeta);
+    if (acc.token) accSchedule();
+  };
+  $('btn-account').onclick = () => accShow(true);
+  $('acc-close').onclick = () => accShow(false);
+  $('acc-login').onclick = () => accSign('login');
+  $('acc-signup').onclick = () => accSign('signup');
+  $('acc-recover').onclick = () => accSign('recover');
+  $('acc-forgot').onclick = () => {
+    acc.mode = acc.mode === 'recover' ? 'sign' : 'recover';
+    acc.note = acc.mode === 'recover' ? 'Type the name, the recovery code you wrote down and a new password.' : '';
+    accRender();
+  };
+  $('acc-sync').onclick = () => accPull(false);
+  $('acc-logout').onclick = accOut;
+  $('acc-delete').onclick = () => $('acc-delrow').classList.toggle('hidden');
+  $('acc-delgo').onclick = accDelete;
+  $('acc-codeok').onclick = () => {
+    acc.code = '';
+    accRender();
+  };
+  // what is typed here is not a key of the game
+  for (const type of ['keydown', 'keyup', 'keypress']) $('account').addEventListener(type, (e) => e.stopPropagation());
+  $('account').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') accShow(false);
+    if (e.key === 'Enter' && (e.target.id === 'acc-pass' || e.target.id === 'acc-code')) accSign(acc.mode === 'recover' ? 'recover' : 'login');
+    if (e.key === 'Enter' && e.target.id === 'acc-delpass') accDelete();
+  });
+  // the game put away: what is not sent yet goes now; back at the title: the other device may have played
+  document.addEventListener('visibilitychange', () => {
+    if (!acc.token) return;
+    if (document.hidden && acc.dirty) {
+      clearTimeout(acc.timer);
+      acc.timer = 0;
+      accPush(true);
+    } else if (!document.hidden && state === 'title' && !acc.busy) {
+      accPull();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (acc.token && acc.dirty) accPush(true);
+  });
+  window.addEventListener('online', () => {
+    if (acc.token && acc.dirty) accPush();
+  });
+  window.NEON.account = { state: acc, meta: accMeta, pull: accPull, push: accPush, blob: accBlob, api: accApi, show: accShow, derive: accDerive, cfg: { rounds: ACC_ROUNDS, every: ACC_PUSH_EVERY, device: ACC_DEVICE } };
+  accRender();
+  if (acc.token) accPull();
+}
 
 })();
 </script>
