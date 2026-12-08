@@ -29,12 +29,19 @@ device. It changes none of the older suites.
      account dialog fits the phone (inputs and buttons 44 points high, text 16 points, nothing wider than the
      screen), the title screen fits 1280 x 720 without scrolling.
 
+ R11 the folder of the preview address (tools/preview_site.py), served from a web address to a phone: the
+     start page opens the Batam map, the game in it is the build byte for byte, the manifest names the app
+     and its icons load, and after one visit the address the app starts on opens with the network off,
+     offers Continue and puts the player back within 3 m. Nothing is asked of any other address.
+
 R7 to R10 use the sync server of server/local.mjs (the worker that runs on Cloudflare, on an empty store in
 memory), started here; the game is pointed at it through localStorage "neon-coast-sync-url". The server at
 Cloudflare is never touched. That needs node 24 or newer: without it R7 to R10 say NOT RUN and the suite fails.
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
 """
+import functools
+import http.server
 import json
 import math
 import os
@@ -43,7 +50,10 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
+import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -70,7 +80,7 @@ AWAY_SECONDS = 12.0           # a server that never answers: the start buttons a
 FINGER = 44.0                 # points
 TEXT = 16.0                   # points: smaller text makes a phone zoom into the box
 WANTED = "Ocarina"
-CHECKS = 10
+CHECKS = 11
 
 NAME = "wasd.fm-" + format(int(time.time() * 1000), "x")          # the letters are keys of the game
 PASSWORD = "mp wasd " + format(int(time.time() * 7919) % 10**8, "08d")
@@ -681,6 +691,85 @@ def check_account(browser):
     pc.context.close()
 
 
+# ---------- R11 ----------
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check_app(browser):
+    """The folder that is put on the preview address, served here the way a static host serves it."""
+    folder = Path(tempfile.mkdtemp(prefix="neon-coast-preview-")) / "site"
+    made = subprocess.run([sys.executable, str(ROOT / "tools" / "preview_site.py"), str(folder)], capture_output=True, text=True)
+    if made.returncode != 0:
+        check(11, "the preview folder as an app", False, f"tools/preview_site.py stopped: {(made.stderr or made.stdout).strip()[:200]}")
+        return
+    same = (folder / "batam" / "index.html").read_bytes() == GAME.read_bytes()
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(folder)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://localhost:{server.server_address[1]}/"
+    ready = "window.NEON && NEON.batam && NEON.batam.resume && NEON.account && NEON.state === 'title'"
+    phone, log = new_page(browser, 390, 844, device_scale_factor=2, is_mobile=True, has_touch=True)
+    try:
+        WHERE[0] = "R11, the start page to open the Batam map"
+        phone.goto(base)
+        phone.wait_for_function(ready, timeout=60000)
+        phone.wait_for_timeout(1200)
+        where = phone.evaluate("() => location.pathname + location.hash")
+        manifest_url = phone.evaluate("(document.querySelector('link[rel=manifest]') || {}).href || ''")
+        manifest = phone.evaluate("(url) => fetch(url).then(r => r.json())", manifest_url) if manifest_url else {}
+        sizes = phone.evaluate(
+            """(icons) => Promise.all(icons.map(src => new Promise(done => {
+                const img = new Image();
+                img.onload = () => done(img.naturalWidth + 'x' + img.naturalHeight);
+                img.onerror = () => done('missing');
+                img.src = src;
+            })))""",
+            [urllib.parse.urljoin(manifest_url, icon["src"]) for icon in manifest.get("icons", [])] + [urllib.parse.urljoin(base, "batam/icons/apple-touch-icon.png")])
+        expected = [icon["sizes"] for icon in manifest.get("icons", [])] + ["180x180"]
+        starts_on = urllib.parse.urljoin(manifest_url, manifest.get("start_url", "")) if manifest_url else ""
+
+        WHERE[0] = "R11, the game to start from the web address"
+        start(phone, "#btn-new")
+        port = phone.evaluate("() => { const m = NEON.batam.map.landmarks.port; return { x: m.x, z: m.z }; }")
+        phone.evaluate("(s) => { NEON.batam.carAt(s.x, s.z, 'bike'); NEON.pause(); }", port)
+        stop = phone.evaluate(LOOK)
+
+        WHERE[0] = "R11, the service worker to take the page over"
+        phone.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        phone.wait_for_function("navigator.serviceWorker.controller !== null", timeout=20000)
+        phone.wait_for_timeout(800)
+        phone.context.set_offline(True)
+        server.shutdown()
+
+        WHERE[0] = "R11, the address the app starts on to open with the network off"
+        phone.goto("about:blank")
+        phone.goto(starts_on)
+        phone.wait_for_function(ready, timeout=60000)
+        phone.wait_for_timeout(1200)
+        title = phone.evaluate(LOOK)
+        start(phone, "#btn-continue")
+        back = phone.evaluate(LOOK)
+    finally:
+        server.shutdown()
+    note = stop["note"] or {}
+    off = apart(xz(back), (note.get("x", 1e9), note.get("z", 1e9)))
+    elsewhere = [url for url in outside(log) if not url.startswith(base)]
+    ok = (same and where == "/batam/#batam" and manifest.get("name") == "Neon Coast Batam" and starts_on == base + "batam/#batam"
+          and sizes == expected and len(sizes) >= 4 and apart(xz(stop), stop["home"]) >= FAR
+          and title["cont"] and title["contText"].startswith("Continue \u00b7 ") and back["state"] == "play" and back["ride"] == "bike"
+          and off <= BACK_WITHIN and not elsewhere)
+    numbers["preview_app"] = {"game_is_the_build_byte_for_byte": same, "start_page_opens": where, "app_name": manifest.get("name"), "starts_on": starts_on.replace(base, "/"),
+                              "icons": sizes, "button_with_the_network_off": title["contText"], "metres_from_the_spot": round(off, 2), "vehicle": back["ride"],
+                              "requests_to_other_addresses": len(elsewhere)}
+    check(11, "the preview folder as an app: found, named, and after one visit it opens with the network off and goes on", ok,
+          f"the game in the folder is {'the build byte for byte' if same else 'NOT the build'}; the start page opens {where}; the manifest names it {manifest.get('name')!r}, "
+          f"starting on {starts_on.replace(base, '/')}, icons {', '.join(sizes)}; with the network off and the server gone that address opens, the button says "
+          f"{title['contText']!r}, Continue puts the phone on a {back['ride'] or 'NO VEHICLE'} {off:.2f} m from where it stopped (limit {BACK_WITHIN:.0f}); "
+          f"{len(elsewhere)} requests went to another address")
+    phone.context.close()
+
+
 def main():
     print(f"Batam: carrying on where you stopped, and the account, {GAME.stat().st_size / 1024:.0f} KB", flush=True)
     server, why = start_server()
@@ -704,6 +793,10 @@ def main():
                     check_account(browser)
                 except Exception as err:
                     check("7 to 10 (stopped)", "the account", False, f"while waiting for {WHERE[0] or 'the first page'}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
+            try:
+                check_app(browser)
+            except Exception as err:
+                check("11 (stopped)", "the preview folder as an app", False, f"while waiting for {WHERE[0]}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
             browser.close()
     finally:
         if server is not None:
