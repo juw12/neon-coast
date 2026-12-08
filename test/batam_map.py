@@ -19,6 +19,18 @@ It does not replace the pass line of the map (test/batam.py, six checks) and cha
  M7  on a phone, held either way: the map and the list fit the screen, a row is at least 44 points high,
      Ocarina is in the list without typing, a tap on a row or on the map sets the destination
  M8  the driver of the checks follows that route from the ferry terminal and arrives at Ocarina
+ M9  what was chosen before is the first row the next time the map is opened, and it is kept in the save
+     (the control: before the choice the first row was another place)
+ M10 a slip of the finger still finds the place: okarina, ocarnia, ocrina, occarina, barellang, nagoyya and
+     "hang nadin" each give the place that was meant first, the list says that no place is called that, and
+     Enter goes there. The control: zzzzzz gives nothing.
+ M11 a word for a kind of place lists that kind, nearest first: mosque, masjid, hospital, rumah sakit, mall,
+     park, taman, sight, ferry
+ M12 off the route: a car set down on another road gets a new route from where it stands within 5 s, to
+     the same place (the control: the old route began somewhere else)
+
+M9 to M12 were added in round 2 of the same day, after three outside judges read the figures of M1 to M8 and
+asked for them (hone/refine_log.md, run 13).
 
 Headless Chrome may or may not hand the mouse to a page. M2 says which it was: when it did not, the check
 fires the event a browser fires when the mouse is let go (pointerlockchange with nothing captured), which is
@@ -50,6 +62,7 @@ ARRIVE_WITHIN = 30.0          # metres from the end of the route (the game ends 
 ROW_HEIGHT = 44.0             # points: the least a finger needs
 WANTED = "Ocarina"
 DRIVE_SECONDS = 600           # of the computer's time
+CHECKS = 12
 
 results = {}
 numbers = {}
@@ -113,6 +126,9 @@ LOOK = """() => {
         focus: document.activeElement ? document.activeElement.id : '', q: box ? box.value : null,
         rows: rows.length, first: rows.length ? rows[0].querySelector('span').textContent : '',
         nothing: !!document.querySelector('#bplace-list p'),
+        firstKind: rows.length ? rows[0].querySelector('i').textContent : '',
+        near: !!document.querySelector('#bplace-list .near'), loose: B.places.loose,
+        went: (() => { try { return JSON.parse(localStorage.getItem('neon-coast-batam-v1') || '{}').bWent || []; } catch (err) { return String(err); } })(),
         blip: blip ? [blip[0], blip[1]] : null, name: B.nav.name, way: B.nav.pts.length, left: NEON.route.length,
         x: car ? car.x : p.x, z: car ? car.z : p.z, inCar: !!car, clock: NEON.clock,
         held: Object.keys(NEON.keys).filter(k => NEON.keys[k]),
@@ -227,6 +243,15 @@ def check_keyboard(page, target):
     ok = (start["open"] and start["q"] == "" and mid["q"] == "wasdf" and end["q"] == "wasdfm" and end["open"] and end["state"] == "play"
           and not end["inCar"] and moved < 0.01 and not mid["held"] and not end["held"] and end["nothing"])
     numbers["typing"] = {"start": start, "after_wasdf": mid, "after_m": end, "moved": moved}
+
+    # M9: the map was opened again after Ocarina was chosen, nothing typed yet
+    kept = start["went"] if isinstance(start["went"], list) else []
+    ok = (opened["first"] != WANTED and not opened["firstKind"].startswith("Earlier") and start["first"] == WANTED
+          and start["firstKind"].startswith("Earlier") and bool(kept) and kept[0][1] == WANTED)
+    numbers["earlier"] = {"first_row_before": [opened["first"], opened["firstKind"]], "first_row_after": [start["first"], start["firstKind"]], "in_the_save": start["went"]}
+    check(9, "what was chosen before is the first row the next time", ok,
+          f"before the choice the first row was {opened['first']!r}; after it, with nothing typed, the first row is {start['first']!r} "
+          f"({start['firstKind']!r}); the save holds {[w[1] for w in kept] if kept else start['went']}")
     check(4, "what is typed goes into the box and nowhere else", ok,
           f"typed w, a, s, d, f, m: the box holds {end['q']!r}, the map is {'open' if end['open'] else 'SHUT'}, the game '{end['state']}', "
           f"the player moved {moved:.2f} m and is {'IN A CAR' if end['inCar'] else 'on foot'}, keys the game saw held: {mid['held'] + end['held'] or 'none'}; "
@@ -240,6 +265,67 @@ def check_keyboard(page, target):
     numbers["escape"] = shut
     check(6, "Esc closes the map and does not pause", ok,
           f"after Esc the map is {'shut' if not shut['open'] else 'STILL OPEN'} and the game is '{shut['state']}'")
+
+    # M10: a slip of the finger
+    slips = page.evaluate(SLIPS, [[typed_, meant] for typed_, meant in SLIP_LIST])
+    page.keyboard.press("m")
+    page.wait_for_timeout(300)
+    page.keyboard.type(SLIP_LIST[0][0], delay=40)
+    page.wait_for_timeout(200)
+    shown = page.evaluate(LOOK)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(400)
+    gone = page.evaluate(LOOK)
+    off = apart(gone["blip"], target) if gone["blip"] else None
+    wrong = [f"{row['typed']!r} gave {row['first']!r}" for row in slips["rows"] if row["first"] != row["meant"] or not row["loose"]]
+    ok = (not wrong and slips["none"] == 0 and not slips["exactLoose"] and shown["first"] == SLIP_LIST[0][1] and shown["near"]
+          and not shown["nothing"] and not gone["open"] and gone["name"] == WANTED and off is not None and off <= ROAD_REACH)
+    numbers["slips"] = {"asked": slips, "typed_in_the_box": shown, "after_enter": gone}
+    check(10, "a slip of the finger still finds the place", ok,
+          f"{len(slips['rows']) - len(wrong)}/{len(slips['rows'])} gave the place that was meant first ("
+          + ", ".join(f"{row['typed']} > {row['first']}" for row in slips["rows"]) + ")"
+          + (f"; WRONG: {'; '.join(wrong)}" if wrong else "")
+          + f"; the control 'zzzzzz' gives {slips['none']} places; typed {SLIP_LIST[0][0]!r} in the box: first row {shown['first']!r}, "
+          f"the list {'says that no place is called that' if shown['near'] else 'does NOT say that the name is a guess'}; Enter: destination {gone['name']!r}"
+          + (f", {off:.1f} m from {WANTED}" if off is not None else ", NO destination"))
+
+    # M11: a word for a kind of place
+    kinds = page.evaluate(KINDS, [[word, kind] for word, kind in KIND_LIST])
+    wrong = [f"{row['word']!r}: {row['count']} places, kinds {row['kinds']}, nearest first {row['sorted']}" for row in kinds
+             if row["count"] < 3 or row["kinds"] != [row["kind"]] or not row["sorted"]]
+    numbers["kinds"] = kinds
+    check(11, "a word for a kind of place lists that kind, nearest first", not wrong,
+          f"{len(kinds) - len(wrong)}/{len(kinds)} words: "
+          + ", ".join(f"{row['word']} > {row['count']} listed, nearest {row['first']} at {row['metres'] / 1000:.1f} km" for row in kinds)
+          + (f"; WRONG: {'; '.join(wrong)}" if wrong else ""))
+
+
+# ---------- M10, M11: asked of the game's own search, from where the player stands ----------
+SLIP_LIST = [("okarina", "Ocarina"), ("ocarnia", "Ocarina"), ("ocrina", "Ocarina"), ("occarina", "Ocarina"),
+             ("barellang", "Barelang bridge"), ("nagoyya", "Nagoya"), ("hang nadin", "Hang Nadim airport")]
+KIND_LIST = [("mosque", "mosque"), ("masjid", "mosque"), ("hospital", "hospital"), ("rumah sakit", "hospital"), ("mall", "mall"),
+             ("park", "park"), ("taman", "park"), ("sight", "sight"), ("ferry", "ferry")]
+
+SLIPS = """([list]) => {
+    const B = NEON.batam;
+    const rows = list.map(([typed, meant]) => {
+        const found = B.placeSearch(typed);
+        return { typed, meant, first: found.length ? found[0].name : '', loose: B.places.loose, count: found.length };
+    });
+    const none = B.placeSearch('zzzzzz').length;
+    B.placeSearch('ocarina');
+    return { rows, none, exactLoose: B.places.loose };
+}"""
+
+KINDS = """([list]) => {
+    const B = NEON.batam, p = NEON.player, here = p.car ? [p.car.x, p.car.z] : [p.x, p.z];
+    return list.map(([word, kind]) => {
+        const top = B.placeSearch(word).slice(0, 10);
+        const far = top.map(place => Math.hypot(place.x - here[0], place.z - here[1]));
+        return { word, kind, count: top.length, kinds: [...new Set(top.map(place => place.kind))], sorted: far.every((d, k) => !k || d >= far[k - 1] - 1e-6),
+                 first: top.length ? top[0].name : '', metres: top.length ? far[0] : 0 };
+    });
+}"""
 
 
 # ---------- M5: the world waits ----------
@@ -280,6 +366,66 @@ def check_waits(page):
           f"clock {d['clock'] - c['clock']:.2f} s")
 
 
+# ---------- M12: off the route ----------
+REPLAN_START = """([name]) => {
+    const B = NEON.batam, m = B.map, f = m.landmarks.ferry;
+    NEON.mission.blip = null;
+    const car = B.carAt(f.x, f.z);
+    const went = B.goTo(B.placeSearch(name)[0]);
+    return { car, went, way: B.nav.pts.length, length: NEON.route.length, blip: NEON.mission.blip ? [...NEON.mission.blip] : null };
+}"""
+
+# set the car down on the road at the first of these landmarks that is well off the route
+REPLAN_MOVE = """([least]) => {
+    const B = NEON.batam, m = B.map, pts = B.nav.pts;
+    for (const key of ['mosque', 'welcome', 'airport', 'port']) {
+        const mark = m.landmarks[key];
+        let off = 1e9;
+        for (const p of pts) off = Math.min(off, Math.hypot(p[0] - mark.x, p[1] - mark.z));
+        if (off < least) continue;
+        const car = B.carAt(mark.x, mark.z);
+        if (!car) continue;
+        return { key, off, car, start: pts.length ? Math.hypot(pts[0][0] - car.x, pts[0][1] - car.z) : null };
+    }
+    return null;
+}"""
+
+REPLAN_LOOK = """() => {
+    const B = NEON.batam, car = NEON.player.car, pts = B.nav.pts, blip = NEON.mission.blip;
+    return { start: car && pts.length ? Math.hypot(pts[0][0] - car.x, pts[0][1] - car.z) : null, way: pts.length, length: NEON.route.length,
+             name: B.nav.name, blip: blip ? [blip[0], blip[1]] : null, state: NEON.state, inCar: !!car };
+}"""
+
+
+def check_replan(page, target):
+    name = "off the route, a new one is planned from where the car stands"
+    begun = page.evaluate(REPLAN_START, [WANTED.lower()])
+    page.wait_for_timeout(600)
+    moved = page.evaluate(REPLAN_MOVE, [400])
+    if not begun["went"] or begun["way"] < 2 or not moved:
+        check(12, name, False, f"no route to begin with, or no landmark 400 m off it: {begun}, {moved}")
+        return
+    started = time.time()
+    now = None
+    took = None
+    while time.time() - started < 5:
+        page.wait_for_timeout(250)
+        now = page.evaluate(REPLAN_LOOK)
+        if now["start"] is not None and now["start"] <= 30:
+            took = time.time() - started
+            break
+    same = now["blip"] is not None and apart(now["blip"], begun["blip"]) < 0.5
+    ok = (moved["start"] > 35 and took is not None and same and now["name"] == WANTED and now["way"] >= 2 and now["length"] > 100
+          and now["state"] == "play" and now["inCar"])
+    numbers["replan"] = {"begun": begun, "moved": moved, "after": now, "seconds": None if took is None else round(took, 2)}
+    check(12, name, ok,
+          f"route to {WANTED} from the ferry terminal: {begun['length'] / 1000:.2f} km; the car was set down at the {moved['key']} landmark, "
+          f"{moved['off']:.0f} m from that route, whose first point was then {moved['start']:.0f} m from the car (the control: more than 35 m); "
+          + (f"after {took:.1f} s the route begins {now['start']:.1f} m from the car" if took is not None else
+             f"after 5 s the route still begins {now['start'] if now['start'] is None else round(now['start'])} m from the car (NOT planned again)")
+          + f", is {now['length'] / 1000:.2f} km long and leads to {now['name']!r}{'' if same else ', NOT the same place'}")
+
+
 # ---------- M7: a phone ----------
 LAYOUT = """() => {
     const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
@@ -292,6 +438,7 @@ LAYOUT = """() => {
         view: [innerWidth, innerHeight], map: box('bigmap'), canvas: box('bigmap-canvas'), panel: box('bplaces'), search: box('bplace-q'),
         rows: rows.length, lowest: rows.length ? Math.min(...rows.map(r => r.getBoundingClientRect().height)) : 0,
         wanted, wantedInView: !!row && row.top >= list.top - 1 && row.bottom <= list.bottom + 1,
+        inView: rows.filter(r => { const b = r.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; }).length,
         focus: document.activeElement ? document.activeElement.id : '', note: document.getElementById('bigmap-note').textContent,
     };
 }""" % WANTED
@@ -380,7 +527,7 @@ def phone(browser, width, height, target):
     text = f"{width} x {height}: " + ("; ".join(faults) if faults else "fits")
     if lay:
         text += (f" (map {lay['canvas'][2] - lay['canvas'][0]:.0f} points wide, list {lay['panel'][2] - lay['panel'][0]:.0f} x {lay['panel'][3] - lay['panel'][1]:.0f}, "
-                 f"{lay['rows']} rows of at least {lay['lowest']:.0f} points, {WANTED} is row {lay['wanted'] + 1}"
+                 f"{lay['rows']} rows of at least {lay['lowest']:.0f} points, {lay['inView']} of them in view, {WANTED} is row {lay['wanted'] + 1}"
                  f"{'' if lay['wantedInView'] else ', one scroll down'})")
     return not faults, text, out
 
@@ -462,13 +609,14 @@ def main():
     places = json.loads(gzip.open(ROOT / "test" / "batam-ref.json.gz").read()).get("places") or []
     if not any(p["name"] == WANTED for p in places):
         print(f"FAIL    0. {WANTED} is not in test/batam-ref.json.gz (\"places\"): run tools/batam_import.py --offline --places", flush=True)
-        print("BATAM MAP 0/8 checks, 1 failed", flush=True)
+        print(f"BATAM MAP 0/{CHECKS} checks, 1 failed", flush=True)
         sys.exit(1)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
         page = open_batam(browser)
         target = check_places(page, places)
-        steps = [("2, 3, 4, 6", lambda: check_keyboard(page, target)), ("5", lambda: check_waits(page))]
+        steps = [("2, 3, 4, 6, 9, 10, 11", lambda: check_keyboard(page, target)), ("5", lambda: check_waits(page)),
+                 ("12", lambda: check_replan(page, target))]
         for label, step in steps:
             try:
                 step()
@@ -486,8 +634,8 @@ def main():
     passed = sum(1 for r in results.values() if r["state"] == "PASS")
     failed = sum(1 for r in results.values() if r["state"] == "FAIL")
     (ROOT / "test" / "batam-map-result.json").write_text(json.dumps({"results": results, "numbers": numbers}, indent=2, default=str), encoding="utf-8")
-    print(f"BATAM MAP {passed}/8 checks" + (f", {failed} failed" if failed else ""), flush=True)
-    sys.exit(1 if failed or unique or passed < 8 else 0)
+    print(f"BATAM MAP {passed}/{CHECKS} checks" + (f", {failed} failed" if failed else ""), flush=True)
+    sys.exit(1 if failed or unique or passed < CHECKS else 0)
 
 
 if __name__ == "__main__":
