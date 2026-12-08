@@ -12955,9 +12955,13 @@ function bResumeNote() {
   const h = car ? car.h : player.h;
   if (![x, z, h, tod].every(Number.isFinite)) return;
   const own = bJobOwn() ? [Math.round(mission.blip[0]), Math.round(mission.blip[1]), String(bNav.name || '').slice(0, 80)] : null;
+  // the road is looked up here and now, by the rule of the name on the screen: that name is one frame old,
+  // and a note taken in the same moment as a move carried the road of the place before (seen in run 48099463049)
+  const hit = {};
+  const road = bNearRoad(x, z, 14, 7, hit) && BM.en[hit.e] ? BM.head.roadNames[BM.en[hit.e] - 1] : '';
   save.bAt = {
     x: +x.toFixed(1), z: +z.toFixed(1), h: +h.toFixed(3), ride: car ? car.type : '', paint: car ? car.paint || '' : '',
-    tod: +tod.toFixed(2), to: own, road: bRoadShown, at: Date.now(),
+    tod: +tod.toFixed(2), to: own, road, at: Date.now(),
   };
 }
 // the noted spot, if it can be used: every figure a number and a road within reach; otherwise null
