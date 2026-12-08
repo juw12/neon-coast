@@ -861,6 +861,8 @@ MALL_NAMES = [
     "Plaza Lintang Timur", "Mall Seroja Indah", "Galeria Nusa Bayu", "Plaza Kirana Laut", "Mall Tirta Jingga",
 ]
 PLACE_RANK = {"city": 0, "town": 0, "suburb": 1, "village": 1, "island": 1, "quarter": 2, "neighbourhood": 2, "hamlet": 2}
+SIGHT_TOURISM = {"attraction", "viewpoint", "picnic_site", "museum", "zoo", "theme_park", "artwork", "camp_site", "beach"}
+BUSINESS_WORDS = re.compile(r"hotel|resort|restaurant|resto|massage|reflexology|\bspa\b|karaoke|cafe|\bbar\b|studio|homestay|\bpt\b|seafood|ski\b|vizta|golden prawn", re.I)
 AREA_WORDS = {"Nagoya": ["nagoya"], "Jodoh": ["jodoh"], "Batam Centre": ["batam centre", "batam center"],
               "Harbour Bay": ["harbour bay", "harbourbay"], "Batu Ampar": ["batu ampar"], "Sekupang": ["sekupang"],
               "Batu Aji": ["batu aji"], "Muka Kuning": ["muka kuning", "mukakuning"], "Nongsa": ["nongsa"]}
@@ -998,8 +1000,19 @@ def build_places(road_ways, land_shapes, district_polygons, coast_lines):
         notes.append(f"area label {label}: no place node, set at the median of {len(points)} points of roads and places carrying the name")
 
     # public places with their real names; malls with invented ones
-    pois, mall_centres = [], []
+    pois, mall_centres, place_refs = [], [], []
     mall_index = 0
+    taken = defaultdict(list)                     # name -> where it already stands: one place per name within 400 m
+
+    def add(kind, name, x, z, element, lat, lon):
+        key = name.strip().lower()
+        if any(math.hypot(x - ox, z - oz) < 400 for ox, oz in taken[key]):
+            return
+        taken[key].append((x, z))
+        pois.append([kind, name.strip(), int(x), int(z)])
+        if kind == "sight":
+            place_refs.append({"name": name.strip(), "osm": osm_ref(element), "lat": lat, "lon": lon})
+
     for element in sorted(layers["places"], key=lambda e: (e["type"], e["id"])):
         tags = element.get("tags", {})
         centre = element_centre(element)
@@ -1014,18 +1027,23 @@ def build_places(road_ways, land_shapes, district_polygons, coast_lines):
         elif not name:
             continue
         elif tags.get("amenity") == "place_of_worship":
-            pois.append(["mosque" if tags.get("religion", "muslim") == "muslim" else "worship", name, int(x), int(z)])
+            add("mosque" if tags.get("religion", "muslim") == "muslim" else "worship", name, x, z, element, *centre)
         elif tags.get("amenity") == "ferry_terminal":
-            pois.append(["ferry", name, int(x), int(z)])
+            add("ferry", name, x, z, element, *centre)
         elif tags.get("amenity") in ("hospital", "university"):
-            pois.append([tags["amenity"], name, int(x), int(z)])
+            add(tags["amenity"], name, x, z, element, *centre)
         elif tags.get("leisure") in ("park", "stadium", "golf_course"):
-            pois.append(["park", name, int(x), int(z)])
-    return landmarks, labels, pois, mall_centres, notes, mall_index
+            add("park", name, x, z, element, *centre)
+        elif tags.get("tourism") in SIGHT_TOURISM and not BUSINESS_WORDS.search(name):
+            # places people go to see: Ocarina, Tangga Seribu, the Barelang viewpoint (a business keeps out by its name)
+            add("sight", name, x, z, element, *centre)
+        elif tags.get("place") == "locality":
+            add("area", name, x, z, element, *centre)   # housing estates and kampungs: where people say they live
+    return landmarks, labels, pois, mall_centres, notes, mall_index, place_refs
 
 
 # ---------------------------------------------------------------- the reference for test/batam.py
-def write_reference(road_ways, landmarks):
+def write_reference(road_ways, landmarks, place_refs):
     ways = []
     for way_id, cls, _, _, _, _, geometry in road_ways:
         flat = []
@@ -1042,6 +1060,7 @@ def write_reference(road_ways, landmarks):
         "bbox": [SOUTH, WEST, NORTH, EAST],
         "ways": ways,
         "landmarks": [{k: mark[k] for k in ("key", "name", "osm", "lat", "lon", "derived", "note")} for mark in landmarks],
+        "places": place_refs,
     }
     payload = json.dumps(reference, separators=(",", ":")).encode()
     # mtime 0: the same bytes on every run
@@ -1068,7 +1087,7 @@ def build():
     district_sections, district_info, district_names, district_polygons = build_districts()
     say(f"  {district_info}")
     say("places")
-    landmarks, labels, pois, mall_centres, notes, mall_count = build_places(road_ways, land_shapes, district_polygons, coast_lines)
+    landmarks, labels, pois, mall_centres, notes, mall_count, place_refs = build_places(road_ways, land_shapes, district_polygons, coast_lines)
     for mark in landmarks:
         say(f"  {mark['key']:9s} {mark['osm']:20s} {mark['lat']:.6f}, {mark['lon']:.6f}  {'derived' if mark['derived'] else ''}")
     say(f"  {len(labels)} labels, {len(pois)} public places, {mall_count} malls with invented names")
@@ -1106,7 +1125,7 @@ def build():
         "// Batam, packed by tools/batam_import.py. Map data (c) OpenStreetMap contributors, ODbL. Heights: SRTM.\n"
         "// Do not edit: run the importer again.\n"
         f"const BATAM_PACK = {{ size: {len(blob)}, data: '{text}' }};\n", encoding="ascii", newline="\n")
-    ref_raw, ref_packed = write_reference(road_ways, landmarks)
+    ref_raw, ref_packed = write_reference(road_ways, landmarks, place_refs)
 
     raw_sizes = {name: (CACHE / f"{name}.json").stat().st_size for name in LAYERS}
     raw_sizes["heights"] = sum((CACHE / "dem" / f"{tile}.hgt.gz").stat().st_size for tile in DEM_TILES)
@@ -1130,6 +1149,42 @@ def build():
     say(f"done in {time.time() - started:.0f} s: {OUT_JS.relative_to(ROOT)}, {OUT_REF.relative_to(ROOT)}")
 
 
+def rebuild_places():
+    """--places: only the names and places again. Every other byte of the map block stays as it is."""
+    say("names and places only (roads, coast, land use and districts are read to place them)")
+    _, _, road_ways, _, _ = build_roads()
+    _, _, _, coast_lines = build_coast()
+    _, _, land_shapes = build_land()
+    _, _, _, district_polygons = build_districts()
+    landmarks, labels, pois, _, notes, mall_count, place_refs = build_places(road_ways, land_shapes, district_polygons, coast_lines)
+    text = OUT_JS.read_text(encoding="ascii")
+    old_packed = base64.b64decode(re.search(r"data: '([^']+)'", text).group(1))
+    blob = zlib.decompress(old_packed)
+    head_size = int.from_bytes(blob[:4], "little")
+    header = json.loads(blob[4:4 + head_size].decode("utf-8"))
+    body = blob[4 + head_size:]
+    same = [{k: mark[k] for k in ("key", "name", "x", "z", "derived")} for mark in landmarks]
+    if header["landmarks"] != same or header["labels"] != labels:
+        raise SystemExit("the landmarks or labels differ from the ones in the map block: run the whole importer")
+    before = len(header["pois"])
+    kinds = defaultdict(int)
+    for row in pois:
+        kinds[row[0]] += 1
+    header["pois"] = pois
+    head = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    new_blob = len(head).to_bytes(4, "little") + head + body
+    packed = zlib.compress(new_blob, 9)
+    data = base64.b64encode(packed).decode("ascii")
+    OUT_JS.write_text(
+        "// Batam, packed by tools/batam_import.py. Map data (c) OpenStreetMap contributors, ODbL. Heights: SRTM.\n"
+        "// Do not edit: run the importer again.\n"
+        f"const BATAM_PACK = {{ size: {len(new_blob)}, data: '{data}' }};\n", encoding="ascii", newline="\n")
+    ref_raw, ref_packed = write_reference(road_ways, landmarks, place_refs)
+    say(f"  places {before} -> {len(pois)}: {dict(sorted(kinds.items()))}, {mall_count} malls with invented names")
+    say(f"  names and places {head_size / 1e3:.0f} -> {len(head) / 1e3:.0f} KB; in the HTML (base64) {len(text) / 1e3:.0f} -> {len(data) / 1e3:.0f} KB")
+    say(f"  test reference {ref_raw / 1e6:.2f} MB -> {ref_packed / 1e6:.2f} MB gzip, {len(place_refs)} sights with their OpenStreetMap positions")
+
+
 if __name__ == "__main__":
     args = set(sys.argv[1:])
     if "--offline" not in args:
@@ -1137,5 +1192,7 @@ if __name__ == "__main__":
         lost = fetch_all()
         if lost:
             raise SystemExit(f"missing data, nothing was built: {', '.join(lost)}")
-    if "--fetch" not in args:
+    if "--places" in args:
+        rebuild_places()
+    elif "--fetch" not in args:
         build()
