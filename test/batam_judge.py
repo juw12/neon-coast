@@ -10,6 +10,7 @@ Needs GITHUB_TOKEN with the right to use GitHub Models (in a workflow: permissio
 BATAM_JUDGE_MODEL names the model (default openai/gpt-4.1).
 """
 import base64
+import gzip
 import json
 import os
 import sys
@@ -43,12 +44,22 @@ def ask(question, picture):
         "Authorization": "Bearer " + TOKEN,
         "Content-Type": "application/json",
         "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "neon-coast-batam-judge",
     })
     for attempt in range(4):
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
-                reply = json.loads(response.read().decode("utf-8"))
-            return reply["choices"][0]["message"]["content"] or ""
+                raw = response.read()
+                kind = f"HTTP {response.status}, {response.headers.get('content-type')}, {response.headers.get('content-encoding')}"
+            if raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            try:
+                reply = json.loads(raw.decode("utf-8"))
+                return reply["choices"][0]["message"]["content"] or ""
+            except (ValueError, KeyError, IndexError, TypeError):
+                print(f"{picture.name} -> no answer: {kind}, {len(raw)} bytes that are not a chat reply: {raw[:300]!r}", file=sys.stderr)
+                return None
         except urllib.error.HTTPError as error:
             text = error.read().decode("utf-8", "replace")[:300]
             wait = error.headers.get("retry-after")
