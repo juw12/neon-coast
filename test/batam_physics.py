@@ -69,10 +69,12 @@ CLASSES = {
 }
 # Two vehicles: one driven at 15 m/s into one that stands with nobody in it. What both carry along that line
 # (mass x speed) is the same before and after within 5%, nothing comes out faster than physics allows
-# (no more energy after than before), and both are hurt.
+# (no more energy after than before), and each of the two whose speed changed by 4 m/s or more is hurt (a car
+# that loses 1.4 m/s to a 100 kg motorbike is not: the first run of this check asked for that and was wrong).
 CRASHES = [("sedan", "van"), ("sedan", "bike"), ("pickup", "sedan")]
 CRASH_SPEED = 15.0
 MOMENTUM_WITHIN = 0.05
+HURT_FROM = 4.0
 
 problems = []
 rows = {}                     # gate -> {"name", "old": {...}, "new": {...}}
@@ -533,7 +535,7 @@ def main():
         good = True
         parts = []
         for row in m["crash"]:
-            fine = row["met"] and row["momentum_off"] <= MOMENTUM_WITHIN and row["energy_left"] <= 1.0 and row["other_after"] > 0 and min(row["hurt"]) > 0
+            fine = row["met"] and row["momentum_off"] <= MOMENTUM_WITHIN and row["energy_left"] <= 1.0 and row["other_after"] > 0 and all(hurt > 0 for hurt, change in zip(row["hurt"], (row["before"] - row["mine_after"], row["other_after"])) if abs(change) >= HURT_FROM)
             good = good and fine
             parts.append(f"{row['mine']} into a standing {row['other']}: they did not meet" if not row["met"] else
                          f"{row['mine']} ({row['kg'][0]} kg) at {row['before']} m/s into a standing {row['other']} ({row['kg'][1]} kg){'' if fine else ' (FAIL)'}: "
@@ -558,10 +560,10 @@ def main():
         facts.append(f"| P{number} | {row['name']} | {row['old']['state']}: {row['old']['detail']} | {row['new']['state']}: {row['new']['detail']} |")
     if core:
         facts += ["", "Arithmetic of the same model outside a browser (node test/batam_physics_core.js), every vehicle of the map:", "",
-                  "| vehicle | 0-100 km/h s | top km/h | brakes m (from km/h) | on wet tarmac m | most cornering g | full brakes on a 2% side slope: m, degrees turned | sliding sideways from 15 m/s: m (friction at 0.82 g: 13.99) | fastest stop against what tyres, air and engine allow |",
-                  "|---|---|---|---|---|---|---|---|---|"]
+                  "| vehicle | 0-100 km/h s | top km/h | brakes m (from km/h) | on wet tarmac m | most cornering g | full brakes on a 2% side slope: m, degrees turned | sliding sideways from 15 m/s: m (friction at 0.82 g: 13.99) | fastest stop against what tyres, air and engine allow | a minute flat out, hands off, on a 2% side slope: degrees turned |",
+                  "|---|---|---|---|---|---|---|---|---|---|"]
         for kind, row in core.items():
-            facts.append(f"| {kind} | {row['t100']} | {row['top']} | {row['brake']} ({row['brakeFrom']}) | {row['brakeWet']} | {row['latG']} | {row['brakeCamber']}, {row['brakeCamberTurned']} | {row['slide']} | {row['stopsOverLimit']} |")
+            facts.append(f"| {kind} | {row['t100']} | {row['top']} | {row['brake']} ({row['brakeFrom']}) | {row['brakeWet']} | {row['latG']} | {row['brakeCamber']}, {row['brakeCamberTurned']} | {row['slide']} | {row['stopsOverLimit']} | {row.get('flatOutTurned')} |")
         facts += ["", "P13 and P14 were added after the rubric was frozen (round 3) and are measured in the built game on the new model only. "
                   "Every class has a real counterpart: mass, wheelbase, torque, power and limiter are the maker's; gear ratios, drag area, "
                   "tyre grip and what the engine has to spin up are set so that the timed run and the top speed come out as the maker's."]

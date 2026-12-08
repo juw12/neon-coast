@@ -101,6 +101,15 @@ for (const type of Object.keys(B_SPECS)) {
   o.slide = slide.far;
   o.slideHand = slideHand.far;
   o.stopsOverLimit = Math.max(camber.worst, slide.worst, slideHand.worst);     // 1 = as fast as the limit allows
+  // The pedal flat for a minute with no hand on the wheel, on a road that slopes 2% to one side: it reaches its
+  // top speed and still points the way it set off (the tail of a car must not overtake its nose at speed).
+  let drift = 0;
+  const flatOut = run(type, 60, { thr: 1, steer: 0 }, side, null, (s, t, x, y, h) => {
+    drift = Math.max(drift, Math.abs(h));
+  });
+  o.flatOutTurned = +((drift * 180) / Math.PI).toFixed(1);
+  o.flatOutEnd = +(flatOut.s.u * 3.6).toFixed(1);
+  if (o.flatOutTurned > 10) wrong.push(`${type}: turned ${o.flatOutTurned} degrees in a minute flat out on a 2% side slope with no hand on the wheel`);
   if (o.brakeCamberTurned > 10) wrong.push(`${type}: turned ${o.brakeCamberTurned} degrees under full brakes on a 2% side slope`);
   if (o.stopsOverLimit > 1.02) wrong.push(`${type}: lost speed ${o.stopsOverLimit} times as fast as its tyres, the air and the engine allow`);
   if (o.speedRose) wrong.push(`${type}: the speed rose in ${o.speedRose} steps with no pedal`);

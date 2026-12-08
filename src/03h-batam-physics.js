@@ -27,13 +27,16 @@ const B_TYRE = { B: 9, C: 1.45, slide: 0.8, spin: 0.85, abs: 0.95, absRear: 0.7 
 // rider: how hard whoever sits on it steers against a turn the bars did not ask for (rad per rad/s),
 // lim: the speed at which the maker's limiter cuts the engine (m/s), where the real car has one,
 // tc: the share of the driven tyres' grip the traction control lets the engine use (0.85; 1 = launch control),
-// sh: how long a change of gear takes (s)
+// sh: how long a change of gear takes (s),
+// rs: how much more sharply the rear tyres answer a slip angle than the front ones (1 = the same). A road car
+//     is set up so that its tail follows its nose; one with a heavy nose and a lot of torque at the back needs
+//     wider rear tyres for that, or the tail slowly overtakes it at speed
 const B_SPECS = {
   sedan: { m: 1180, L: 2.55, fw: 0.6, hc: 0.55, drive: 'f', tq: 140, rt: 4200, tk: 0.55, red: 6300, gears: [3.55, 1.9, 1.31, 0.97, 0.78], fd: 4.06, rw: 0.3, cda: 0.72, crr: 0.012, mu: 1, bf: 0.68 },
   taxi: { m: 1250, L: 2.55, fw: 0.6, hc: 0.56, drive: 'f', tq: 140, rt: 4200, tk: 0.55, red: 6300, gears: [3.55, 1.9, 1.31, 0.97, 0.78], fd: 4.06, rw: 0.3, cda: 0.7, crr: 0.011, mu: 1, bf: 0.68 },
   van: { m: 2000, L: 2.985, fw: 0.55, hc: 0.8, drive: 'r', tq: 294, rt: 2000, tk: 0.38, red: 4400, gears: [4.31, 2.33, 1.44, 1, 0.79], fd: 3.7, rw: 0.33, cda: 1.28, crr: 0.012, mu: 0.9, bf: 0.66 },
   pickup: { m: 2175, L: 3.085, fw: 0.56, hc: 0.72, drive: 'r', tq: 400, rt: 1800, tk: 0.288, red: 4400, gears: [4.78, 2.42, 1.44, 1, 0.78, 0.63], fd: 3.9, rw: 0.37, cda: 1.2, crr: 0.012, mu: 0.9, bf: 0.66 },
-  muscle: { m: 1755, L: 2.72, fw: 0.54, hc: 0.52, drive: 'r', tq: 529, rt: 4600, tk: 0.537, red: 7400, gears: [3.24, 2.1, 1.42, 1, 0.81, 0.62], fd: 3.55, rw: 0.345, cda: 0.8, crr: 0.012, mu: 1.12, bf: 0.66, spin: 0.0015, tc: 1, sh: 0.3, lim: 249 / 3.6 },
+  muscle: { m: 1755, L: 2.72, fw: 0.54, hc: 0.52, drive: 'r', tq: 529, rt: 4600, tk: 0.537, red: 7400, gears: [3.24, 2.1, 1.42, 1, 0.81, 0.62], fd: 3.55, rw: 0.345, cda: 0.8, crr: 0.012, mu: 1.12, bf: 0.66, spin: 0.0012, tc: 0.96, sh: 0.25, rs: 1.15, lim: 249 / 3.6 },
   sports: { m: 1580, L: 2.45, fw: 0.38, hc: 0.45, drive: 'r', tq: 450, rt: 3500, tk: 0.14, red: 7400, gears: [3.91, 2.29, 1.65, 1.3, 1.08, 0.88, 0.62], fd: 3.44, rw: 0.34, cda: 0.6, crr: 0.012, mu: 1.2, bf: 0.6, spin: 0.0012, tc: 1, sh: 0.2 },
   police: { m: 1965, L: 2.911, fw: 0.55, hc: 0.56, drive: 'r', tq: 403, rt: 4000, tk: 1.5, red: 5600, gears: [2.84, 1.55, 1, 0.7], fd: 3.55, rw: 0.345, cda: 0.82, crr: 0.012, mu: 1, bf: 0.66, lim: 208 / 3.6 },
   bike: { m: 175, L: 1.235, fw: 0.47, hc: 0.6, drive: 'r', tq: 9.3, rt: 4000, tk: 0.05, red: 9000, gears: [2.5, 1.55, 1.15, 0.923], fd: 8.375, rw: 0.29, cda: 0.52, crr: 0.015, mu: 1, bf: 0.6, spin: 0.0006, rider: 2 },
@@ -156,7 +159,7 @@ function bPhysCore(s, c, inp, env, dt) {
   const af = -Math.atan2(-u * sd + vyf * cd, Math.max(1.5, Math.abs(u * cd + vyf * sd)));
   const ar = -Math.atan2(vyr, Math.max(1.5, Math.abs(u)));
   const shapeF = Math.sin(B_TYRE.C * Math.atan(B_TYRE.B * af));
-  const shapeR = Math.sin(B_TYRE.C * Math.atan(B_TYRE.B * ar));
+  const shapeR = Math.sin(B_TYRE.C * Math.atan(B_TYRE.B * (c.rs || 1) * ar));
   // traction control, as cars have had for years: the engine is held back to what the driven tyres can
   // still take forwards once they have done their share of the cornering
   const shapeD = c.drive === 'f' ? shapeF : shapeR;
