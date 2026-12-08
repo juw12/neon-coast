@@ -55,6 +55,7 @@ ROAD_POINTS = 200
 ROAD_LIMIT = 15.0            # metres
 LANDMARK_LIMIT = 25.0        # metres
 ARRIVE_WITHIN = 30.0         # metres from the OpenStreetMap position of the bridge
+FOLLOW_WITHIN = 12.0         # metres: a stretch of the planned way counts as driven when the car passed this close
 JUDGE_NEEDS = 8              # of ten
 
 # the eight places, as the judge is told them
@@ -270,6 +271,46 @@ def side_of_plan(plan, start, x, z):
     return best[1], best[2], best[3]
 
 
+def plan_followed(plan, samples, spacing=5.0):
+    """How much of the planned way the car really drove: marks along the plan every `spacing` metres,
+    and for each whether a sample of the car passed within FOLLOW_WITHIN metres."""
+    cell = FOLLOW_WITHIN
+    seen = {}
+    for sample in samples:
+        seen.setdefault((int(sample[0] // cell), int(sample[1] // cell)), []).append((sample[0], sample[1]))
+    marks = []
+    length = 0.0
+    for k in range(1, len(plan)):
+        ax, az = plan[k - 1][0], plan[k - 1][1]
+        bx, bz = plan[k][0], plan[k][1]
+        piece = math.hypot(bx - ax, bz - az)
+        if piece < 1e-6:
+            continue
+        steps = max(1, int(piece // spacing))
+        for i in range(steps):
+            t = (i + 0.5) / steps
+            marks.append((ax + (bx - ax) * t, az + (bz - az) * t, piece / steps))
+        length += piece
+    passed = 0.0
+    gap = longest_gap = head_gap = 0.0
+    at_head = True
+    for x, z, share in marks:
+        cx, cz = int(x // cell), int(z // cell)
+        near = any(math.hypot(px - x, pz - z) <= FOLLOW_WITHIN
+                   for i in (cx - 1, cx, cx + 1) for j in (cz - 1, cz, cz + 1) for px, pz in seen.get((i, j), ()))
+        if near:
+            passed += share
+            gap = 0.0
+            at_head = False
+        else:
+            gap += share
+            longest_gap = max(longest_gap, gap)
+            if at_head:
+                head_gap = gap
+    return {"length": length, "share": passed / length if length else 0.0, "longest_gap": longest_gap,
+            "head_gap": head_gap, "tail_gap": gap}
+
+
 def edge_direction(edge, x, z):
     """Which way the road itself runs (first point to last) nearest to a spot."""
     best = (1e18, (0.0, 1.0))
@@ -334,8 +375,21 @@ def check_drive(browser):
 
     end_distance = math.hypot(last["x"] - target[0], last["z"] - target[1])
     seconds = len(samples) / 3
+    followed = plan_followed(plan, samples)
+    longest_step = max((math.hypot(samples[k][0] - samples[k - 1][0], samples[k][1] - samples[k - 1][1])
+                        for k in range(1, len(samples))), default=0.0)
+    # the planned way and where the car went, to look at afterwards (not in git)
+    (ROOT / "test" / "batam-drive-result.json").write_text(json.dumps({
+        "plan": [[round(p[0], 1), round(p[1], 1), p[2]] for p in plan],
+        "trace": [[s[0], s[1], s[2], s[3], s[4], s[5]] for s in samples],
+        "trace_columns": ["x", "z", "heading", "speed m/s", "middle on tarmac", "corners on tarmac"],
+    }), encoding="utf-8")
     numbers["drive"] = {
         "traffic": TRAFFIC, "planned_km": round(start["way"]["length"] / 1000, 2), "driven_km": round(driven / 1000, 2),
+        "planned_km_from_its_points": round(followed["length"] / 1000, 2),
+        "plan_followed_percent": round(followed["share"] * 100, 1), "plan_longest_stretch_missed_m": round(followed["longest_gap"]),
+        "plan_first_metres_missed": round(followed["head_gap"]), "plan_last_metres_missed": round(followed["tail_gap"]),
+        "longest_step_between_samples_m": round(longest_step, 1),
         "game_minutes": round(seconds / 60, 1), "mean_kmh": round(driven / seconds * 3.6, 1) if seconds else 0,
         "samples": len(samples), "outside_map": outside, "centre_off_tarmac": off_centre, "any_corner_off_tarmac": off_any_wheel,
         "right_of_centre_on_two_way": wrong_side, "worst_right_m": round(worst_right, 2), "against_one_way": against,
@@ -355,6 +409,8 @@ def check_drive(browser):
           f"{'arrived' if last['arrived'] else 'did NOT arrive'} {end_distance:.0f} m from the bridge's position, on "
           f"{(last['road'] or {}).get('name') or 'no road'}{' (a bridge)' if last['road'] and last['road']['bridge'] else ''}; "
           f"{driven / 1000:.1f} km in {seconds / 60:.1f} game minutes ({driven / max(seconds, 1) * 3.6:.0f} km/h), traffic {'on' if TRAFFIC else 'off'}; "
+          f"{followed['share'] * 100:.1f}% of the planned {followed['length'] / 1000:.2f} km passed within {FOLLOW_WITHIN:.0f} m "
+          f"(longest stretch missed {followed['longest_gap']:.0f} m), longest step between two samples {longest_step:.1f} m; "
           f"of {n} samples: {outside} outside the map, {off_centre} with the car's middle off the tarmac "
           f"({off_any_wheel} with a corner of the car over the edge), {wrong_side} right of the centre line on a two-way road, "
           f"{against} against a one-way road; car health {last['hp']:.0f}/100"

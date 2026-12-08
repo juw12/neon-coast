@@ -104,6 +104,7 @@ jobs:
           path: |
             logs/
             test/batam-result.json
+            test/batam-drive-result.json
             test/shots/batam/judge/
             test/shots/batam/judge-key.json
             test/shots/batam/drive-arrived.png
