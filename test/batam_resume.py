@@ -240,7 +240,8 @@ def check_resume(browser):
           f"{first['accText']!r}; {len(asked)} requests left the file ({plain['acc']['requests']} counted by the game); the title "
           f"{'fits' if first['fits'] else 'does NOT fit'} 1280 x 720; a plain start is {from_home:.0f} m from the ferry terminal's road, {plain['vehicles']} vehicles around")
 
-    # R2: on a motorbike at the Great Mosque, in the evening, on the way to Ocarina
+    # R2: on a motorbike at the Batu Ampar port (the Great Mosque is only 530 m from the ferry terminal,
+    # too near to tell "back where you stopped" from "back at the start"), in the evening, on the way to Ocarina
     marks = page.evaluate("() => { const m = NEON.batam.map.landmarks, out = {}; for (const k in m) out[k] = { x: m[k].x, z: m[k].z }; return out; }")
     seen = page.evaluate(
         """async (spot) => {
@@ -259,7 +260,7 @@ def check_resume(browser):
                 if (now && (!last || now.at !== last.at)) { notes.push([NEON.clock, now.at]); last = now; }
             }
             return { put, went, notes, every: B.resume.cfg.every, wall: (performance.now() - began) / 1000 };
-        }""", marks["mosque"])
+        }""", marks["port"])
     page.evaluate("() => NEON.pause()")
     paused = page.evaluate(LOOK)
     note = paused["note"] or {}
@@ -466,6 +467,9 @@ def on_server(token):
 
 
 # ---------- R7 to R10 ----------
+WHERE = [""]                  # what R7 to R10 were waiting for, said if they stop
+
+
 def check_account(browser):
     marks_js = "() => { const m = NEON.batam.map.landmarks, out = {}; for (const k in m) out[k] = { x: m[k].x, z: m[k].z }; return out; }"
 
@@ -491,6 +495,7 @@ def check_account(browser):
     typed = pc.evaluate(LOOK)
     fields = pc.evaluate("() => [document.getElementById('acc-name').value, document.getElementById('acc-pass').value]")
     pc.click("#acc-signup")
+    WHERE[0] = 'R7, the sign-up to be answered and the save sent'
     pc.wait_for_function(SYNCED, arg=0, timeout=60000)
     signed = pc.evaluate(LOOK)
     shown = pc.evaluate("() => ({ code: document.getElementById('acc-codetext').textContent, box: document.getElementById('acc-codebox').getClientRects().length > 0, "
@@ -512,6 +517,7 @@ def check_account(browser):
     start(pc, "#btn-continue")
     count = pc.evaluate("() => { NEON.addMoney(111); const n = NEON.account.state.pushes; NEON.pause(); return n; }")
     began = time.time()
+    WHERE[0] = 'R7, the save to be sent after a pause'
     pc.wait_for_function(SYNCED, arg=count, timeout=30000)
     sent_after = time.time() - began
     pc_now = pc.evaluate(LOOK)
@@ -554,6 +560,7 @@ def check_account(browser):
     phone.tap("#acc-pass")
     phone.keyboard.type(PASSWORD, delay=15)
     phone.tap("#acc-login")
+    WHERE[0] = 'R8, the phone to be signed in'
     phone.wait_for_function("() => { const a = NEON.account.state; return !!a.token && !a.busy && !a.pulling && !a.pushing; }", timeout=60000)
     layout_in = phone.evaluate(LAYOUT)
     phone.tap("#acc-delete")
@@ -582,12 +589,14 @@ def check_account(browser):
           f"{off:.2f} m from where the PC stopped (limit {BACK_WITHIN:.0f}), hour {phone_back['tod']:.2f} (the PC: {pc_note.get('tod')}), destination {phone_back['name']!r}")
 
     # R9: the phone plays on; the PC has sat on its pause screen all the while
-    count = phone.evaluate("(s) => { const B = NEON.batam; B.carAt(s.x, s.z, 'sedan'); NEON.addMoney(50); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["mosque"])
+    count = phone.evaluate("(s) => { const B = NEON.batam; B.carAt(s.x, s.z, 'sedan'); NEON.addMoney(50); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["port"])
+    WHERE[0] = "R9, the phone's save to be sent after a pause"
     phone.wait_for_function(SYNCED, arg=count, timeout=30000)
     phone_stop = phone.evaluate(LOOK)
     phone_note = phone_stop["note"] or {}
     pc_waiting = pc.evaluate(LOOK)
     to_title(pc, reload=True)                       # putting the page away writes the PC's old save once more
+    WHERE[0] = 'R9, the PC to ask the account on opening'
     pc.wait_for_function("() => { const a = NEON.account.state; return !a.pulling && !a.pushing && a.pulls > 0; }", timeout=30000)
     pc_title = pc.evaluate(LOOK)
     start(pc, "#btn-continue")
@@ -616,9 +625,11 @@ def check_account(browser):
                  "if (!localStorage.getItem('neon-coast-batam-v1')) localStorage.setItem('neon-coast-batam-v1', JSON.stringify({ money: 432 })); } catch (err) {}")
     away, away_log = new_page(browser, init=away_init)
     away.goto(URL)
+    WHERE[0] = 'R10, the title screen with a silent server'
     away.wait_for_function("window.NEON && NEON.account && NEON.state === 'title'", timeout=60000)
     began = time.time()
     early = away.evaluate("() => ({ off: document.getElementById('btn-new').disabled, pulling: NEON.account.state.pulling, button: document.getElementById('btn-account').textContent })")
+    WHERE[0] = 'R10, the start button to come back with a silent server'
     away.wait_for_function("() => !document.getElementById('btn-new').disabled && !NEON.account.state.pulling", timeout=40000)
     waited = time.time() - began
     away_title = away.evaluate(LOOK)
@@ -632,6 +643,7 @@ def check_account(browser):
     phone.tap("#btn-account")
     phone.wait_for_timeout(200)
     phone.tap("#acc-logout")
+    WHERE[0] = 'R10, the phone to be signed out'
     phone.wait_for_function("() => !NEON.account.state.token && !NEON.account.state.busy", timeout=30000)
     out = phone.evaluate(LOOK)
     phone.tap("#acc-name")
@@ -639,6 +651,7 @@ def check_account(browser):
     phone.tap("#acc-pass")
     phone.keyboard.type("not " + PASSWORD, delay=15)
     phone.tap("#acc-login")
+    WHERE[0] = 'R10, the answer to a wrong password'
     phone.wait_for_function("() => !NEON.account.state.busy && /Wrong|network|server|Too many/i.test(document.getElementById('acc-status').textContent)", timeout=60000)
     wrong = phone.evaluate(LOOK)
     phone.tap("#acc-close")
@@ -690,7 +703,7 @@ def main():
                 try:
                     check_account(browser)
                 except Exception as err:
-                    check("7 to 10 (stopped)", "the account", False, f"{type(err).__name__}: {str(err).splitlines()[0][:300]}")
+                    check("7 to 10 (stopped)", "the account", False, f"while waiting for {WHERE[0] or 'the first page'}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
             browser.close()
     finally:
         if server is not None:

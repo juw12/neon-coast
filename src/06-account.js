@@ -231,8 +231,6 @@ async function accPull(theirsFirst) {
   accRender();
 }
 function accSchedule() {
-  acc.dirty = true;
-  acc.mark++;
   const playing = state === 'play';
   if (acc.timer && playing) return;
   clearTimeout(acc.timer);
@@ -372,11 +370,17 @@ function accShow(open) {
     // a setting tapped on the title screen is not progress: a new phone must not look newer than the account
     if (state === 'title') return;
     const now = accPrint();
-    if (now === accSeen) return;
-    accSeen = now;
-    accMeta[ACC_MAP] = Date.now();
-    accSet(ACC_META, accMeta);
-    if (acc.token) accSchedule();
+    if (now !== accSeen) {
+      accSeen = now;
+      accMeta[ACC_MAP] = Date.now();
+      accSet(ACC_META, accMeta);
+      if (acc.token) {
+        acc.dirty = true;
+        acc.mark++;
+      }
+    }
+    // also when nothing changed: a pause right after a save must still send it in a moment, not in a minute
+    if (acc.token && acc.dirty) accSchedule();
   };
   $('btn-account').onclick = () => accShow(true);
   $('acc-close').onclick = () => accShow(false);

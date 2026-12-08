@@ -51,6 +51,8 @@ function device(map, storage = {}, api = API) {
     ${CODE}
     return { acc, meta: accMeta, save, shown, sign: accSign, pull: accPull, push: accPush, out: accOut, remove: accDelete,
       play(change) { state = 'play'; change(save); persist(); state = 'paused'; },
+      write(change) { state = 'play'; change(save); persist(); },
+      pause() { state = 'paused'; persist(); },
       title() { state = 'title'; },
       setting(change) { state = 'title'; change(save); persist(); },
     };`;
@@ -61,9 +63,10 @@ function device(map, storage = {}, api = API) {
     { querySelectorAll: () => [], addEventListener() {}, hidden: false },
     { addEventListener() {}, NEON: {}, crypto: globalThis.crypto },
     { platform: "check" }, map === "batam", { on: false }, saveKey, globalThis.crypto, globalThis.fetch,
-    (fn) => { fakeTimers.push(fn); return fakeTimers.length; }, () => {},
+    (fn, wait) => { fakeTimers.push({ fn, wait }); return fakeTimers.length; }, () => {},
   );
   page.storage = storage;
+  page.timers = fakeTimers;
   page.fill = (name, password, code = "") => {
     element("acc-name").value = name;
     element("acc-pass").value = password;
@@ -220,7 +223,20 @@ try {
   check("a save written while the one before is on its way still waits, and is sent next",
     stillWaits === true && desk.acc.dirty === false && phone.save.money === 660, `waits ${stillWaits}, then ${desk.acc.dirty}, phone money ${phone.save.money}`);
 
-  // 13. deleting the account
+  // 13. a save while playing, then a pause that changes nothing. The save may wait its minute, the pause must
+  // send it in a moment. test/batam_resume.py R7 found this: "unchanged, so nothing to do" also skipped the pause.
+  const timersBefore = desk.timers.length;
+  desk.write((save) => { save.money = 670; });
+  const whilePlaying = desk.timers.slice(timersBefore).map((timer) => timer.wait);
+  const timersAtPause = desk.timers.length;
+  desk.pause();
+  const onPause = desk.timers.slice(timersAtPause).map((timer) => timer.wait);
+  check("a pause right after a save sends it within 1.5 s, not within the minute the save alone would wait",
+    whilePlaying.every((wait) => wait >= 2000) && onPause.length === 1 && onPause[0] <= 1500 && desk.acc.dirty === true,
+    `timers set by the save: ${JSON.stringify(whilePlaying)} ms, by the pause: ${JSON.stringify(onPause)} ms`);
+  await desk.push();
+
+  // 14. deleting the account
   phone.el("acc-delpass").value = "a new password 22";
   await phone.remove();
   const gone = device("batam");
