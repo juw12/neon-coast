@@ -33,7 +33,7 @@ until it has been played.
 - **Data, nothing drawn by hand.** Roads, coast, water, land use, buildings, districts and places are
   OpenStreetMap, through the Overpass API. Heights are SRTM 1 arc second (about 30 m).
   `tools/batam_import.py` packs them: 102.7 MB downloaded, 2.14 MB as a map block, 1.22 MB deflated,
-  1.63 MB as text inside the HTML. `NeonCoast.html` grows from 935 KB to 2,700 KB: 1,587 KB of map and about 180 KB of code (27 KB of it is how the car drives, below).
+  1.63 MB as text inside the HTML. `NeonCoast.html` grows from 935 KB to 2,703 KB: 1,587 KB of map and about 180 KB of code (30 KB of it is how the car drives, below).
   Credits: © OpenStreetMap contributors (ODbL), on the start screen; heights NASA SRTM.
 - **What is in the block:** 4,807 km of road (75,343 pieces, 942 road names), 154 coast rings (425 km² of
   Batam itself), 3,334 land-use shapes, 123,585 buildings, 55 kelurahan and 12 kecamatan with their names,
@@ -112,7 +112,8 @@ second, no physics library). The city keeps its own handling.
   real top speed and 1.1 g of braking.
 
 The gates are `test/batam_physics.py`, nine checks read from the built game on a GitHub Mac, the old
-driving and the new in the same run (commit `d074c80`, seed 731338, first attempt):
+driving and the new in the same run (commit `557e60d`, seed 733197, first attempt; the same figures as
+for `d074c80`, where they were first all met):
 
 | | gate | real figure | before | now |
 |---|---|---|---|---|
@@ -129,8 +130,40 @@ driving and the new in the same run (commit `d074c80`, seed 731338, first attemp
 Before: 2 of 9. Now: 9 of 9. The bands are the real figure plus or minus 15%, or a law of physics; they
 were written down (`hone/rubric-batam-physics.md`) before the built game was run.
 
+Two more checks came after the rubric was frozen (round 3). They are measured in the same run, on the new
+model only, and do not count towards the nine.
+
+**P13, every other vehicle against a real one.** Mass, wheelbase, torque, power and the speed limiter are
+the maker's. Gear ratios, drag area, tyre grip, how much the engine has to spin up, and how sharply the
+rear tyres answer are not on a data sheet: they are set so that the timed run and the top speed come out
+as the maker's. The check allows 15%, and the brakes may not beat what the vehicle's own tyres allow.
+
+| in the game | stands for | 0-100 km/h: real, game | top speed: real, game | 100-0 km/h |
+|---|---|---|---|---|
+| taxi | the sedan's 1.5 litre saloon with a fare in it | 12.0 s, **13.62 s** | 170, **176.3 km/h** | 41.27 m |
+| van | 2.5 litre diesel van, 86 kW, 294 N m | 18.6 s, **17.08 s** | 152, **157.4 km/h** | 46.16 m |
+| pickup | 2.4 litre diesel double cab, 110 kW, 400 N m | 13.2 s, **14.00 s** | 170, **172.4 km/h** | 46.39 m |
+| muscle | 5 litre V8 coupe, 331 kW, 529 N m, limited | 4.6 s, **5.00 s** | 249, **249.0 km/h** | 37.35 m |
+| sports | 3 litre rear-engined coupe, 283 kW, 450 N m | 4.2 s, **4.30 s** | 293, **299.6 km/h** | 36.71 m |
+| police | 4.6 litre V8 patrol saloon, 186 kW, 403 N m, limited | 8.4 to 9.0 s to 60 mph, **9.02 s** | 208, **208.0 km/h** | 41.85 m |
+
+**P14, two vehicles in a crash.** One is driven at 15 m/s into one that stands with nobody in it. Mass
+times speed along that line is the same before and after within 0.1% (5% allowed) in all three, and
+nothing comes out with more energy than went in:
+
+| driven | standing | speeds after | energy left | health lost |
+|---|---|---|---|---|
+| sedan, 1,180 kg, 14.74 m/s | van, 1,925 kg | 3.77 and 6.72 m/s | 40% | 18.0 and 8.4 |
+| sedan, 1,180 kg, 14.69 m/s | motorbike, 100 kg | 13.31 and 16.25 m/s | 92% | 0 and 30.0 |
+| pickup, 2,175 kg, 14.75 m/s | sedan, 1,105 kg | 8.78 and 11.73 m/s | 68% | 6.7 and 19.8 |
+
+A vehicle with nobody in it weighs 75 kg less than with its driver (on the city map it still counts as
+45% lighter, a rule of that map).
+
 `node test/batam_physics_core.js` runs the same arithmetic without a browser, for all eight vehicles
-(sedan: 0-100 in 12.9 s, 185.6 km/h, 100-0 in 41.6 m, 68.5 m on wet tarmac, 0.90 g).
+(sedan: 0-100 in 12.9 s, 185.6 km/h, 100-0 in 41.6 m, 68.5 m on wet tarmac, 0.90 g). It also holds every
+vehicle to 10° of turning in a minute flat out, hands off the wheel, on a road that slopes 2% to one side
+(the most is the sedan, 4.8°).
 
 Where the figures come from. Figures only: no code, model, texture or sound was taken from anywhere, and
 no brand is named in the game.
@@ -140,28 +173,45 @@ no brand is named in the game.
 - The motorbike: a 125 cc underbone, 7.4 kW, 9.3 N m, 1,235 mm wheelbase
   ([owner's manual](https://www.wahanahonda.com/assets/upload/buku_manual/honda-supra-x-125-fi.pdf)); its
   top speed of 100 to 110 km/h is what riders report, not a figure of the maker.
+- The van: a 2.5 litre diesel van, 86 kW, 294 N m, 2,985 mm, 0-100 km/h in 18.6 s, 152 km/h
+  ([Toyota HiAce brochure, UK 2007](https://autocatalogarchive.com/wp-content/uploads/2019/05/Toyota-Hiace-2007-UK.pdf)).
+- The pickup: a 2.4 litre diesel double cab, 110 kW, 400 N m, 3,085 mm, 13.2 s, 170 km/h
+  ([auto-data.net, Toyota Hilux](https://www.auto-data.net/en/toyota-hilux-double-cab-viii-facelift-2020-2.4-d-4d-150hp-4x4-41944)).
+- The muscle car: a 5 litre V8 coupe, 331 kW, 529 N m, 2,720 mm, 4.6 s, limited to 249 km/h
+  ([auto-data.net, Ford Mustang GT](https://www.auto-data.net/en/ford-mustang-vi-facelift-2017-gt-cs-5.0-v8-450hp-45543)).
+- The sports car: a 3 litre rear-engined coupe, 283 kW, 450 N m, 2,450 mm, 4.2 s, 293 km/h
+  ([auto-data.net, Porsche 911 Carrera](https://www.auto-data.net/en/porsche-911-992-carrera-3.0-385hp-pdk-37455)).
+- The patrol car: a 4.6 litre V8 saloon, 186 kW, 403 N m, 2,911 mm, 8.36 to 9.01 s to 60 mph, limited to
+  128 to 130 mph ([Michigan State Police vehicle evaluation, Ford Police Interceptor](https://www.carsandracingstuff.com/library/reports/6877.pdf)).
 - Tyres and braking: 1.0 on dry tarmac, 0.6 wet, about 40 m from 100 km/h, 0.8 to 1.0 g sideways (Bengt
   Jacobson and others, [Vehicle Dynamics Compendium](https://research.chalmers.se/publication/513850/file/513850_AdditionalFile_6d6b2921.pdf),
   Chalmers University of Technology).
-- Facts and physical laws are free to use; the three sources are named here and nothing of them is copied.
+- Facts and physical laws are free to use; the sources are named here and nothing of them is copied.
+  Which real vehicle stands for which class is my choice, not something the game says.
   Heights are NASA SRTM (public domain), the map is © OpenStreetMap contributors (ODbL), as above.
 
 What these numbers do not say:
 
 - Nobody has driven it. No person and no real phone: "drivable" rests on the scripted driver of check 3
   and on the brakes, traction control and steering above.
-- Only the sedan and the motorbike come from a data sheet. The other six (taxi, van, pickup, muscle,
-  sports, police) are scaled from them by class and were checked by arithmetic only. The sports car
-  reaches 334 km/h and the muscle car 298 km/h there, more than a road car of their kind.
+- What a data sheet does not give is fitted, not measured: gear ratios, drag area, tyre grip, the
+  height of the centre of mass. The taxi is 13.5% slower to 100 km/h than its real figure and the muscle
+  car 8.7%, inside the 15% but not close. The sports car brakes in 36.7 m where its tyres would allow
+  31.1 m, because its rear brakes are held back. Muscle and sports car corner at 1.04 and 1.10 g in
+  arithmetic only. The sports car reaches 304 km/h in sixth gear and settles at 288 km/h in seventh.
+- The first run of round 3 failed 9 of 11. The muscle car turned round at its 249 km/h limiter: with
+  the same tyres front and rear its tail slowly overtook its nose. It now has rear tyres that answer
+  15% more sharply, as a car of that kind has wider ones, and the arithmetic test checks every vehicle
+  for it. The crash check asked for damage to a car that lost 1.4 m/s to a 100 kg motorbike; it now asks
+  for damage where the speed changed by 4 m/s or more.
 - The first version of the model passed 8 of 9 (it cornered at 1.00 to 1.02 g twice, and the motorbike
   stopped in 25 m because a slide ended faster than friction can end it). Both were faults, both were
   fixed, and the gates were made stricter afterwards, not looser.
 - It never rains in the game: the wet figure is arithmetic. No kerbs. Flyovers and the deck of the
   Barelang bridge do not have their real height. There is no suspension: the body rolls and dips in the
   picture only.
-- Understeer and oversteer were not measured as such. Two vehicles hitting each other are pushed by the
-  ratio of their masses, but nothing measured that, and a car with nobody in it counted as 45% lighter
-  than it is (a rule of the city).
+- Understeer and oversteer were not measured as such. Crashes were measured head to tail only, not at
+  an angle, and not with traffic that is moving.
 
 ## Version 2.2 · Second Car
 
@@ -879,7 +929,8 @@ Needs Python with Playwright and Chrome. Run from this folder after `python buil
 - `python test/batam.py` - the pass line of the Batam map, six checks (see the Batam part above). It needs
   the reference `test/batam-ref.json.gz` that `tools/batam_import.py` writes.
 - `python test/batam_physics.py` - nine gates on how the car and the motorbike drive on the Batam map,
-  read from the built game: the old driving and the new one in the same run, and a fact sheet
+  read from the built game: the old driving and the new one in the same run, then every other vehicle
+  against its real counterpart and three crashes (P13, P14), and a fact sheet
   (`test/batam-physics-facts.md`). `node test/batam_physics_core.js` is the arithmetic alone, no browser.
 
 - `python test/fps_ab.py NeonCoast.html other-build.html` - frame rate of two builds measured in turn, for

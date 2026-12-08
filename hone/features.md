@@ -226,9 +226,12 @@
   the slope of the real ground, 9.81 m/s2 in the air, half the grip off the road, and a sea the car sinks
   in. Sedan from a data sheet: 0-100 km/h in 12.93 s (real 12), 175.3 km/h (170), 100-0 in 41.23 m (about
   40), 0.91 g in a corner; 125 cc motorbike 98.5 km/h, leaning by the law of the turn. `test/batam_physics.py`
-  reads nine gates from the built game: the old driving passes 2, the new one 9. Traffic stays on the old
-  model held to real limits; the other six vehicles are scaled by class; nobody has driven it yet; no
-  rain, kerbs or suspension. Figures only were taken from outside, no models, textures or sounds.
+  reads nine gates from the built game: the old driving passes 2, the new one 9. Round 3: the other six
+  vehicles each have a real counterpart (van, pickup, V8 coupe limited to 249 km/h, rear-engined coupe,
+  patrol saloon limited to 208 km/h) and are measured in the built game within 15% of it (P13); a crash
+  between two vehicles keeps mass times speed within 0.1% (P14); a parked car is 75 kg lighter, not half.
+  Traffic stays on the old model held to real limits; nobody has driven it yet; no rain, kerbs or
+  suspension. Figures only were taken from outside, no models, textures or sounds.
 - A second car (release 2.2): after a jump out of a burning car with two or more stars on, no officer
   fires for 8 s, no police car hurts the player in that time, and the hint says so ("The police hold
   their fire: take another car."). A chasing police car pulls up 6.5 m short of a player on foot at any

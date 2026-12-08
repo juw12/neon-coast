@@ -1409,13 +1409,13 @@ any low-poly city (one, both passes); the walking keys at once and the first job
 ## Run queue
 
 - [x] 1. Stage 0: lessons, the driving code read, real figures looked up, rubric BP1 frozen (`hone/rubric-batam-physics.md`)
-- [ ] 2. The model: `src/03h-batam-physics.js` (arithmetic first, checked outside a browser by `test/batam_physics_core.js`)
-- [ ] 3. Into the game on the Batam map only: the driven vehicle, the ground under it, the surface, flight, buildings, the sea
-- [ ] 4. `test/batam_physics.py` (gates P1 to P9, old model and new model in the same run = v0 and v1) and its job on GitHub
-- [ ] 5. The scripted driver brakes and steers by what the new car can do; `test/batam.py` untouched and still passing (P10)
-- [ ] 6. Rounds until the gates pass or the limits stop it; council score from the fact sheet
-- [ ] 7. Sources and licences in the README, security audit (P12)
-- [ ] 8. Sync: pull request 23, Cairn, lessons, final message
+- [x] 2. The model: `src/03h-batam-physics.js` (arithmetic first, checked outside a browser by `test/batam_physics_core.js`)
+- [x] 3. Into the game on the Batam map only: the driven vehicle, the ground under it, the surface, flight, buildings, the sea
+- [x] 4. `test/batam_physics.py` (gates P1 to P9, old model and new model in the same run = v0 and v1) and its job on GitHub
+- [x] 5. The scripted driver brakes and steers by what the new car can do; `test/batam.py` untouched and still passing (P10)
+- [x] 6. Rounds until the gates pass or the limits stop it; council score from the fact sheet
+- [x] 7. Sources and licences in the README, security audit (P12)
+- [x] 8. Sync: pull request 23, Cairn, lessons, final message
 
 ## Assumptions
 
@@ -1434,6 +1434,10 @@ any low-poly city (one, both passes); the walking keys at once and the first job
   the real vehicles the figures come from.
 - Assumed: the ASUS is over its load limit, so nothing is run in a browser here; the built game is measured
   on GitHub's Macs. The arithmetic is run here with node (a second or two).
+- Assumed (round 3): which real vehicle stands for which class is my choice: van = Toyota HiAce 2.5 D-4D,
+  pickup = Toyota Hilux 2.4 D-4D, muscle = Ford Mustang GT 5.0, sports = Porsche 911 Carrera (992), patrol
+  car = Ford Crown Victoria Police Interceptor, taxi = the sedan's saloon with a fare in it.
+- Assumed (round 3): P13 and P14 are additions outside the frozen rubric BP1; they do not count in "9/9".
 - Assumed: v0 is the old driving model measured by the same check in the same run (the switch
   `NEON.batam.phys.cfg.on = false` leaves the old code path as it was).
 
@@ -1441,3 +1445,21 @@ any low-poly city (one, both passes); the walking keys at once and the first job
 
 | round | change | gates | judge score | pairwise win | kept? | note |
 |---|---|---|---|---|---|---|
+| v0 | the driving the map had (one arcade model shared with the city), measured by the same check in the same run | 2/9 (P3, P8) | 5.4 (C1 4, C2 4, C3 6, C4 9; council, 3 judges) | - | baseline | the C4 of 9 is for a fact sheet that says what fails; the judges split 4 points on it |
+| 1 | `src/03h-batam-physics.js` wired into the Batam map (`765b829`), `test/batam_physics.py` and its job (`31ca508`) | 8/9, 8/9, 9/9 in three attempts of run 48051195958 | not scored | - | no | not accepted as a pass: P4 read 1.024, 1.002 and 0.97 g because the page's own clock kept stepping the game between two commands of the check; and the motorbike stopped from 96 km/h in 25.34 m (1.4 g): it spun under full brakes on a slight side slope and the blend to rolling at a crawl deleted its sideways speed |
+| 2 | `d074c80`: a slide ends no faster than friction can end it, brakes act along the rolling direction, rear brakes held to 0.7 of the limit, a rider on the motorbike, the check stops the page's clock; gates made stricter (10 degrees turned at most under brakes, the motorbike no shorter than its tyres allow) | 9/9 on the first attempt (run 48053053296); P10: checks 1, 2, 3, 6 pass, check 4 failed once of three measurements (108 against 121 fps; 206/188 and 135/114 passed); P11: ten suites green, +27 KB; P12: audit no critical or high, 2 low | 7.2 (C1 7, C2 7, C3 7, C4 8; council, 3 judges, range 7.0 to 8.0) | 3 of 3 against v0 | yes | all three judges: nobody has driven it, six classes only scaled and only in arithmetic (sports 334 km/h), no kerbs, weather or bridge heights |
+| 3 | `05d690a` then `557e60d`: each of the other six vehicles has a real counterpart (mass, wheelbase, torque, power, limiter from its data sheet; gears, drag area, tyre grip fitted), a parked vehicle is 75 kg lighter and not 45%, new checks P13 (each class within 15% of the maker's timed run and top speed, in the built game) and P14 (three crashes: mass x speed kept) | first try (run 48058052050): P1 to P9 9/9, P13 and P14 failed; second try (run 48059570669): 9/9 and P13, P14 pass, first attempt; P10: checks 1, 2, 3, 4, 6 pass on the first attempt (check 4: 137 against 111 fps); P11: ten suites green, +30 KB in all (2,673 to 2,703); P12 as before | 7.75 (C1 8, C2 7, C3 7, C4 9; council, 3 judges, range 7.4 to 8.0) | 3 of 3 against round 2 | yes | first try: the muscle car turned round at its 249 km/h limiter (same tyres front and rear, the tail slowly overtook the nose; now rear tyres 15% sharper, launch control 0.96, and `test/batam_physics_core.js` holds every vehicle to 10 degrees in a minute flat out on a 2% side slope); and my P14 asked for damage to a car that lost 1.4 m/s to a 100 kg motorbike (a check written wrong: it now asks for damage where the speed changed by 4 m/s or more). Not required and red in the second run: thrill on a slow computer, 33/34 three times (a 4 s getaway paid $70, the check expects $60); it passed one commit earlier, the city code is the same; not explained |
+
+stop: session limit after round 3 of 5 (2026-12-08). Score 5.4 -> 7.2 -> 7.75, DONE_SCORE 8.5 not reached, last gain 0.55 (MIN_GAIN 0.3), no plateau.
+Gates: P1 to P9 9/9, P10 to P12 pass (check 5 of `test/batam.py` was never a gate of BP1 and is still not run). Judged by the council (3 judges), not by me.
+
+## Handoff
+
+State: branch `agent/batam-map`, draft pull request 23, code at `557e60d` (all required jobs green in run 48059570669), docs one commit later.
+What the three judges ask for next, in their order:
+
+1. A person drives it, on a keyboard and on a real phone (all three judges, first fix; C3 cannot pass 7 without it). Needs Juwen.
+2. Round 4, world: rain that is in the game (the model already takes a surface grip: tarmac 0.6 when wet; the scripted driver of check 3 and the traffic's 1.1 g of braking have to follow it), kerbs, the real deck height of the flyovers and of the Barelang bridge, traffic on the model, shots stopped by Batam's buildings.
+3. Round 5, the car: a load on each of four wheels with roll and pitch that feed back into the tyres (now drawn only), and understeer measured per class in the built game (deg per g on the pad of P4).
+4. Small: the sports car reaches 304 km/h in sixth and settles at 288 km/h in seventh (arithmetic); the taxi is 13.5% slow to 100 km/h; check 4 failed once in four measurements; thrill on a slow computer red once; `SECURITY.md` and Dependabot (two low findings of the audit).
+5. Not taken from online: models, textures, sounds. Only figures were taken.
