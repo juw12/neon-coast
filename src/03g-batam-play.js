@@ -1,0 +1,1242 @@
+// =====================================================================
+// NEON COAST - part 3g: Batam, the driving. Only runs when the page is opened with #batam.
+// Traffic follows the road graph on the left, most of it motorbikes; the route to a point on the map is
+// found over the same graph; the small map, the big map and the panel are Batam's own. No jobs, no police.
+// =====================================================================
+
+// ---------- the motorbike ----------
+const B_BIKE = { name: 'Bebek 125', len: 1.9, wid: 0.75, hgt: 1.1, max: 30, acc: 14, brake: 24, turn: 2.6, grip: 7, hp: 45, cab: [0.5, 0],
+  colors: ['#c8102e', '#1d4f91', '#1c1c20', '#e8e8e4', '#e07a1f', '#2f7d4f'] };
+const B_JACKETS = ['#2d2f36', '#3a5f8a', '#7a2d2d', '#2f6e4a', '#c9c9c4', '#b8862b', '#55407a'];
+const B_HELMETS = ['#1a1a1e', '#e9e9e6', '#b3261e', '#27508f', '#d9b23c'];
+const B_CARS = ['sedan', 'sedan', 'sedan', 'van', 'van', 'pickup', 'pickup', 'taxi', 'muscle'];
+function bBuildBike(colorHex) {
+  const group = new T.Group();
+  const shell = new T.Group();
+  shell.rotation.order = 'YXZ';
+  group.add(shell);
+  const paint = mat(colorHex);
+  const add = (w, h, d, material, x, y, z, parent) => {
+    const mesh = new T.Mesh(boxGeo, material);
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    (parent || shell).add(mesh);
+    return mesh;
+  };
+  const painted = [add(0.3, 0.34, 0.95, paint, 0, 0.62, -0.12), add(0.36, 0.5, 0.1, paint, 0, 0.72, 0.4), add(0.2, 0.08, 0.4, paint, 0, 0.66, 0.66)];
+  add(0.27, 0.1, 0.72, mat('#1b1b1f'), 0, 0.84, -0.22);         // seat
+  add(0.08, 0.62, 0.08, trimMat, 0, 0.68, 0.6);                 // fork
+  add(0.62, 0.05, 0.05, trimMat, 0, 1.03, 0.52);                // handlebar
+  add(0.16, 0.12, 0.08, glowMat('#fff6d8'), 0, 0.93, 0.6);
+  add(0.14, 0.08, 0.05, glowMat('#ff2a2a'), 0, 0.78, -0.62);
+  const wheel = (z) => {
+    const pivot = new T.Group();
+    pivot.position.set(0, 0.3, z);
+    const tyre = new T.Mesh(wheelGeo, tireMat);
+    tyre.scale.set(0.42, 0.83, 0.83);
+    tyre.castShadow = true;
+    pivot.add(tyre);
+    shell.add(pivot);
+    return pivot;
+  };
+  const front = wheel(0.66);
+  wheel(-0.6);
+  // the rider: there while somebody drives it
+  const rider = new T.Group();
+  const jacket = mat(pick(B_JACKETS));
+  const trousers = mat('#2a2c33');
+  add(0.38, 0.52, 0.24, jacket, 0, 1.2, -0.14, rider).rotation.x = 0.18;
+  add(0.25, 0.26, 0.27, mat(pick(B_HELMETS)), 0, 1.6, -0.06, rider);
+  for (const side of [-1, 1]) {
+    add(0.09, 0.09, 0.5, jacket, side * 0.23, 1.2, 0.2, rider).rotation.x = 0.35;
+    add(0.13, 0.13, 0.44, trousers, side * 0.18, 0.84, 0.06, rider);
+    add(0.11, 0.4, 0.11, trousers, side * 0.18, 0.6, 0.24, rider);
+  }
+  shell.add(rider);
+  const beam = new T.Mesh(beamPoolGeo, lampGlowMat);
+  beam.position.set(0, 0.07, B_BIKE.len / 2 + 5.5);
+  beam.scale.x = 0.55;
+  group.add(beam);
+  group.userData = { painted, wheels: [front, new T.Object3D()], shell, bar: null, rider, bike: true };
+  return group;
+}
+const bBuildCarCity = buildCar;
+
+// ---------- following the road graph, on the left ----------
+const B_CRUISE = [16, 15, 13, 12, 10, 8, 6, 5];            // m/s by road class
+const B_PULL = [3, 3, 2.5, 2, 1.4, 0.8, 0.4, 0.12];        // how much a turning driver likes each class
+const bProj = { s: 0, d: 0 };
+function bProject(e, x, z) {
+  const m = BM;
+  let best = 1e18;
+  let s = 0;
+  for (let i = m.eo[e]; i < m.eo[e + 1] - 1; i++) {
+    const ax = m.px[i];
+    const az = m.pz[i];
+    const dx = m.px[i + 1] - ax;
+    const dz = m.pz[i + 1] - az;
+    const len2 = dx * dx + dz * dz;
+    const t = len2 > 0 ? clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1) : 0;
+    const qx = ax + dx * t - x;
+    const qz = az + dz * t - z;
+    const d2 = qx * qx + qz * qz;
+    if (d2 < best) {
+      best = d2;
+      s = lerp(m.ps[i], m.ps[i + 1], t);
+    }
+  }
+  bProj.s = s;
+  bProj.d = Math.sqrt(best);
+  return s;
+}
+// the edge to take at the end of edge e: value = edge * 2 + (1 when it is entered at its B end), -1 for none
+function bPickNext(e, fwd) {
+  const m = BM;
+  const node = fwd ? m.eb[e] : m.ea[e];
+  const i1 = fwd ? m.eo[e + 1] - 1 : m.eo[e];
+  const i0 = fwd ? i1 - 1 : i1 + 1;
+  let dx = m.px[i1] - m.px[i0];
+  let dz = m.pz[i1] - m.pz[i0];
+  const len = Math.hypot(dx, dz) || 1;
+  dx /= len;
+  dz /= len;
+  const options = [];
+  let total = 0;
+  for (let k = m.incStart[node]; k < m.incStart[node + 1]; k++) {
+    const c = m.inc[k] >> 1;
+    const atB = m.inc[k] & 1;
+    if (c === e || ((m.ef[c] & 8) && atB)) continue;         // not back the way it came, not against a one-way
+    const j0 = atB ? m.eo[c + 1] - 1 : m.eo[c];
+    const j1 = atB ? j0 - 1 : j0 + 1;
+    const ol = Math.hypot(m.px[j1] - m.px[j0], m.pz[j1] - m.pz[j0]) || 1;
+    const dot = (dx * (m.px[j1] - m.px[j0]) + dz * (m.pz[j1] - m.pz[j0])) / ol;
+    if (dot < -0.8) continue;
+    const w = (0.12 + Math.max(0, dot) * Math.max(0, dot) * 3) * B_PULL[m.ef[c] & 7];
+    options.push(m.inc[k], w);
+    total += w;
+  }
+  if (!options.length) return m.ef[e] & 8 ? -1 : e * 2 + (fwd ? 1 : 0);   // a dead end: turn round
+  let roll = Math.random() * total;
+  for (let k = 0; k < options.length; k += 2) {
+    roll -= options[k + 1];
+    if (roll <= 0) return options[k];
+  }
+  return options[options.length - 2];
+}
+// the spot `dist` metres further along the way a driver is going: x, z, the direction of travel, the edge
+const bSpot = { x: 0, z: 0, dx: 0, dz: 1, e: 0 };
+function bAhead(a, s, dist) {
+  const m = BM;
+  let e = a.e;
+  let fwd = a.fwd;
+  let pos = fwd ? s + dist : s - dist;
+  const over = fwd ? pos - m.eLen[e] : -pos;
+  if (over > 0 && a.ne >= 0) {
+    e = a.ne >> 1;
+    fwd = !(a.ne & 1);
+    pos = fwd ? Math.min(over, m.eLen[e]) : Math.max(0, m.eLen[e] - over);
+  }
+  bEdgePoint(e, clamp(pos, 0, m.eLen[e]), bEdgeAt);
+  bSpot.x = bEdgeAt.x;
+  bSpot.z = bEdgeAt.z;
+  bSpot.dx = fwd ? bEdgeAt.dx : -bEdgeAt.dx;
+  bSpot.dz = fwd ? bEdgeAt.dz : -bEdgeAt.dz;
+  bSpot.e = e;
+  return bSpot;
+}
+// how far left of the middle of the road a driver keeps
+function bLaneOffset(v, e) {
+  const half = BM.eHalf[e];
+  const side = v.ai.side;
+  if (BM.ef[e] & 8) {
+    if (v.type === 'bike') return half * (0.15 + side);
+    return half >= 3.4 ? half * (side > 0 ? 0.45 : -0.45) : 0;
+  }
+  if (v.type === 'bike') return half * 0.68;
+  return half >= 5.5 ? half * (side > 0 ? 0.72 : 0.27) : half * 0.5;
+}
+function bSnapLane(v) {
+  const a = v.ai;
+  a.ne = -1;
+  a.lost = false;
+  if (a.side === undefined) {
+    a.side = rand(-0.45, 0.45);
+    a.pace = v.type === 'bike' ? rand(0.95, 1.25) : rand(0.85, 1.12);
+  }
+  if (!bNearRoad(v.x, v.z, 80, 7)) {
+    a.e = -1;
+    return;
+  }
+  a.e = bRoadHit.e;
+  bEdgePoint(a.e, bRoadHit.s, bEdgeAt);
+  a.fwd = BM.ef[a.e] & 8 ? true : Math.sin(v.h) * bEdgeAt.dx + Math.cos(v.h) * bEdgeAt.dz >= 0;
+}
+function bLaneFollow(v) {
+  const a = v.ai;
+  const m = BM;
+  if (a.e === undefined) bSnapLane(v);
+  if (a.e < 0) {
+    a.cx = v.x;
+    a.cz = v.z;
+    a.want = 0;
+    a.lost = true;
+    return;
+  }
+  let s = bProject(a.e, v.x, v.z);
+  const dCur = bProj.d;
+  let remain = a.fwd ? m.eLen[a.e] - s : s;
+  if (remain < 16 && a.ne === -1) {
+    a.ne = bPickNext(a.e, a.fwd);
+    if (a.ne < 0) a.ne = -2;
+  }
+  if (a.ne >= 0 && remain < 9) {
+    const ns = bProject(a.ne >> 1, v.x, v.z);
+    if (remain < 1.5 || bProj.d < dCur) {
+      a.e = a.ne >> 1;
+      a.fwd = !(a.ne & 1);
+      a.ne = -1;
+      s = ns;
+      remain = a.fwd ? m.eLen[a.e] - s : s;
+    }
+  }
+  if (a.ne === -2 && remain < 3) a.lost = true;              // the end of a one-way with no way on
+  const speed = Math.abs(v.vf);
+  const look = (v.type === 'bike' ? 5 : 6.5) + speed * 0.4;
+  const here = bAhead(a, s, 0);
+  const hx = here.dx;
+  const hz = here.dz;
+  const far = bAhead(a, s, look + 12);
+  const bend = 1 - (hx * far.dx + hz * far.dz);
+  const p = bAhead(a, s, look);
+  const off = bLaneOffset(v, p.e);
+  a.cx = p.x + p.dz * off;
+  a.cz = p.z - p.dx * off;
+  a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)));
+}
+const bTraffic = { on: true };
+function bSpawnTraffic(minD, maxD, parked) {
+  if (!bTraffic.on) return null;
+  const m = BM;
+  const [px, pz] = focus();
+  const car = player.car;
+  const speed = car ? Math.hypot(car.vx, car.vz) : 0;
+  let ang = rand(0, Math.PI * 2);
+  let d = rand(minD, maxD);
+  if (!parked && speed > AHEAD.speed && Math.random() < AHEAD.share) {
+    ang = Math.atan2(car.vx, car.vz) + rand(-0.5, 0.5);
+    d = rand(AHEAD.from, AHEAD.to);
+  }
+  if (!bNearRoad(px + Math.sin(ang) * d, pz + Math.cos(ang) * d, 70, parked ? 6 : 5)) return null;
+  const e = bRoadHit.e;
+  const cls = m.ef[e] & 7;
+  if (parked && (cls < 3 || (m.ef[e] & 16))) return null;
+  const oneway = m.ef[e] & 8;
+  const fwd = oneway ? true : Math.random() < 0.5;
+  bEdgePoint(e, bRoadHit.s, bEdgeAt);
+  const dx = fwd ? bEdgeAt.dx : -bEdgeAt.dx;
+  const dz = fwd ? bEdgeAt.dz : -bEdgeAt.dz;
+  const type = Math.random() < 0.62 ? 'bike' : pick(B_CARS);
+  const probe = { type, ai: { side: rand(-0.45, 0.45) } };
+  const off = parked ? m.eHalf[e] + (type === 'bike' ? 0.7 : 1.35) : bLaneOffset(probe, e);
+  const x = bEdgeAt.x + dz * off;
+  const z = bEdgeAt.z - dx * off;
+  const dist = Math.hypot(x - px, z - pz);
+  if (dist < minD || dist > maxD || vehicleNear(x, z, type === 'bike' ? 5 : 9)) return null;
+  if (parked && (bBuildingAt(x, z) >= 0 || bBuildingAt(x + dx * 2, z + dz * 2) >= 0 || bBuildingAt(x - dx * 2, z - dz * 2) >= 0 || bMaskAt(x, z) !== 1)) return null;
+  const h = Math.atan2(dx, dz);
+  if (parked) return addVehicle(type, x, z, h, null);
+  const v = addVehicle(type, x, z, h, 'ai');
+  const a = v.ai;
+  a.side = probe.ai.side;
+  a.pace = type === 'bike' ? rand(0.95, 1.25) : rand(0.85, 1.12);
+  a.e = e;
+  a.fwd = fwd;
+  a.ne = -1;
+  a.lost = false;
+  const go = B_CRUISE[cls] * a.pace * 0.8;
+  v.vx = dx * go;
+  v.vz = dz * go;
+  return v;
+}
+
+// ---------- people on the kerb ----------
+// a walker goes up one side of a stretch of street, crosses, and comes back down the other
+function bKerbLoop(x, z) {
+  const m = BM;
+  if (!bNearRoad(x, z, 60, 6) || (m.ef[bRoadHit.e] & 7) < 2 || (m.ef[bRoadHit.e] & 16)) return null;
+  const e = bRoadHit.e;
+  const s0 = clamp(bRoadHit.s - 20, 0, m.eLen[e]);
+  const s1 = clamp(bRoadHit.s + 25, 0, m.eLen[e]);
+  if (s1 - s0 < 8) return null;
+  const off = m.eHalf[e] + 1.4;
+  const a = bEdgePoint(e, s0, {});
+  const b = bEdgePoint(e, s1, {});
+  return { pts: [[a.x + a.dz * off, a.z - a.dx * off], [b.x + b.dz * off, b.z - b.dx * off], [b.x - b.dz * off, b.z + b.dx * off], [a.x - a.dz * off, a.z + a.dx * off]] };
+}
+function bRehome(ped) {
+  ped.b = bKerbLoop(ped.x, ped.z) || { pts: [[ped.x + 4, ped.z], [ped.x + 4, ped.z + 4], [ped.x, ped.z + 4], [ped.x, ped.z]] };
+  let best = 1e9;
+  for (let k = 0; k < 4; k++) {
+    const d = dist2(ped.x, ped.z, ped.b.pts[k][0], ped.b.pts[k][1]);
+    if (d < best) {
+      best = d;
+      ped.k = k;
+    }
+  }
+}
+function bSpawnWalker(minD, maxD) {
+  const m = BM;
+  const [px, pz] = focus();
+  const ang = rand(0, Math.PI * 2);
+  const d = rand(minD, maxD);
+  const x = px + Math.sin(ang) * d;
+  const z = pz + Math.cos(ang) * d;
+  const c = bCellOf(x, z);
+  if (c < 0 || m.bCellStart[c + 1] === m.bCellStart[c]) return;      // people are where the houses are
+  const loop = bKerbLoop(x, z);
+  if (!loop) return;
+  const k = irand(0, 3);
+  const u = Math.random();
+  const from = loop.pts[k];
+  const to = loop.pts[(k + 1) & 3];
+  const sx = lerp(from[0], to[0], u);
+  const sz = lerp(from[1], to[1], u);
+  const far = Math.hypot(sx - px, sz - pz);
+  if (far < minD || far > maxD || bBuildingAt(sx, sz) >= 0 || bMaskAt(sx, sz) !== 1) return;
+  const ped = addPed(sx, sz);
+  ped.b = loop;
+  ped.dir = Math.random() < 0.5 ? 1 : -1;
+  ped.k = ped.dir > 0 ? (k + 1) & 3 : k;
+}
+
+// ---------- the way to a point on the map ----------
+const B_SPEED = [20, 18, 15, 13, 10, 8, 6, 5];
+const bNav = BATAM ? {
+  seen: new Uint32Array(BM.nn + 1), g: new Float32Array(BM.nn + 1), prev: new Int32Array(BM.nn + 1), via: new Int32Array(BM.nn + 1),
+  stamp: 0, target: null, at: -10, pts: [], rest: [], i: 0, shownI: -1, searches: 0,
+} : null;
+function bEdgePts(out, e, s0, s1) {
+  // the points of edge e from s0 to s1 metres (either way round)
+  const m = BM;
+  const a = m.eo[e];
+  const b = m.eo[e + 1] - 1;
+  const p0 = bEdgePoint(e, s0, {});
+  out.push([p0.x, p0.z, e]);
+  if (s1 >= s0) {
+    for (let i = a; i <= b; i++) if (m.ps[i] > s0 + 0.01 && m.ps[i] < s1 - 0.01) out.push([m.px[i], m.pz[i], e]);
+  } else {
+    for (let i = b; i >= a; i--) if (m.ps[i] < s0 - 0.01 && m.ps[i] > s1 + 0.01) out.push([m.px[i], m.pz[i], e]);
+  }
+  const p1 = bEdgePoint(e, s1, {});
+  out.push([p1.x, p1.z, e]);
+}
+function bSnapRoad(x, z, out) {
+  for (const reach of [40, 160, 600, 2500]) {
+    if (bNearRoad(x, z, reach, 7, out)) return true;
+  }
+  return false;
+}
+function bFindRoute(fx, fz, tx, tz) {
+  const m = BM;
+  const nav = bNav;
+  const A = {};
+  const B = {};
+  if (!bSnapRoad(fx, fz, A) || !bSnapRoad(tx, tz, B)) return null;
+  nav.searches++;
+  const GOAL = m.nn;
+  const tA = m.ea[B.e];
+  const tB = m.eb[B.e];
+  const tSpeed = B_SPEED[m.ef[B.e] & 7];
+  const tOneway = m.ef[B.e] & 8;
+  const out = [];
+  if (A.e === B.e && (B.s >= A.s || !tOneway) && Math.abs(B.s - A.s) < 400) {
+    bEdgePts(out, A.e, A.s, B.s);
+    return out;
+  }
+  const stamp = ++nav.stamp;
+  const heapK = [];
+  const heapN = [];
+  const push = (key, node) => {
+    let i = heapK.length;
+    heapK.push(key);
+    heapN.push(node);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapK[p] <= key) break;
+      heapK[i] = heapK[p];
+      heapN[i] = heapN[p];
+      i = p;
+    }
+    heapK[i] = key;
+    heapN[i] = node;
+  };
+  const pop = () => {
+    const top = heapN[0];
+    const key = heapK.pop();
+    const node = heapN.pop();
+    const n = heapK.length;
+    if (n) {
+      let i = 0;
+      for (;;) {
+        let c = i * 2 + 1;
+        if (c >= n) break;
+        if (c + 1 < n && heapK[c + 1] < heapK[c]) c++;
+        if (heapK[c] >= key) break;
+        heapK[i] = heapK[c];
+        heapN[i] = heapN[c];
+        i = c;
+      }
+      heapK[i] = key;
+      heapN[i] = node;
+    }
+    return top;
+  };
+  const guess = (n) => (n === GOAL ? 0 : Math.hypot(m.nx[n] - B.x, m.nz[n] - B.z) / 20);
+  const relax = (n, cost, from, via) => {
+    if (nav.seen[n] === stamp && nav.g[n] <= cost) return;
+    nav.seen[n] = stamp;
+    nav.g[n] = cost;
+    nav.prev[n] = from;
+    nav.via[n] = via;
+    push(cost + guess(n), n);
+  };
+  const aSpeed = B_SPEED[m.ef[A.e] & 7];
+  relax(m.eb[A.e], (m.eLen[A.e] - A.s) / aSpeed, -1, A.e * 2);
+  if (!(m.ef[A.e] & 8)) relax(m.ea[A.e], A.s / aSpeed, -1, A.e * 2 + 1);
+  let found = false;
+  while (heapK.length) {
+    const key = heapK[0];
+    const n = pop();
+    if (n === GOAL) {
+      found = true;
+      break;
+    }
+    const cost = nav.g[n];
+    if (key > cost + guess(n) + 1e-3) continue;              // an older, worse entry
+    if (n === tA) relax(GOAL, cost + B.s / tSpeed, n, B.e * 2);
+    if (n === tB && !tOneway) relax(GOAL, cost + (m.eLen[B.e] - B.s) / tSpeed, n, B.e * 2 + 1);
+    for (let k = m.incStart[n]; k < m.incStart[n + 1]; k++) {
+      const e = m.inc[k] >> 1;
+      const atB = m.inc[k] & 1;
+      if ((m.ef[e] & 8) && atB) continue;
+      relax(atB ? m.ea[e] : m.eb[e], cost + m.eLen[e] / B_SPEED[m.ef[e] & 7], n, m.inc[k]);
+    }
+  }
+  if (!found) return null;
+  const legs = [];
+  for (let n = GOAL; n !== -1; n = nav.prev[n]) legs.push(nav.via[n]);
+  legs.reverse();
+  legs.forEach((leg, k) => {
+    const e = leg >> 1;
+    const back = leg & 1;                                     // travelled from B to A
+    let s0 = back ? m.eLen[e] : 0;
+    let s1 = back ? 0 : m.eLen[e];
+    if (k === 0) s0 = A.s;
+    if (k === legs.length - 1) s1 = B.s;
+    const part = [];
+    bEdgePts(part, e, s0, s1);
+    if (out.length) part.shift();
+    for (const p of part) out.push(p);
+  });
+  return out;
+}
+function bSetRoute(pts, target) {
+  const nav = bNav;
+  nav.pts = pts || [];
+  nav.target = target;
+  nav.i = 0;
+  nav.shownI = -1;
+  nav.rest = new Float32Array(nav.pts.length);
+  for (let k = nav.pts.length - 2; k >= 0; k--) nav.rest[k] = nav.rest[k + 1] + Math.hypot(nav.pts[k + 1][0] - nav.pts[k][0], nav.pts[k + 1][1] - nav.pts[k][1]);
+}
+const bSegD = (px, pz, a, b) => {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / len2, 0, 1) : 0;
+  return Math.hypot(a[0] + dx * t - px, a[1] + dz * t - pz);
+};
+function bUpdateRoute() {
+  const nav = bNav;
+  const target = state === 'play' ? mission.blip : null;
+  const [px, pz] = focus();
+  if (target && dist2(target[0], target[1], px, pz) < 22 * 22) {
+    mission.blip = null;
+    hint('You have arrived.', 4);
+  }
+  if (!mission.blip || state !== 'play') {
+    if (nav.pts.length) bSetRoute(null, null);
+    route.points = [];
+    route.length = 0;
+    routeMesh.visible = false;
+    return;
+  }
+  let fresh = nav.target !== target;
+  if (!fresh && nav.pts.length > 1) {
+    // where on the way the player is: the nearest of the next few pieces
+    let best = 1e9;
+    let at = nav.i;
+    for (let k = nav.i; k < Math.min(nav.pts.length - 1, nav.i + 10); k++) {
+      const d = bSegD(px, pz, nav.pts[k], nav.pts[k + 1]);
+      if (d < best - 0.01) {
+        best = d;
+        at = k;
+      }
+    }
+    nav.i = at;
+    if (best > 35 && gameClock - nav.at > 1.5) fresh = true;
+  }
+  if (fresh) {
+    nav.at = gameClock;
+    bSetRoute(bFindRoute(px, pz, target[0], target[1]), target);
+  }
+  if (nav.pts.length < 2) {
+    route.points = [[px, pz], [target[0], target[1]]];
+    route.length = Math.hypot(target[0] - px, target[1] - pz);
+    routeMesh.visible = false;
+    return;
+  }
+  if (nav.shownI !== nav.i) {
+    nav.shownI = nav.i;
+    route.points = [[px, pz, nav.pts[nav.i][2]]].concat(nav.pts.slice(nav.i + 1));
+  }
+  const next = route.points[1];
+  route.points[0][0] = px;
+  route.points[0][1] = pz;
+  route.length = Math.hypot(next[0] - px, next[1] - pz) + nav.rest[nav.i + 1];
+
+  routeMesh.visible = !!player.car;
+  if (!player.car) return;
+  let along = 7 + ((performance.now() / 1000) * 7) % ROUTE_GAP;
+  let seg = 1;
+  let segStart = 0;
+  const pts = route.points;
+  for (let k = 0; k < ROUTE_MARKS; k++, along += ROUTE_GAP) {
+    let placed = false;
+    while (seg < pts.length && along < route.length - 5) {
+      const p0 = pts[seg - 1];
+      const p1 = pts[seg];
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      if (len > 0 && along <= segStart + len) {
+        const u = (along - segStart) / len;
+        const e = p1[2];
+        const side = BM.ef[e] & 8 ? 0 : BM.eHalf[e] * 0.5;   // on the left, where you should be driving
+        const x = lerp(p0[0], p1[0], u) + ((p1[1] - p0[1]) / len) * side;
+        const z = lerp(p0[1], p1[1], u) - ((p1[0] - p0[0]) / len) * side;
+        routeDummy.position.set(x, bGroundAt(x, z) - bGroundY + 0.32, z);
+        routeDummy.rotation.y = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
+        routeDummy.scale.setScalar(1 - k / (ROUTE_MARKS * 1.6));
+        placed = true;
+        break;
+      }
+      segStart += len;
+      seg++;
+    }
+    if (!placed) routeDummy.scale.setScalar(0);
+    routeDummy.updateMatrix();
+    routeMesh.setMatrixAt(k, routeDummy.matrix);
+  }
+  routeMesh.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- the small map ----------
+const B_MAP_SCALE = 0.34;           // pixels per metre
+const B_MARKS = [['barelang', 'B'], ['welcome', 'W'], ['mosque', 'M'], ['square', 'E'], ['ferry', 'F'], ['airport', 'A'], ['port', 'P'], ['shipyard', 'S']];
+const bDrawn = BATAM ? new Uint32Array(BM.ne) : null;
+let bDrawnStamp = 0;
+function bDrawMap() {
+  const m = BM;
+  const g = mapCtx;
+  const size = mapCanvas.width;
+  const half = size / 2;
+  const [px, pz] = focus();
+  const rot = cam.yaw + Math.PI;
+  const S = B_MAP_SCALE;
+  g.save();
+  g.clearRect(0, 0, size, size);
+  g.beginPath();
+  g.arc(half, half, half - 2, 0, Math.PI * 2);
+  g.clip();
+  g.fillStyle = '#1b5670';
+  g.fillRect(0, 0, size, size);
+  g.translate(half, half);
+  g.rotate(rot);
+  g.scale(S, S);
+  g.translate(-px, -pz);
+  const R = (half / S) * 1.45;
+  if (bFar.canvas) {
+    const f = bFar.scale;
+    g.drawImage(bFar.canvas, (px - R - m.X0) * f, (pz - R - m.Z0) * f, 2 * R * f, 2 * R * f, px - R, pz - R, 2 * R, 2 * R);
+  }
+  const stamp = ++bDrawnStamp;
+  const c0 = clamp(Math.floor((px - R - m.X0) / B_CELL), 0, m.GW - 1);
+  const c1 = clamp(Math.floor((px + R - m.X0) / B_CELL), 0, m.GW - 1);
+  const r0 = clamp(Math.floor((pz - R - m.Z0) / B_CELL), 0, m.GH - 1);
+  const r1 = clamp(Math.floor((pz + R - m.Z0) / B_CELL), 0, m.GH - 1);
+  const minor = new Path2D();
+  const major = new Path2D();
+  for (let row = r0; row <= r1; row++) {
+    for (let col = c0; col <= c1; col++) {
+      const c = row * m.GW + col;
+      for (let k = m.cellStart[c]; k < m.cellStart[c + 1]; k++) {
+        const e = m.cellList[k];
+        if (bDrawn[e] === stamp) continue;
+        bDrawn[e] = stamp;
+        const cls = m.ef[e] & 7;
+        if (cls === 7) continue;
+        const path = cls <= 3 ? major : minor;
+        path.moveTo(m.px[m.eo[e]], m.pz[m.eo[e]]);
+        for (let i = m.eo[e] + 1; i < m.eo[e + 1]; i++) path.lineTo(m.px[i], m.pz[i]);
+      }
+    }
+  }
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#d5d8dc';
+  g.lineWidth = 7;
+  g.stroke(minor);
+  g.strokeStyle = '#fff3cf';
+  g.lineWidth = 14;
+  g.stroke(major);
+  if (route.points.length > 1) {
+    g.strokeStyle = '#3fe0ff';
+    g.lineWidth = 10;
+    g.beginPath();
+    const n = Math.min(route.points.length, 80);
+    for (let k = 0; k < n; k++) {
+      const p = route.points[k];
+      if (k) g.lineTo(p[0], p[1]);
+      else g.moveTo(p[0], p[1]);
+    }
+    g.stroke();
+  }
+  g.restore();
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
+  const blip = (x, z, color, text, edge) => {
+    const dx = (x - px) * S;
+    const dz = (z - pz) * S;
+    let sx = dx * cos - dz * sin;
+    let sy = dx * sin + dz * cos;
+    const d = Math.hypot(sx, sy);
+    const max = half - 9;
+    if (d > max) {
+      if (!edge) return;
+      sx *= max / d;
+      sy *= max / d;
+    }
+    g.fillStyle = '#0b0d18';
+    g.beginPath();
+    g.arc(half + sx, half + sy, 7.5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(half + sx, half + sy, 6, 0, Math.PI * 2);
+    g.fill();
+    if (text) {
+      g.fillStyle = '#0b0d18';
+      g.font = 'bold 9px "Segoe UI", Arial';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, half + sx, half + sy + 0.5);
+    }
+  };
+  for (const [key, letter] of B_MARKS) blip(m.landmarks[key].x, m.landmarks[key].z, '#ffd166', letter, false);
+  if (player.lastCar && player.lastCar !== player.car && !player.lastCar.dead) blip(player.lastCar.x, player.lastCar.z, '#e8e8e8', '', false);
+  if (mission.blip) blip(mission.blip[0], mission.blip[1], '#3fe0ff', '', true);
+  blip(px, pz - 40000, '#ffffff', 'N', true);
+  const heading = player.car ? player.car.h : player.h;
+  g.save();
+  g.translate(half, half);
+  g.rotate(cam.yaw - heading);
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = '#0b0d18';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(0, -8);
+  g.lineTo(5.5, 6);
+  g.lineTo(0, 3);
+  g.lineTo(-5.5, 6);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+
+// ---------- the big map: the island, then the part of it you are in, then closed ----------
+const bBig = { level: 0, cx: 0, cz: 0, span: 1 };
+function bBigView() {
+  const m = BM;
+  const [px, pz] = focus();
+  if (bBig.level === 2) {
+    bBig.span = 9000;
+    bBig.cx = clamp(px, m.X0 + 4500, m.X1 - 4500);
+    bBig.cz = clamp(pz, m.Z0 + 4500, m.Z1 - 4500);
+  } else {
+    bBig.span = Math.max(m.X1 - m.X0, m.Z1 - m.Z0) * 1.01;
+    bBig.cx = (m.X0 + m.X1) / 2;
+    bBig.cz = (m.Z0 + m.Z1) / 2;
+  }
+}
+function bDrawBigMap() {
+  const m = BM;
+  const canvasEl = $('bigmap-canvas');
+  const size = canvasEl.width;
+  const g = canvasEl.getContext('2d');
+  const k = size / bBig.span;
+  const sx = (x) => size / 2 + (x - bBig.cx) * k;
+  const sz = (z) => size / 2 + (z - bBig.cz) * k;
+  g.fillStyle = '#1b5670';
+  g.fillRect(0, 0, size, size);
+  if (bFar.canvas) g.drawImage(bFar.canvas, sx(m.X0), sz(m.Z0), (m.X1 - m.X0) * k, (m.Z1 - m.Z0) * k);
+  const near = bBig.level === 2;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (let pass = near ? 0 : 1; pass < 2; pass++) {
+    g.beginPath();
+    const reach = bBig.span / 2 + 400;
+    for (let e = 0; e < m.ne; e++) {
+      const cls = m.ef[e] & 7;
+      if (pass ? cls > 2 : cls < 3 || cls > 5) continue;
+      const a = m.eo[e];
+      if (Math.abs(m.px[a] - bBig.cx) > reach || Math.abs(m.pz[a] - bBig.cz) > reach) continue;
+      g.moveTo(sx(m.px[a]), sz(m.pz[a]));
+      for (let i = a + 1; i < m.eo[e + 1]; i++) g.lineTo(sx(m.px[i]), sz(m.pz[i]));
+    }
+    g.strokeStyle = pass ? '#fff3cf' : '#d5d8dc';
+    g.lineWidth = pass ? (near ? 3 : 1.6) : 1.2;
+    g.stroke();
+  }
+  if (route.points.length > 1) {
+    g.strokeStyle = '#3fe0ff';
+    g.lineWidth = 3.5;
+    g.beginPath();
+    route.points.forEach((p, n) => (n ? g.lineTo(sx(p[0]), sz(p[1])) : g.moveTo(sx(p[0]), sz(p[1]))));
+    g.stroke();
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const [name, x, z, rank] of m.head.labels) {
+    if (!near && rank > 1) continue;
+    const X = sx(x);
+    const Y = sz(z);
+    if (X < 20 || Y < 10 || X > size - 20 || Y > size - 10) continue;
+    g.font = (rank === 0 ? '800 italic 14px' : '700 italic 12px') + ' "Segoe UI", Arial';
+    g.fillStyle = 'rgba(8,10,24,.6)';
+    g.fillText(name.toUpperCase(), X + 1, Y + 1.5);
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.fillText(name.toUpperCase(), X, Y);
+  }
+  const dot = (x, z, color, text, r) => {
+    g.fillStyle = '#0b0d18';
+    g.beginPath();
+    g.arc(sx(x), sz(z), r + 2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(sx(x), sz(z), r, 0, Math.PI * 2);
+    g.fill();
+    if (text) {
+      g.fillStyle = '#0b0d18';
+      g.font = 'bold 12px "Segoe UI", Arial';
+      g.fillText(text, sx(x), sz(z) + 0.5);
+    }
+  };
+  for (const [key, letter] of B_MARKS) dot(m.landmarks[key].x, m.landmarks[key].z, '#ffd166', letter, 9);
+  if (mission.blip) dot(mission.blip[0], mission.blip[1], '#3fe0ff', '', 7);
+  const [px, pz] = focus();
+  const heading = player.car ? player.car.h : player.h;
+  g.save();
+  g.translate(sx(px), sz(pz));
+  g.rotate(Math.PI - heading);
+  g.fillStyle = '#ffffff';
+  g.strokeStyle = '#0b0d18';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(0, -11);
+  g.lineTo(7.5, 8);
+  g.lineTo(0, 4);
+  g.lineTo(-7.5, 8);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+  const way = mission.blip ? '  \u00b7  ' + (route.length / 1000).toFixed(1) + ' km to go' : '';
+  setText('bigmap-note', clockText() + '  \u00b7  ' + (zoneName(px, pz) || 'Batam') + way + '  \u00b7  ' + (touch.on ? 'Tap' : 'Click') + ' the map to set a destination  \u00b7  M: ' + (near ? 'close' : 'closer'));
+}
+function bToggleBigMap(open) {
+  bBig.level = open === undefined ? (bBig.level + 1) % 3 : open ? 1 : 0;
+  bigMap.open = bBig.level > 0;
+  $('bigmap').classList.toggle('show', bigMap.open);
+  if (bigMap.open) {
+    bBigView();
+    bDrawBigMap();
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else if (state === 'play' && gameReady) {
+    lockPointer();
+  }
+}
+function bMapClick(ev) {
+  if (!bigMap.open) return;
+  const el = $('bigmap-canvas');
+  const box = el.getBoundingClientRect();
+  const u = (ev.clientX - box.left) / box.width - 0.5;
+  const v = (ev.clientY - box.top) / box.height - 0.5;
+  const x = bBig.cx + u * bBig.span;
+  const z = bBig.cz + v * bBig.span;
+  const hit = {};
+  if (!bSnapRoad(x, z, hit)) return;
+  mission.blip = [hit.x, hit.z];
+  bNav.target = null;
+  hint('Destination set. Follow the blue arrows.', 4);
+  bDrawBigMap();
+}
+
+// ---------- the panel ----------
+let bZoneShown = '';
+let bRoadShown = '';
+function bHud() {
+  $('hp').style.width = clamp(player.hp, 0, 100) + '%';
+  const weaponText = player.gun && player.ammo > 0 ? 'Pistol  ' + player.ammo : 'Fists';
+  if (weaponText !== weaponShown.text) {
+    weaponShown.text = weaponText;
+    weaponShown.until = performance.now() + 5000;
+  }
+  setText('weapon', weaponText);
+  $('weapon').classList.toggle('show', !player.car && performance.now() < weaponShown.until);
+  if (bigMap.open && (bigMap.t -= 1) <= 0) {
+    bigMap.t = 15;
+    bDrawBigMap();
+  }
+  const car = player.car;
+  const [px, pz] = focus();
+  const rush = car ? clamp((Math.hypot(car.vx, car.vz) - SPEED_FEEL.rushFrom) / (SPEED_FEEL.rushFull - SPEED_FEEL.rushFrom), 0, 1) : 0;
+  const rushShown = Math.round(rush * 20) / 20;
+  if (hudCache.rush !== rushShown) {
+    hudCache.rush = rushShown;
+    $('rush').style.opacity = rushShown;
+  }
+  if (car) {
+    setText('speed', Math.round(Math.hypot(car.vx, car.vz) * 3.6) + ' km/h');
+    $('carhp').style.width = clamp((car.hp / car.t.hp) * 100, 0, 100) + '%';
+    const tank = Math.round(nitro.tank * 50) * 2;
+    if (hudCache.nitro !== tank) {
+      hudCache.nitro = tank;
+      $('nitro').style.width = tank + '%';
+    }
+  }
+  $('drive').classList.toggle('show', !!car);
+  $('drive').classList.toggle('boost', !!car && nitro.on);
+  $('cross').classList.toggle('show', !car && player.gun && player.ammo > 0);
+  // the name of the road you are on, where OpenStreetMap has one
+  let road = '';
+  if (bNearRoad(px, pz, 14, 7) && BM.en[bRoadHit.e]) road = BM.head.roadNames[BM.en[bRoadHit.e] - 1];
+  if (road !== bRoadShown) {
+    bRoadShown = road;
+    if (road) setText('objective', road);
+    $('objective').classList.toggle('show', !!road);
+  }
+  const target = mission.blip;
+  if (target) {
+    const rel = wrapPi(Math.atan2(target[0] - px, target[1] - pz) - cam.yaw);
+    $('way-arrow').style.transform = 'rotate(' + (-rel).toFixed(2) + 'rad)';
+    setText('way-dist', route.length >= 1000 ? (route.length / 1000).toFixed(1) + ' km' : Math.round(route.length / 10) * 10 + ' m');
+    $('way').className = 'show goal';
+  } else {
+    $('way').className = '';
+  }
+  const zone = zoneName(px, pz);
+  if (zone !== bZoneShown) {
+    bZoneShown = zone;
+    toast('zone', zone, 3.5);
+  }
+}
+
+// ---------- everything on the ground it stands on ----------
+function bLift() {
+  const [fx, fz] = focus();
+  bGroundY = bGroundAt(fx, fz);
+  bWorld.position.y = -bGroundY;
+  bSea.position.set(Math.round(fx / 50) * 50, 0, Math.round(fz / 50) * 50);
+  for (const v of vehicles) {
+    const reach = v.t.len * 0.38;
+    const sx = Math.sin(v.h) * reach;
+    const cz = Math.cos(v.h) * reach;
+    const front = bGroundAt(v.x + sx, v.z + cz);
+    const back = bGroundAt(v.x - sx, v.z - cz);
+    v.mesh.position.y = v.y + (front + back) / 2 - bGroundY + 0.1;
+    v.mesh.rotation.x = v.tilt - Math.atan2(front - back, reach * 2);
+    const u = v.mesh.userData;
+    if (u.bike) {
+      u.shell.rotation.z = clamp(-v.roll * 4.5, -0.45, 0.45);   // a motorbike leans into the turn
+      u.rider.visible = !!v.driver && !v.dead;
+    }
+  }
+  for (const ped of peds) {
+    const base = ped.state === 'down' ? (ped.fly ? ped.y : 0.2) : 0;
+    ped.mesh.position.y = base + bGroundAt(ped.x, ped.z) - bGroundY;
+  }
+}
+const bCam = { on: false, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 };
+const bUpdateCameraCity = updateCamera;
+function bUpdateCamera(dt) {
+  if (bCam.on) {
+    camera.position.set(bCam.x, bCam.y - bGroundY, bCam.z);
+    camera.lookAt(bCam.tx, bCam.ty - bGroundY, bCam.tz);
+    return;
+  }
+  bUpdateCameraCity(dt);
+  const floor = bTerrain(camera.position.x, camera.position.z) - bGroundY + 0.7;
+  if (camera.position.y < floor) camera.position.y = floor;
+}
+
+// ---------- session ----------
+const bHome = { x: 0, z: 0, h: 0, dx: 0, dz: 1, half: 3, set: false };
+function bFindHome() {
+  const f = BM.landmarks.ferry;
+  const hit = {};
+  if (!bNearRoad(f.x, f.z, 600, 5, hit)) bNearRoad(f.x, f.z, 3000, 7, hit);
+  bEdgePoint(hit.e, hit.s, bEdgeAt);
+  // facing away from the terminal
+  const away = (hit.x - f.x) * bEdgeAt.dx + (hit.z - f.z) * bEdgeAt.dz >= 0 ? 1 : -1;
+  Object.assign(bHome, { x: hit.x, z: hit.z, dx: bEdgeAt.dx * away, dz: bEdgeAt.dz * away, half: BM.eHalf[hit.e], set: true });
+  bHome.h = Math.atan2(bHome.dx, bHome.dz);
+}
+function bPlacePlayer(x, z, h) {
+  Object.assign(player, { x, z, y: 0, vy: 0, h, hp: 100, car: null });
+  player.mesh.visible = true;
+  player.mesh.rotation.set(0, h, 0);
+  player.mesh.position.set(x, 0, z);
+  cam.yaw = h;
+  cam.pitch = -0.18;
+  cam.dist = 5;
+}
+function bResetSession() {
+  for (const v of vehicles.slice()) removeVehicle(v);
+  for (const ped of peds) scene.remove(ped.mesh);
+  for (const p of pickups) scene.remove(p.mesh);
+  peds.length = 0;
+  pickups.length = 0;
+  mission.active = false;
+  mission.timer = -1;
+  mission.car = null;
+  mission.blip = null;
+  $('objective').classList.remove('show');
+  bRoadShown = '';
+  setWanted(0);
+  wanted.pts = 0;
+  styleReset();
+  resetHavoc();
+  hideHeli();
+  cab.on = false;
+  ride.t = 0;
+  clearPassenger();
+  bToggleBigMap(false);
+  if (!bHome.set) bFindHome();
+  const lx = bHome.dz;              // to the left of the way the road runs
+  const lz = -bHome.dx;
+  const kerb = bHome.half + 1.3;
+  Object.assign(player, { lastCar: null, ammo: 48, gun: true, fireT: 0, punchT: 0 });
+  bPlacePlayer(bHome.x + lx * (kerb + 1.4), bHome.z + lz * (kerb + 1.4), bHome.h);
+  tod = 9.5;
+  addVehicle('sedan', bHome.x + lx * kerb + bHome.dx * 7, bHome.z + lz * kerb + bHome.dz * 7, bHome.h, null, '#c9d1d9');
+  addVehicle('bike', bHome.x + lx * (kerb - 0.5) - bHome.dx * 4, bHome.z + lz * (kerb - 0.5) - bHome.dz * 4, bHome.h, null, '#c8102e');
+  // the nine squares around the start are there at once, the rest arrive while the title is up
+  const keep = bView.radius;
+  bView.radius = 1;
+  bSettle(player.x, player.z);
+  bView.radius = keep;
+  bLift();
+  for (let k = 0; k < 70; k++) bSpawnTraffic(22, 250, k % 4 === 0);
+  for (let k = 0; k < 50; k++) bSpawnWalker(30, 150);
+}
+function bRespawn() {
+  const hit = {};
+  let x = bHome.x;
+  let z = bHome.z;
+  if (bNearRoad(player.x, player.z, 300, 7, hit)) {
+    x = hit.x;
+    z = hit.z;
+  }
+  bPlacePlayer(x, z, player.h);
+  state = 'play';
+  hint('Back on your feet.', 4);
+}
+const bRenderSettingsCity = renderSettings;
+function bRenderSettings() {
+  bRenderSettingsCity();
+  for (const id of ['btn-continue', 'btn-ferry']) $(id).style.display = 'none';
+  for (const id of ['btn-end-shift', 'btn-shift', 'btn-oddjob']) $(id).hidden = true;
+  $('btn-new').textContent = 'Drive Batam';
+  $('btn-map').textContent = 'Neon Coast city \u2197';
+  $('progress').textContent = 'Batam \u00b7 the map only: no jobs or police yet     Time ' + clockText();
+  $('perks').innerHTML = '';
+  bSetRange();
+}
+const bStartGameCity = startGame;
+function bStartGame() {
+  bStartGameCity(false);
+  intro.on = false;
+  hint(touch.on ? 'Batam. The grey car and the red motorbike are yours. MAP shows the island: tap it to set a destination.'
+    : 'Batam. F: get in the car or on the motorbike.  M: the map, click it to set a destination.', 9);
+}
+function bUpdate(dt, realDt, shown) {
+  const [fx, fz] = focus();
+  updateSky(dt, fx, fz);
+  if (state === 'play') {
+    player.fireT = Math.max(0, player.fireT - dt);
+    player.punchT = Math.max(0, player.punchT - dt);
+    if (!player.car) updatePlayerOnFoot(dt);
+    if (firing) playerAttack();
+    gameClock += dt;
+  }
+  for (let k = 0; k < vehicles.length; k++) updateVehicle(vehicles[k], dt);
+  collideVehicles();
+  vehiclesVsPeople(dt);
+  for (let k = peds.length - 1; k >= 0; k--) {
+    if (updatePed(peds[k], dt)) continue;
+    scene.remove(peds[k].mesh);
+    peds.splice(k, 1);
+  }
+  updatePopulation(dt);
+  if ((frameNo & 31) === 0) {
+    for (const v of vehicles.slice()) {
+      if (v.driver === 'ai' && v.ai.lost && dist2(v.x, v.z, fx, fz) > 70 * 70) removeVehicle(v);
+    }
+  }
+  updateHavoc(dt, realDt);
+  if (shown) {
+    bUpdateRoute();
+    bStream(fx, fz);
+  }
+  if (state === 'dead') {
+    deadT -= realDt;
+    if (deadT <= 0) bRespawn();
+  }
+  updateParticles(dt);
+  for (const line of tracers) {
+    if (!line.visible) continue;
+    line.userData.t -= dt;
+    if (line.userData.t <= 0) line.visible = false;
+  }
+  bLift();
+  bUpdateCamera(dt);
+  const car = player.car;
+  headlight.intensity = car ? nightAmount * 2.4 : 0;
+  if (car) {
+    const sx = Math.sin(car.h);
+    const cz = Math.cos(car.h);
+    headlight.position.set(car.x + sx * 1.6, 1.2, car.z + cz * 1.6);
+    headlight.target.position.set(car.x + sx * 26, 0, car.z + cz * 26);
+  }
+  if (!shown) return;
+  if (state !== 'title') {
+    bHud();
+    if ((frameNo & 1) === 0) bDrawMap();
+  }
+  updateAudio();
+}
+
+// ---------- a driver for the checks: follows the route, on the left ----------
+const bAuto = { still: 0, back: 0 };
+function bAutopilot(car, dt) {
+  const pts = route.points;
+  keys.KeyW = keys.KeyS = keys.Space = false;
+  touch.sx = 0;
+  if (pts.length < 2) {
+    keys.Space = true;
+    return;
+  }
+  const speed = Math.abs(car.vf);
+  const at = (dist, out) => {
+    let left = dist;
+    for (let k = 1; k < pts.length; k++) {
+      const p0 = pts[k - 1];
+      const p1 = pts[k];
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      if (len > 0 && (left <= len || k === pts.length - 1)) {
+        const u = Math.min(1, left / len);
+        out.x = lerp(p0[0], p1[0], u);
+        out.z = lerp(p0[1], p1[1], u);
+        out.dx = (p1[0] - p0[0]) / len;
+        out.dz = (p1[1] - p0[1]) / len;
+        out.e = p1[2];
+        return out;
+      }
+      left -= len;
+    }
+    return out;
+  };
+  const near = at(2, { x: car.x, z: car.z, dx: Math.sin(car.h), dz: Math.cos(car.h), e: pts[1][2] });
+  const aim = at(7 + speed * 0.5, { x: car.x, z: car.z, dx: near.dx, dz: near.dz, e: near.e });
+  const far = at(26 + speed * 1.2, { dx: aim.dx, dz: aim.dz });
+  const half = BM.eHalf[aim.e];
+  const off = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  const turn = wrapPi(Math.atan2(aim.x + aim.dz * off - car.x, aim.z - aim.dx * off - car.z) - car.h);
+  const steer = clamp(turn * 2.2, -1, 1);
+  touch.sx = -Math.sign(steer) * Math.pow(Math.abs(steer), 2 / 3);
+  const bend = Math.max(1 - (near.dx * far.dx + near.dz * far.dz), 1 - (near.dx * aim.dx + near.dz * aim.dz));
+  let want = [21, 19, 16, 14, 11, 9, 7, 6][BM.ef[near.e] & 7] * (1 - 0.72 * clamp(bend * 1.6, 0, 1));
+  if (route.length < 45) want = Math.min(want, 5);
+  if (Math.abs(turn) > 0.5) want = Math.min(want, 6);
+  if (blockedAhead(car, 7 + speed * 0.9)) want = 0;
+  if (speed < 0.5 && want > 0) bAuto.still += dt;
+  else bAuto.still = Math.max(0, bAuto.still - dt);
+  if (bAuto.still > 3) {
+    bAuto.still = 0;
+    bAuto.back = 1.4;
+  }
+  if (bAuto.back > 0) {
+    bAuto.back -= dt;
+    keys.KeyS = true;
+    touch.sx = -touch.sx;
+    return;
+  }
+  if (car.vf < want) keys.KeyW = true;
+  else if (car.vf > want + 1.5) keys.KeyS = true;
+}
+
+// what the checks read and do (window.NEON.batam)
+const BT = BATAM ? {
+  map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
+  groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, findRoute: bFindRoute, settle: bSettle,
+  // n points on the drawn roads, by length: [x, z, edge]
+  sample(n, seed) {
+    const m = BM;
+    const rnd = seeded(seed || 1);
+    let total = 0;
+    for (let e = 0; e < m.ne; e++) total += m.eLen[e];
+    const picks = [];
+    for (let k = 0; k < n; k++) picks.push(rnd() * total);
+    picks.sort((a, b) => a - b);
+    const out = [];
+    let sum = 0;
+    let k = 0;
+    for (let e = 0; e < m.ne && k < n; e++) {
+      while (k < n && picks[k] <= sum + m.eLen[e]) {
+        const p = bEdgePoint(e, picks[k] - sum, {});
+        out.push([p.x, p.z, e]);
+        k++;
+      }
+      sum += m.eLen[e];
+    }
+    return out;
+  },
+  edge(e) {
+    const m = BM;
+    return { cls: m.ef[e] & 7, oneway: !!(m.ef[e] & 8), bridge: !!(m.ef[e] & 16), half: m.eHalf[e], len: m.eLen[e], name: m.en[e] ? m.head.roadNames[m.en[e] - 1] : '' };
+  },
+  roadAt(x, z, reach) {
+    const hit = {};
+    if (!bNearRoad(x, z, reach || 30, 7, hit)) return null;
+    return Object.assign(this.edge(hit.e), { e: hit.e, d: hit.d, s: hit.s });
+  },
+  teleport(x, z, h) {
+    if (player.car) exitCar();
+    bPlacePlayer(x, z, h || 0);
+    bLift();
+  },
+  // sit the player in a fresh car on the road nearest (x, z), facing along it
+  carAt(x, z, type) {
+    const hit = {};
+    if (!bSnapRoad(x, z, hit)) return null;
+    if (player.car) exitCar();
+    bEdgePoint(hit.e, hit.s, bEdgeAt);
+    const off = BM.ef[hit.e] & 8 ? 0 : BM.eHalf[hit.e] * 0.5;
+    const v = addVehicle(type || 'sedan', hit.x + bEdgeAt.dz * off, hit.z - bEdgeAt.dx * off, Math.atan2(bEdgeAt.dx, bEdgeAt.dz), null);
+    bPlacePlayer(v.x, v.z, v.h);
+    enterCar(v);
+    bLift();
+    return { x: v.x, z: v.z, h: v.h };
+  },
+  setRoute(x, z) {
+    mission.blip = [x, z];
+    bNav.target = null;
+    bUpdateRoute();
+    return { points: route.points.length, length: route.length };
+  },
+  // run the game `steps` steps with the driver at the wheel; a sample [x, z, heading, speed, route left] every `every` steps
+  drive(steps, every) {
+    const trace = [];
+    for (let k = 0; k < steps; k++) {
+      const car = player.car;
+      if (!car || !mission.blip || state !== 'play') break;
+      if (k % 6 === 0) bUpdateRoute();
+      bAutopilot(car, STEP);
+      update(STEP, STEP, false);
+      if (every && k % every === every - 1) trace.push([+car.x.toFixed(2), +car.z.toFixed(2), +car.h.toFixed(3), +car.vf.toFixed(2), Math.round(route.length)]);
+    }
+    keys.KeyW = keys.KeyS = keys.Space = false;
+    touch.sx = 0;
+    const car = player.car;
+    return { trace, arrived: !mission.blip, left: mission.blip ? route.length : 0, x: car ? car.x : player.x, z: car ? car.z : player.z, hp: car ? car.hp : -1, state, searches: bNav.searches };
+  },
+  hud(show) {
+    $('hud').style.visibility = show ? '' : 'hidden';
+  },
+} : null;
+
+function bStart() {
+  CROWD.traffic = [26, 15];
+  CROWD.parked = [9, 6];
+  CROWD.walkers = [22, 12];
+  bFarBuild();
+  bSetRange();
+  for (const id of ['money', 'stars', 'evade', 'timer']) {
+    const el = $(id);
+    if (el) el.style.display = 'none';
+  }
+  $('btn-restart').onclick = () => {
+    state = 'paused';
+    bResetSession();
+    resume();
+    hint('Back at the Batam Centre ferry terminal.', 5);
+  };
+  $('bigmap').style.pointerEvents = 'auto';
+  $('bigmap-canvas').addEventListener('click', bMapClick);
+  const legend = document.querySelector('#bigmap .legend');
+  if (legend) {
+    const names = { barelang: 'Barelang bridge', welcome: 'Welcome to Batam sign', mosque: 'Great Mosque', square: 'Engku Putri square', ferry: 'Batam Centre ferry terminal', airport: 'Hang Nadim airport', port: 'Batu Ampar port', shipyard: 'Tanjung Uncang shipyards' };
+    legend.innerHTML = '';
+    for (const [key, letter] of B_MARKS) {
+      const b = document.createElement('b');
+      b.textContent = letter;
+      const span = document.createElement('span');
+      span.textContent = names[key];
+      legend.append(b, span);
+    }
+  }
+  document.title = 'Neon Coast \u00b7 Batam';
+  bRenderSettings();
+}
+
+if (BATAM) {
+  VEHICLE_TYPES.bike = B_BIKE;
+  HORN_HZ.bike = 523;
+  buildCar = function (type, colorHex) {
+    return type === 'bike' ? bBuildBike(colorHex) : bBuildCarCity(type, colorHex);
+  };
+  laneFollow = bLaneFollow;
+  snapLane = bSnapLane;
+  spawnTraffic = bSpawnTraffic;
+  spawnWalker = bSpawnWalker;
+  rehome = bRehome;
+  blockCorner = function (b, k) {
+    return b.pts[k];
+  };
+  updateRoute = bUpdateRoute;
+  drawMap = bDrawMap;
+  drawBigMap = bDrawBigMap;
+  toggleBigMap = bToggleBigMap;
+  updateHud = bHud;
+  updateCamera = bUpdateCamera;
+  resetSession = bResetSession;
+  respawn = bRespawn;
+  renderSettings = bRenderSettings;
+  startGame = bStartGame;
+  update = bUpdate;
+  // no jobs, no police, nothing to pick up on this map yet
+  cabDuty = dispatch = anotherJob = offerMission = interact = startRide = crime = spawnCop = addPickup = function () {};
+  save.mission = 1;                 // in memory only: a car here can be wrecked like anywhere
+}

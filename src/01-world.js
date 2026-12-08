@@ -2,6 +2,8 @@
 // NEON COAST - part 1: constants, helpers, renderer, city generation
 // =====================================================================
 const T = THREE;
+// the second map: the page opened with #batam (parts 3d and 3e). Without it nothing below changes.
+const BATAM = location.hash === '#batam';
 
 // ---------- city layout ----------
 const BLOCK = 64;                 // building block edge (m)
@@ -11,7 +13,7 @@ const N = 10;                     // blocks per side
 const WORLD = N * CELL + ROAD;    // city edge length
 const HALF = WORLD / 2;
 const SHORE = 50;                 // sand ring around the city
-const LIMIT = HALF + SHORE - 3;   // nobody goes past the waterline
+const LIMIT = BATAM ? 1e7 : HALF + SHORE - 3;   // nobody goes past the waterline (Batam keeps its own shore, part 3d)
 const LANE = 3.2;                 // lane centre offset from road centre
 const PARK = 8.3;                 // parked-car offset from road centre
 const WALK = 5;                   // sidewalk width inside a block
@@ -53,7 +55,7 @@ const nodeOf = (x) => clamp(Math.round((x + HALF - ROAD / 2) / CELL), 0, N);
 const headingOf = (d) => Math.atan2(DX[d], DZ[d]);
 
 // ---------- save data ----------
-const SAVE_KEY = 'neon-coast-save-v1';
+const SAVE_KEY = BATAM ? 'neon-coast-batam-v1' : 'neon-coast-save-v1';   // Batam never touches the city's save
 const SAVE_DEFAULTS = { money: 200, mission: 0, packages: [], tune: 0, ferryRuns: 0, ferryBest: 0, fares: 0, fareBest: 0, props: {}, spotted: [], difficulty: 1, quality: 1, sound: 1, steer: 0, tricks: 0, styleBest: 0, driftBest: 0, getaways: 0, styleTold: 0, jumps: [], jumpBest: 0, smashed: 0, havocTold: 0 };
 const save = Object.assign({}, SAVE_DEFAULTS);
 try {

@@ -635,6 +635,11 @@ $('btn-ferry').onclick = () => {
   dispatch();
   hint('F: take the van. Follow the amber stops; brake inside each ring.', 7);
 };
+// the other map: the same page opened again, with #batam or without it
+$('btn-map').onclick = () => {
+  location.hash = BATAM ? '' : 'batam';
+  location.reload();
+};
 $('btn-end-shift').onclick = () => {
   if (mission.active && mission.def === FERRY) endMission(false, 'Shift cancelled. Your story progress is unchanged.');
   resume();
@@ -798,4 +803,6 @@ window.NEON = {
   setTime(hours) {
     tod = hours;
   },
+  batam: BT,                      // null in the city
 };
+if (BATAM) bStart();

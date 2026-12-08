@@ -5,7 +5,10 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 THREE_URL = "https://unpkg.com/three@0.149.0/build/three.min.js"
 THREE_FILE = ROOT / "vendor" / "three.min.js"
-PARTS = ["01-world.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js", "04-main.js"]
+# 00-batam-data.js is the second map as one packed string (tools/batam_import.py writes it); 3d reads it, 3e draws
+# the island, 3f stands the landmarks on it and 3g drives it
+PARTS = ["00-batam-data.js", "01-world.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js",
+         "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "04-main.js"]
 
 
 def main():
