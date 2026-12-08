@@ -1403,3 +1403,41 @@ any low-poly city (one, both passes); the walking keys at once and the first job
   with Cairn's own sync).
 - Not done: nothing run on the ASUS; no person has played 2.2; the four-versions gate (`platforms.py`)
   and Featured (`featured.py`), as in runs 8 to 10.
+
+# Run 12 (2026-12-08): the Batam map - "is it 10/10? make it top real physics, can take assets online"
+
+## Run queue
+
+- [x] 1. Stage 0: lessons, the driving code read, real figures looked up, rubric BP1 frozen (`hone/rubric-batam-physics.md`)
+- [ ] 2. The model: `src/03h-batam-physics.js` (arithmetic first, checked outside a browser by `test/batam_physics_core.js`)
+- [ ] 3. Into the game on the Batam map only: the driven vehicle, the ground under it, the surface, flight, buildings, the sea
+- [ ] 4. `test/batam_physics.py` (gates P1 to P9, old model and new model in the same run = v0 and v1) and its job on GitHub
+- [ ] 5. The scripted driver brakes and steers by what the new car can do; `test/batam.py` untouched and still passing (P10)
+- [ ] 6. Rounds until the gates pass or the limits stop it; council score from the fact sheet
+- [ ] 7. Sources and licences in the README, security audit (P12)
+- [ ] 8. Sync: pull request 23, Cairn, lessons, final message
+
+## Assumptions
+
+- Assumed: "it" is the Batam map on branch `agent/batam-map` (pull request 23), not the released city.
+- Assumed: real physics goes into the Batam map only. The city keeps its handling: its ten suites and its
+  six jobs are tuned to it, and the first order for this map was "the current city stays as it is".
+- Assumed: the vehicle the player drives gets the full model. Traffic keeps following its lane with the old
+  model, held to real acceleration and to 1.1 g of braking.
+- Assumed: no physics library. A rigid-body engine (cannon-es, Rapier) adds 150 KB to 2 MB to a file that has
+  to run on a phone, and its car is a ray-cast box with a made-up tyre; a vehicle model in SI units with a
+  real tyre curve is closer to "real" and can be checked against a data sheet.
+- Assumed: "assets online" = anything that makes it more real and is free to reuse. This run takes real
+  figures (a data sheet for the car and the motorbike, tyre friction from a vehicle dynamics textbook) and
+  no models, textures or sounds; those are a look, not physics, and are left for a run about the look.
+- Assumed: brand names stay out of the game (the first order: invented names for brands). The README names
+  the real vehicles the figures come from.
+- Assumed: the ASUS is over its load limit, so nothing is run in a browser here; the built game is measured
+  on GitHub's Macs. The arithmetic is run here with node (a second or two).
+- Assumed: v0 is the old driving model measured by the same check in the same run (the switch
+  `NEON.batam.phys.cfg.on = false` leaves the old code path as it was).
+
+## Rounds (run 12)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
