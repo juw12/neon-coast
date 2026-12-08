@@ -1101,6 +1101,7 @@ function bSetRange() {
 // ---------- walls, water and the edge of the map ----------
 const bBoxHit = { h: 0 };
 let bGroundY = 0;                   // height of the ground under the player: the world hangs this much lower
+let bWaterWall = () => true;         // part 3h: not for a car somebody drives
 function bPushOut(x, z, r, out) {
   const m = BM;
   out.x = x;
@@ -1171,7 +1172,7 @@ function bPushOut(x, z, r, out) {
     out.nz = dz / d;
   }
   // the water is a wall: back towards the nearest land or road
-  if (bMaskAt(out.x, out.z) !== 1 && !bOnRoad(out.x, out.z, 2.5)) {
+  if (bWaterWall() && bMaskAt(out.x, out.z) !== 1 && !bOnRoad(out.x, out.z, 2.5)) {
     let found = false;
     for (let reach = 3; reach <= 24 && !found; reach += reach < 9 ? 3 : 7.5) {
       for (let a = 0; a < 16 && !found; a++) {

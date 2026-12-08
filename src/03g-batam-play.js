@@ -869,7 +869,7 @@ function bLift() {
     v.mesh.rotation.x = v.tilt - Math.atan2(front - back, reach * 2);
     const u = v.mesh.userData;
     if (u.bike) {
-      u.shell.rotation.z = clamp(-v.roll * 4.5, -0.45, 0.45);   // a motorbike leans into the turn
+      u.shell.rotation.z = v.p ? -v.p.lean : clamp(-v.roll * 4.5, -0.45, 0.45);   // a motorbike leans into the turn
       u.rider.visible = !!v.driver && !v.dead;
     }
   }
@@ -1040,6 +1040,7 @@ function bUpdate(dt, realDt, shown) {
 
 // ---------- a driver for the checks: follows the route, on the left ----------
 const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1 };
+const B_DRIVER = { side: 3.5, brake: 5 };          // m/s2 the driver of the checks asks of the real car
 // the point `dist` metres further along the found way than piece `i`, position `u` on it
 function bAlongRoute(i, u, dist, out) {
   const pts = bNav.pts;
@@ -1094,21 +1095,45 @@ function bAutopilot(car, dt) {
   // keep left: the left half of a two-way road, the left lane of a wide one-way road
   const half = BM.eHalf[aim.e];
   const off = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
-  const turn = wrapPi(Math.atan2(aim.x + aim.dz * off - car.x, aim.z - aim.dx * off - car.z) - car.h);
-  const steer = clamp(turn * 2.2, -1, 1);
+  const ax = aim.x + aim.dz * off - car.x;
+  const az = aim.z - aim.dx * off - car.z;
+  const turn = wrapPi(Math.atan2(ax, az) - car.h);
+  const lock = bSteerOf(car);
+  // with the real car (part 3h): the wheel angle that takes it through the point it aims at, as a share of
+  // what the wheel turns at this speed
+  const steer = lock > 0 ? clamp(Math.atan((B_SPECS[car.type].L * 2 * Math.sin(turn)) / Math.max(3, Math.hypot(ax, az))) / lock, -1, 1) : clamp(turn * 2.2, -1, 1);
   touch.sx = -Math.sign(steer) * Math.pow(Math.abs(steer), 2 / 3);
   Object.assign(bAuto, { turn, steer, off, e: near.e, x: near.x, z: near.z, dx: near.dx, dz: near.dz });
   // slow for what is coming: the sharpest change of direction within braking distance
   let want = [21, 19, 16, 14, 11, 9, 7, 6][BM.ef[near.e] & 7];
   const far = { dx: near.dx, dz: near.dz };
-  for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
-    bAlongRoute(i, u, d, far);
-    const bend = Math.acos(clamp(near.dx * far.dx + near.dz * far.dz, -1, 1));
-    if (bend > 0.12) want = Math.min(want, Math.max(4.5, 15 - bend * 9) + Math.max(0, d - 12) * 0.55);
+  if (lock > 0) {
+    // the real car: through a bend at no more than B_DRIVER.side m/s2 sideways, and on the brakes early
+    // enough to get down to that at B_DRIVER.brake m/s2 (it can do about 9)
+    let px = near.dx;
+    let pz = near.dz;
+    for (let d = 6; d <= 14 + speed * 0.5 + (speed * speed) / (2 * B_DRIVER.brake); d += 6) {
+      bAlongRoute(i, u, d, far);
+      const bend = Math.acos(clamp(px * far.dx + pz * far.dz, -1, 1));
+      px = far.dx;
+      pz = far.dz;
+      if (bend < 0.02) continue;
+      const through = clamp(Math.sqrt((B_DRIVER.side * 6) / bend), 4, 30);
+      want = Math.min(want, Math.sqrt(through * through + 2 * B_DRIVER.brake * Math.max(0, d - 8)));
+    }
+    if (route.length < 45) want = Math.min(want, 5);
+    if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
+    if (blockedAhead(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7))) want = 0;
+  } else {
+    for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
+      bAlongRoute(i, u, d, far);
+      const bend = Math.acos(clamp(near.dx * far.dx + near.dz * far.dz, -1, 1));
+      if (bend > 0.12) want = Math.min(want, Math.max(4.5, 15 - bend * 9) + Math.max(0, d - 12) * 0.55);
+    }
+    if (route.length < 45) want = Math.min(want, 5);
+    if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
+    if (blockedAhead(car, 7 + speed * 0.9)) want = 0;
   }
-  if (route.length < 45) want = Math.min(want, 5);
-  if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
-  if (blockedAhead(car, 7 + speed * 0.9)) want = 0;
   if (speed < 0.5 && want > 0) bAuto.still += dt;
   else bAuto.still = Math.max(0, bAuto.still - dt);
   if (bAuto.still > 3) {

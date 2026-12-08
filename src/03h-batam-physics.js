@@ -10,7 +10,7 @@
 // Everything above the line "the game around it" is plain arithmetic and also runs outside a browser.
 // =====================================================================
 const B_G = 9.81;
-const B_PHYS = { on: true, sub: 1 / 240, wall: true };
+const B_PHYS = { on: true, sub: 1 / 240, wall: true, pad: false };
 const B_TYRE = { B: 9, C: 1.45, slide: 0.8, spin: 0.85, abs: 0.95 };
 // m kg with the driver, L wheelbase, fw share of the weight on the front axle, hc height of the centre of mass,
 // drive axle, tq N m at rt rpm, tk how fast the torque falls off away from rt, red line, gears, fd final drive,
@@ -194,4 +194,335 @@ function bPhysCore(s, c, inp, env, dt) {
   s.u = un;
   s.v = v;
   s.r = r;
+}
+
+// ---------- the game around it ----------
+const bUpdateVehicleCity = updateVehicle;
+const bInp = { thr: 0, steer: 0, hand: false, boost: false };
+const bEnv = { mu: 1, crr: 0, gf: 0, gl: 0, air: false };
+// traffic keeps the old model, held to what its real counterpart can do: metres per second squared and top speed
+const bTrafficT = {};
+function bTrafficType(v) {
+  let t = bTrafficT[v.type];
+  if (!t) {
+    const c = B_SPECS[v.type];
+    const first = (c.tq * c.gears[0] * c.fd * 0.9) / c.rw / c.m / (1.04 + c.spin * c.gears[0] * c.fd * c.gears[0] * c.fd);
+    t = bTrafficT[v.type] = Object.assign(Object.create(v.t), { acc: Math.min(v.t.acc, first), brake: 1.1 * B_G * c.mu });
+  }
+  return t;
+}
+// the car went into the water: it is gone, its driver is back on the nearest road
+function bSunk(v) {
+  const mine = player.car === v;
+  if (mine) exitCar();
+  removeVehicle(v);
+  if (!mine) return;
+  bRespawn();
+  hint('The ' + (v.type === 'bike' ? 'motorbike' : 'car') + ' is in the water. You swam back to the road.', 6);
+}
+// for the driver of the checks: is this car on the model, and how far its front wheels turn at this speed
+function bSteerOf(v) {
+  return B_PHYS.on && B_SPECS[v.type] ? bSteerMax(B_SPECS[v.type], v.vf, B_SPECS[v.type].mu) : 0;
+}
+function bUpdateVehicle(v, dt) {
+  if (!B_PHYS.on || !B_SPECS[v.type]) return bUpdateVehicleCity(v, dt);
+  if (v.driver !== 'player' || v.dead || dt <= 0) {
+    v.p = null;
+    if (v.driver !== 'ai') return bUpdateVehicleCity(v, dt);
+    const t = v.t;
+    v.t = bTrafficType(v);
+    bUpdateVehicleCity(v, dt);
+    v.t = t;
+    return;
+  }
+  const t = v.t;
+  const c = B_SPECS[v.type];
+  let fx = Math.sin(v.h);
+  let fz = Math.cos(v.h);
+  if (!v.p) v.p = bPhysNew();
+  const p = v.p;
+  // what happened to the car since the last step (a crash, a blast) is in its speed over the ground
+  p.u = v.vx * fx + v.vz * fz;
+  p.v = v.vx * fz - v.vz * fx;
+
+  let throttle = 0;
+  let steer = 0;
+  let handbrake = false;
+  if (state === 'play') {
+    throttle = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    steer = clamp((keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) - stickSteer(touch.sx), -1, 1);
+    handbrake = !!keys.Space;
+    if (touch.on && keys.ShiftLeft && throttle === 0) throttle = 1;
+  }
+  if (v.hp <= 0) throttle = 0;
+  if (v.crashT > 0) v.crashT -= dt;
+  if (v.shoved > 0) v.shoved -= dt;
+  if (v.stun > 0) v.stun -= dt;
+  const boost = nitroBurn(v, throttle, dt);
+  v.steer += clamp(steer - v.steer, -dt * 5, dt * 5);
+  v.thr = throttle;
+
+  // the ground under the four corners: how steep it is along the car and across it
+  const reach = c.L / 2;
+  const side = t.wid * 0.4;
+  // (B_PHYS.pad, for the checks: a level tarmac pad with nothing standing on it, because no car park in
+  // Batam is wide enough to find the most a car corners)
+  const pad = B_PHYS.pad;
+  const yF = pad ? 0 : bGroundAt(v.x + fx * reach, v.z + fz * reach);
+  const yB = pad ? 0 : bGroundAt(v.x - fx * reach, v.z - fz * reach);
+  const yL = pad ? 0 : bGroundAt(v.x + fz * side, v.z - fx * side);
+  const yR = pad ? 0 : bGroundAt(v.x - fz * side, v.z + fx * side);
+  const g0 = pad ? p.g : (yF + yB) / 2;
+  const along = clamp((yF - yB) / (2 * reach), -0.7, 0.7);
+  const across = clamp((yL - yR) / (2 * side), -0.7, 0.7);
+  const road = pad || bOnRoad(v.x, v.z, 0);
+  const wet = !road && bMaskAt(v.x, v.z) !== 1 && !bOnRoad(v.x, v.z, 2.5);
+
+  // up and down: the car follows the ground until the ground falls away faster than the car can fall
+  // (a step up of a metre in one sixtieth of a second is not a slope: the car is set on it, not thrown)
+  const climb = (p.u * along + p.v * across) / Math.sqrt(1 + along * along + across * across);
+  if (p.fresh || g0 - p.g > 1) {
+    p.g = g0;
+    p.fresh = false;
+    if (!v.air) v.vy = climb;
+  }
+  const before = p.g + v.y;
+  const fall = v.vy - B_G * dt;
+  const free = before + fall * dt;
+  let push = 0;                       // what the ground does to the car, m/s2 upwards
+  if (wet) {
+    p.wet += dt;
+    v.air = false;
+    v.vy = 0;
+    v.y = Math.max(-1.5, v.y - 0.55 * dt);
+    if (p.wet === dt && Math.hypot(v.vx, v.vz) > 3) {
+      sfx.thud(0.4);
+      for (let k = 0; k < 14; k++) puff(v.x + rand(-1.5, 1.5), 0.3, v.z + rand(-1.5, 1.5), rand(-3, 3), rand(2, 6), rand(-3, 3), 0.8, 0.75, 0.85, 0.95, -4);
+    }
+  } else if (free <= g0) {
+    const was = v.air;
+    const hard = climb - fall;                       // how fast the car and the ground met
+    v.vy = climb;                                    // on the ground it rises and falls with the slope it is on
+    v.y = 0;
+    push = clamp((v.vy - fall) / dt, 0, 3 * B_G);
+    if (was) {
+      v.air = false;
+      landCar(v, Math.hypot(v.vx, v.vz));
+      v.vy = climb;
+      if (hard > 7) impact(v, hard * 0.7);
+      push = B_G;
+    }
+    p.wet = 0;
+  } else {
+    v.y = free - g0;
+    v.vy = fall;
+    if (!v.air && v.y > 0.12) {       // further than the springs reach: the wheels are off the road
+      v.air = true;
+      v.airT = 0;
+      v.jump = null;
+    }
+    if (v.air) v.airT += dt;
+    p.wet = 0;
+  }
+  p.g = g0;
+  p.gN += (push - p.gN) * Math.min(1, dt / 0.12);
+
+  // the surface: tarmac, or grass and earth beside it
+  bEnv.mu = road ? 1 : 0.5;
+  bEnv.crr = road ? 0 : 0.06;
+  const slope = Math.sqrt(1 + along * along + across * across);
+  bEnv.gf = (-B_G * along) / slope;
+  bEnv.gl = (-B_G * across) / slope;
+  bEnv.air = v.air || wet;
+  bInp.thr = wet ? 0 : throttle;
+  bInp.steer = v.steer;
+  bInp.hand = handbrake;
+  bInp.boost = boost;
+
+  const n = Math.max(1, Math.ceil(dt / B_PHYS.sub - 1e-6));
+  const h = dt / n;
+  const spun = v.spin;
+  for (let k = 0; k < n; k++) {
+    bPhysCore(p, c, bInp, bEnv, h);
+    if (wet) {
+      const drag = Math.exp(-2.2 * h);
+      p.u *= drag;
+      p.v *= drag;
+      p.r *= drag;
+    }
+    v.h += (p.r + spun) * h;
+    fx = Math.sin(v.h);
+    fz = Math.cos(v.h);
+    v.x += (p.u * fx + p.v * fz) * h;
+    v.z += (p.u * fz - p.v * fx) * h;
+  }
+  v.spin *= Math.exp(-(v.air ? 0.6 : 3.2) * dt);
+  v.vf = p.u;
+  v.vx = p.u * fx + p.v * fz;
+  v.vz = p.u * fz - p.v * fx;
+  v.slip = bEnv.air ? 0 : Math.max(p.sr > 1.2 ? p.sr * 2.5 : 0, p.spin && Math.abs(p.u) < 12 ? 6 : 0, p.lock ? 7 : 0);
+  v.sliding = handbrake && !v.air && p.sr > 2 && p.u > DRIFT.speed;
+  v.grip = t.grip;
+
+  // buildings: the car is two circles, front and rear. The sea is not a wall for a car somebody drives.
+  const rx = -fz;
+  const rz = fx;
+  B_PHYS.wall = false;
+  for (const end of [1, -1]) {
+    const off = t.len * 0.3 * end;
+    const cx = v.x + fx * off;
+    const cz = v.z + fz * off;
+    pushOut(cx, cz, t.wid * 0.56, tmpHit);
+    if (!tmpHit.hit) continue;
+    const px = tmpHit.x - cx;
+    const pz = tmpHit.z - cz;
+    const len = Math.hypot(px, pz) || 1;
+    v.x += px;
+    v.z += pz;
+    v.h -= clamp(((px * rx + pz * rz) / off) * 0.5, -0.1, 0.1);
+    const vn = (v.vx * px + v.vz * pz) / len;
+    if (vn < 0) {
+      // the wall takes the speed into it (a little comes back) and rubs off some of the speed along it
+      const tx = -pz / len;
+      const tz = px / len;
+      const vt = v.vx * tx + v.vz * tz;
+      const rub = Math.sign(vt) * Math.min(Math.abs(vt), -vn * 0.4);
+      v.vx -= (px / len) * vn * 1.15 + tx * rub;
+      v.vz -= (pz / len) * vn * 1.15 + tz * rub;
+      p.r *= 0.5;
+      impact(v, -vn);
+    }
+  }
+  B_PHYS.wall = true;
+  if (p.wet > 3.2) {
+    bSunk(v);
+    return;
+  }
+
+  // damage states: smoke, fire, explosion (as in the city)
+  v.smokeT -= dt;
+  if (v.hp < 45 && v.smokeT <= 0) {
+    v.smokeT = 0.08;
+    const hot = v.hp <= 0;
+    puff(v.x + fx * t.len * 0.35, 1, v.z + fz * t.len * 0.35, rand(-0.5, 0.5), rand(2, 4), rand(-0.5, 0.5), hot ? 0.7 : 1.1, hot ? 1 : 0.3, hot ? 0.5 : 0.3, hot ? 0.1 : 0.32, -1);
+  }
+  if (v.hp <= 0) {
+    v.burn += dt;
+    if (state === 'play') hint('Your car is on fire! Get out: [F]', 0.6);
+    if (v.burn > FUSE_DRIVER) explode(v);
+  }
+  if (v.slip > 5 && Math.abs(p.u) > 4 && Math.random() < 0.5) {
+    puff(v.x - fx * t.len * 0.3, 0.2, v.z - fz * t.len * 0.3, 0, 0.6, 0, 0.6, 0.22, 0.22, 0.24, -0.5);
+  }
+
+  v.mesh.position.set(v.x, v.y, v.z);
+  v.mesh.rotation.y = v.h;
+  v.tilt += ((v.air ? clamp(-Math.atan2(v.vy, Math.max(8, Math.abs(p.u))) * 0.8, -0.45, 0.45) : 0) - v.tilt) * Math.min(1, dt * 12);
+  v.mesh.rotation.x = v.tilt;
+  const ud = v.mesh.userData;
+  // weight: a car rolls about 4 degrees for each g of cornering and dips about 1.5 under the brakes;
+  // a motorbike leans until gravity and the turn balance, atan(v2 / (R g))
+  const ease = Math.min(1, dt * 7);
+  const turnG = v.air ? 0 : (p.u * p.r) / B_G;
+  v.roll += (clamp(turnG * 0.07, -0.1, 0.1) - v.roll) * ease;
+  v.pitch += (clamp((-p.ax / B_G) * 0.03, -0.035, 0.06) - v.pitch) * ease;
+  p.lean += (clamp(Math.atan(turnG), -0.87, 0.87) - p.lean) * Math.min(1, dt / 0.15);
+  ud.shell.rotation.z = v.roll;
+  ud.shell.rotation.x = v.pitch;
+  ud.wheels[0].rotation.y = ud.wheels[1].rotation.y = p.d;
+}
+
+if (BATAM) {
+  updateVehicle = bUpdateVehicle;
+  bWaterWall = () => B_PHYS.wall;
+  const bPushOutMap = pushOut;
+  pushOut = function (x, z, r, out) {
+    if (!B_PHYS.pad) return bPushOutMap(x, z, r, out);
+    out.x = x;                        // the pad of the checks: nothing stands on it, for either model
+    out.z = z;
+    out.hit = false;
+  };
+  for (const key in B_SPECS) {
+    if (VEHICLE_TYPES[key]) VEHICLE_TYPES[key].mass = B_SPECS[key].m / B_SPECS.sedan.m;   // a van shoves a motorbike aside, not the other way round
+  }
+  // what the checks read and do
+  BT.phys = {
+    cfg: B_PHYS, specs: B_SPECS, tyre: B_TYRE, g: B_G, core: bPhysCore, fresh: bPhysNew, steerMax: bSteerMax,
+    // take every other vehicle and everybody on foot off the map
+    clear() {
+      bTraffic.on = false;
+      for (const v of vehicles.slice()) {
+        if (v !== player.car) removeVehicle(v);
+      }
+      for (const ped of peds) scene.remove(ped.mesh);
+      peds.length = 0;
+    },
+    inside(x, z) {
+      return bBuildingAt(x, z) >= 0;
+    },
+    // the player's car as it stands (lean: what the picture of it shows)
+    read() {
+      const v = player.car;
+      if (!v) return { car: false, x: player.x, z: player.z, state, mask: bMaskAt(player.x, player.z), road: bOnRoad(player.x, player.z, 2.5) };
+      const p = v.p || {};
+      return { car: true, x: v.x, z: v.z, h: v.h, y: v.y, vy: v.vy, air: v.air, speed: Math.hypot(v.vx, v.vz), vf: v.vf, hp: v.hp, ground: bGroundAt(v.x, v.z),
+        lean: -v.mesh.userData.shell.rotation.z, gear: p.gear || 0, rpm: p.rpm || 0, state, model: !!v.p, mask: bMaskAt(v.x, v.z) };
+    },
+    // set the car down: place, heading, speed along itself, height above the ground
+    put(x, z, h, speed, y) {
+      const v = player.car;
+      if (!v) return false;
+      Object.assign(v, { x, z, h, vx: Math.sin(h) * speed, vz: Math.cos(h) * speed, vf: speed, y: y || 0, vy: 0, air: y > 0, airT: 0, jump: null, spin: 0, steer: 0, hp: v.t.hp, burn: 0, tilt: 0 });
+      v.p = null;
+      bLift();
+      return true;
+    },
+    // Run the game `steps` steps with the keys held. held: w s a d space as 0/1; steer -1..1 through the thumb
+    // stick instead of a/d; hold: a speed the pedal keeps (m/s); above / below: stop once the speed along the car
+    // has passed it; loop [x, z, len]: a stretch of road used over and over, the car is set back to its start
+    // each time it reaches the end. Returns the time, the way gone, how often the speed rose, and a sample
+    // [t, x, z, h, speed, vf, y, vy, air, hp, lean, mask] every `every` steps.
+    run(steps, held, every) {
+      const trace = [];
+      let dist = 0;
+      let rose = 0;
+      let k = 0;
+      let last = player.car ? Math.hypot(player.car.vx, player.car.vz) : 0;
+      for (; k < steps; k++) {
+        const v = player.car;
+        if (!v || state !== 'play') break;
+        if (held.above !== undefined && v.vf >= held.above) break;
+        if (held.below !== undefined && v.vf <= held.below) break;
+        keys.KeyW = held.hold !== undefined ? v.vf < held.hold : !!held.w;
+        keys.KeyS = !!held.s;
+        keys.KeyA = !!held.a;
+        keys.KeyD = !!held.d;
+        keys.Space = !!held.space;
+        touch.sx = held.steer ? -Math.sign(held.steer) * Math.pow(Math.abs(held.steer), 2 / 3) : 0;
+        update(STEP, STEP, false);
+        const speed = Math.hypot(v.vx, v.vz);
+        dist += speed * STEP;
+        if (speed > last + 1e-6) rose++;
+        last = speed;
+        if (held.loop) {
+          const fx = Math.sin(v.h);
+          const fz = Math.cos(v.h);
+          const s = (v.x - held.loop[0]) * fx + (v.z - held.loop[1]) * fz;
+          if (s > held.loop[2]) {
+            v.x = held.loop[0] + fx * (s - held.loop[2]);
+            v.z = held.loop[1] + fz * (s - held.loop[2]);
+            if (v.p) v.p.fresh = true;
+          }
+        }
+        if (every && k % every === every - 1) {
+          trace.push([+((k + 1) * STEP).toFixed(4), +v.x.toFixed(3), +v.z.toFixed(3), +v.h.toFixed(4), +speed.toFixed(3), +v.vf.toFixed(3), +v.y.toFixed(3), +v.vy.toFixed(3), v.air ? 1 : 0, +v.hp.toFixed(1),
+            +(-v.mesh.userData.shell.rotation.z).toFixed(4), bMaskAt(v.x, v.z)]);
+        }
+      }
+      keys.KeyW = keys.KeyS = keys.KeyA = keys.KeyD = keys.Space = false;
+      touch.sx = 0;
+      const v = player.car;
+      return { t: k * STEP, dist, rose, trace, vf: v ? v.vf : 0, speed: v ? Math.hypot(v.vx, v.vz) : 0, car: !!v };
+    },
+  };
 }
