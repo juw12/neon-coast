@@ -26,12 +26,17 @@ on:
         description: "the id of the one job to run (build, batam, batam-physics, batam-map, batam-jobs, batam-resume, suite); empty: all"
         required: false
         default: ""
+      os:
+        description: "for batam-resume alone, when GitHub's Macs are full: windows-latest or ubuntu-latest (no graphics card, slow); empty: macos-latest"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: suites-${{ github.ref }}
+  # a job started alone by hand does not cancel, and is not cancelled by, the same job on another computer
+  group: suites-${{ github.ref }}-${{ github.event.inputs.only }}-${{ github.event.inputs.os }}
   cancel-in-progress: true
 
 jobs:
@@ -245,15 +250,15 @@ jobs:
             test/batam-map-result.json
           if-no-files-found: ignore
 
-  # Carrying on where you stopped, and the account (test/batam_resume.py, R1 to R10): the Continue button of the
-  # Batam map (spot, vehicle, hour, destination), saves that are wrong, and the optional sign-in between a PC
-  # and a phone. The account talks to the sync server of server/ (a Cloudflare Worker); here the same worker
+  # Carrying on where you stopped, and the account (test/batam_resume.py, R1 to R11): the Continue button of the
+  # Batam map (spot, vehicle, hour, destination), saves that are wrong, the optional sign-in between a PC
+  # and a phone, and the folder of the preview address as an app that opens with the network off. The account talks to the sync server of server/ (a Cloudflare Worker); here the same worker
   # runs on this computer on an empty store (server/local.mjs, node 24 for its SQLite), so nothing leaves it.
   # Before the browser: the server's own checks and the account's logic between pretend devices, in node.
   batam-resume:
     name: batam resume (this commit)
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-resume' }}
-    runs-on: macos-latest
+    runs-on: ${{ github.event.inputs.os || 'macos-latest' }}
     timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
