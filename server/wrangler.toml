@@ -1,0 +1,13 @@
+# Neon Coast accounts and saves. Deploy from this folder: npx wrangler deploy
+name = "neon-coast-sync"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "NeonCoastStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NeonCoastStore"]
