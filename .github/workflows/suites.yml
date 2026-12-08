@@ -111,6 +111,69 @@ jobs:
             test/shots/batam/drive-arrived.png
           if-no-files-found: ignore
 
+  # How the Batam map drives (test/batam_physics.py, gates P1 to P9 of hone/rubric-batam-physics.md): braking,
+  # acceleration, top speed, cornering, the lean of a motorbike, slopes, walls and the sea, read from the built
+  # game against cited real figures, for the driving the map had before and for the model that replaced it.
+  batam-physics:
+    name: batam physics (this commit)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      NEON_CHROME_ARGS: --disable-gpu-vsync --disable-frame-rate-limit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: The arithmetic of the model, outside a browser
+        run: node test/batam_physics_core.js
+
+      - name: Run the gates, up to three times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam physics, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $log = "logs/batam-physics-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam_physics.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            if (Test-Path test/batam-physics-result.json) { Copy-Item test/batam-physics-result.json "logs/batam-physics-result-$attempt.json" }
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^PHYSICS \d/9" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) |^console errors")) {
+              $text = $line.Line
+              if ($text.Length -gt 600) { $text = $text.Substring(0, 600) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed three times." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs and the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-physics-head
+          path: |
+            logs/
+            test/batam-physics-result.json
+            test/batam-physics-facts.md
+          if-no-files-found: ignore
+
   suite:
     name: ${{ matrix.suite }} (${{ matrix.game }}${{ matrix.os != 'macos-latest' && ', a slow computer' || '' }})
     runs-on: ${{ matrix.os }}
