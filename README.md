@@ -582,6 +582,16 @@ Things to steer by: the Sol Wheel (a turning Ferris wheel on a pier off Sol Beac
 Spire on the tallest tower, red-light masts on the other towers, smokestacks over Rustport and the gantry
 cranes on its quay, and pitched roofs on the low suburb houses.
 
+## Look test (branch `agent/look-test`, off unless the address ends in `?look=1`)
+
+One district, the beach blocks of the first job's drive, built at a higher level of detail to see what it buys
+and what it costs: hotel fronts with real depth, materials lit by the sky, a wet road that mirrors the street,
+a film grade, and the red Ravager with a shaped body. Still one offline file, still all code. What is in it,
+what was checked and what is not done: [hone/look-test.md](hone/look-test.md). `python test/look.py` checks it
+(5 checks), `python test/look_shots.py` takes the pictures with the look off and on.
+
+![Before and after](docs/look-test-before-after.jpg)
+
 ## Tests
 
 Needs Python with Playwright and Chrome. Run from this folder after `python build.py`:
