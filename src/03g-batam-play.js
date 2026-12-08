@@ -314,7 +314,7 @@ function bSpawnWalker(minD, maxD) {
 const B_SPEED = [20, 18, 15, 13, 10, 8, 6, 5];
 const bNav = BATAM ? {
   seen: new Uint32Array(BM.nn + 1), g: new Float32Array(BM.nn + 1), prev: new Int32Array(BM.nn + 1), via: new Int32Array(BM.nn + 1),
-  stamp: 0, target: null, at: -10, pts: [], rest: [], i: 0, shownI: -1, searches: 0,
+  stamp: 0, target: null, at: -10, pts: [], rest: [], i: 0, shownI: -1, searches: 0, name: '',
 } : null;
 function bEdgePts(out, e, s0, s1) {
   // the points of edge e from s0 to s1 metres (either way round)
@@ -463,7 +463,8 @@ function bUpdateRoute() {
   const [px, pz] = focus();
   if (target && dist2(target[0], target[1], px, pz) < 22 * 22) {
     mission.blip = null;
-    hint('You have arrived.', 4);
+    hint(bNav.name ? 'You have arrived: ' + bNav.name + '.' : 'You have arrived.', 4);
+    bNav.name = '';
   }
   if (!mission.blip || state !== 'play') {
     if (nav.pts.length) bSetRoute(null, null);
@@ -744,6 +745,12 @@ function bDrawBigMap() {
     }
   };
   for (const [key, letter] of B_MARKS) dot(m.landmarks[key].x, m.landmarks[key].z, '#ffd166', letter, 9);
+  if (bPlaces.q) {
+    // what the search found: a ring each, the chosen row filled
+    bPlaces.shown.forEach((place, n) => {
+      if (place.kind !== 'landmark') dot(place.x, place.z, n === bPlaces.sel ? '#3fe0ff' : '#ffffff', '', n === bPlaces.sel ? 6 : 3.5);
+    });
+  }
   if (mission.blip) dot(mission.blip[0], mission.blip[1], '#3fe0ff', '', 7);
   const [px, pz] = focus();
   const heading = player.car ? player.car.h : player.h;
@@ -763,18 +770,28 @@ function bDrawBigMap() {
   g.stroke();
   g.restore();
   const way = mission.blip ? '  \u00b7  ' + (route.length / 1000).toFixed(1) + ' km to go' : '';
-  setText('bigmap-note', clockText() + '  \u00b7  ' + (zoneName(px, pz) || 'Batam') + way + '  \u00b7  ' + (touch.on ? 'Tap' : 'Click') + ' the map to set a destination  \u00b7  M: ' + (near ? 'close' : 'closer'));
+  const goal = mission.blip && bNav.name ? '  \u00b7  to ' + bNav.name : '';
+  setText('bigmap-note', (zoneName(px, pz) || 'Batam') + goal + way + '  \u00b7  ' + (touch.on ? 'Pick a place or tap the map' : 'Type a place or click the map  \u00b7  Esc closes') + '  \u00b7  the game waits');
+  const zoom = $('bplace-zoom');
+  if (zoom) zoom.textContent = near ? 'Island' : 'Closer';
 }
 function bToggleBigMap(open) {
   bBig.level = open === undefined ? (bBig.level + 1) % 3 : open ? 1 : 0;
   bigMap.open = bBig.level > 0;
   $('bigmap').classList.toggle('show', bigMap.open);
+  const box = $('bplace-q');
   if (bigMap.open) {
     bBigView();
+    if (box && bBig.level === 1) {
+      box.value = '';
+      bPlaceShow('');
+    }
     bDrawBigMap();
     if (document.pointerLockElement) document.exitPointerLock();
-  } else if (state === 'play' && gameReady) {
-    lockPointer();
+    if (box && !touch.on) box.focus();
+  } else {
+    if (box) box.blur();
+    if (state === 'play' && gameReady) lockPointer();
   }
 }
 function bMapClick(ev) {
@@ -789,8 +806,161 @@ function bMapClick(ev) {
   if (!bSnapRoad(x, z, hit)) return;
   mission.blip = [hit.x, hit.z];
   bNav.target = null;
+  bNav.name = '';
+  bUpdateRoute();                   // the way is on the map at once: the world waits while the map is open
   hint('Destination set. Follow the blue arrows.', 4);
   bDrawBigMap();
+}
+
+// ---------- where to? every named place of the island, found by typing ----------
+const B_MARK_NAMES = { barelang: 'Barelang bridge', welcome: 'Welcome to Batam sign', mosque: 'Great Mosque', square: 'Engku Putri square', ferry: 'Batam Centre ferry terminal', airport: 'Hang Nadim airport', port: 'Batu Ampar port', shipyard: 'Tanjung Uncang shipyards' };
+const B_KIND_TEXT = { landmark: 'Landmark', sight: 'Sight', park: 'Park', mosque: 'Mosque', worship: 'Place of worship', ferry: 'Ferry terminal', hospital: 'Hospital', university: 'Campus', mall: 'Mall', area: 'Housing, kampung', district: 'District', road: 'Road' };
+const B_KIND_RANK = { landmark: 0, sight: 0.5, district: 1, road: 3 };     // of two that fit a text equally well: the landmark, then the sight
+const bPlaces = { list: null, shown: [], sel: 0, q: '' };
+const bFold = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function bPlaceList() {
+  if (bPlaces.list) return bPlaces.list;
+  const m = BM;
+  const list = [];
+  const add = (kind, name, x, z, letter, also) => list.push({ kind, name, x, z, letter: letter || '', key: bFold(name + ' ' + (also || '')) });
+  for (const [key, letter] of B_MARKS) add('landmark', B_MARK_NAMES[key], m.landmarks[key].x, m.landmarks[key].z, letter, m.landmarks[key].name);
+  for (const [name, x, z] of m.head.labels) add('district', name, x, z);
+  for (const [kind, name, x, z] of m.head.pois) add(kind, name, x, z);
+  // a road is found by its name too: the middle of its longest piece stands for it
+  const longest = new Map();
+  for (let e = 0; e < m.ne; e++) {
+    const n = m.en[e];
+    if (n && (!longest.has(n) || m.eLen[e] > m.eLen[longest.get(n)])) longest.set(n, e);
+  }
+  for (const [n, e] of longest) {
+    const at = bEdgePoint(e, m.eLen[e] / 2, {});
+    add('road', m.head.roadNames[n - 1], at.x, at.z);
+  }
+  bPlaces.list = list;
+  return list;
+}
+// the places a typed text names, best first; nothing typed: the eight landmarks, the sights, then what is nearest
+function bPlaceSearch(text) {
+  const list = bPlaceList();
+  const [px, pz] = focus();
+  const words = bFold(text || '').split(' ').filter(Boolean);
+  const far = (place) => Math.hypot(place.x - px, place.z - pz);
+  if (!words.length) {
+    // the sights come with the landmarks, so that on a phone Ocarina is a scroll and a tap away, with no keyboard
+    const byWay = (a, b) => far(a) - far(b);
+    const sights = list.filter((place) => place.kind === 'sight').sort(byWay);
+    const near = list.filter((place) => !['landmark', 'sight', 'road', 'district'].includes(place.kind)).sort(byWay);
+    return list.filter((place) => place.kind === 'landmark').concat(sights, near.slice(0, 14));
+  }
+  const whole = words.join(' ');
+  const found = [];
+  for (const place of list) {
+    let score = place.key === whole || place.key.startsWith(whole + ' ') ? -3 : 0;
+    for (const word of words) {
+      const at = (' ' + place.key).indexOf(' ' + word);        // the start of a word counts for more than its middle
+      if (at >= 0) score += at === 0 ? 0 : 1;
+      else if (place.key.includes(word)) score += 2;
+      else {
+        score = 99;
+        break;
+      }
+    }
+    if (score < 99) found.push([score * 10 + (B_KIND_RANK[place.kind] === undefined ? 2 : B_KIND_RANK[place.kind]) + Math.min(0.45, far(place) / 120000), place]);
+  }
+  found.sort((a, b) => a[0] - b[0]);
+  return found.slice(0, 40).map((row) => row[1]);
+}
+const bKm = (metres) => (metres >= 1000 ? (metres / 1000).toFixed(1) + ' km' : Math.round(metres / 10) * 10 + ' m');
+function bPlaceShow(text) {
+  const box = $('bplace-list');
+  if (!box) return;
+  const [px, pz] = focus();
+  bPlaces.q = bFold(text || '');
+  bPlaces.shown = bPlaceSearch(text);
+  bPlaces.sel = 0;
+  box.textContent = '';
+  if (!bPlaces.shown.length) {
+    const none = document.createElement('p');
+    none.textContent = 'No place of that name on the map. Try a district, a road or a mosque, or ' + (touch.on ? 'tap' : 'click') + ' the map.';
+    box.append(none);
+    return;
+  }
+  bPlaces.shown.forEach((place, n) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.dataset.n = n;
+    if (n === 0 && bPlaces.q) row.className = 'sel';
+    const mark = document.createElement('b');
+    mark.textContent = place.letter;
+    if (!place.letter) mark.className = 'dot';
+    const name = document.createElement('span');
+    name.textContent = place.name;
+    const kind = document.createElement('i');
+    kind.textContent = B_KIND_TEXT[place.kind] + (place.kind === 'district' ? '' : '  \u00b7  ' + (zoneName(place.x, place.z) || 'Batam'));
+    const away = document.createElement('em');
+    away.textContent = bKm(Math.hypot(place.x - px, place.z - pz));
+    row.append(mark, name, kind, away);
+    box.append(row);
+  });
+  box.scrollTop = 0;
+}
+function bPlaceMove(by) {
+  const rows = $('bplace-list').querySelectorAll('button');
+  if (!rows.length) return;
+  if (rows[bPlaces.sel]) rows[bPlaces.sel].classList.remove('sel');
+  bPlaces.sel = clamp(bPlaces.sel + by, 0, rows.length - 1);
+  rows[bPlaces.sel].classList.add('sel');
+  rows[bPlaces.sel].scrollIntoView({ block: 'nearest' });
+  bDrawBigMap();
+}
+// the way to a named place: the map closes and the blue arrows lead there
+function bGoTo(place) {
+  const hit = {};
+  if (!place || !bSnapRoad(place.x, place.z, hit)) return false;
+  mission.blip = [hit.x, hit.z];
+  bNav.target = null;
+  bNav.name = place.name;
+  if (bigMap.open) bToggleBigMap(false);
+  bUpdateRoute();
+  if (mission.blip) hint(place.name + ', ' + bKm(route.length) + (bNav.pts.length > 1 ? '. Follow the blue arrows.' : '. No road leads all the way: the arrow at the top points there.'), 7);
+  return true;
+}
+function bPlacePanel() {
+  const row = document.querySelector('#bigmap .maprow');
+  if (!row || $('bplaces')) return;
+  const panel = document.createElement('div');
+  panel.id = 'bplaces';
+  panel.innerHTML = '<div class="bp-top"><input id="bplace-q" type="search" placeholder="Where to? Try Ocarina" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Find a place in Batam">'
+    + '<button id="bplace-zoom" type="button">Closer</button><button id="bplace-close" type="button" aria-label="Close the map">\u00d7</button></div><div id="bplace-list"></div>';
+  row.append(panel);
+  const box = $('bplace-q');
+  panel.addEventListener('click', (ev) => ev.stopPropagation());          // on a phone a tap on the map itself closes it; a tap in here does not
+  box.addEventListener('input', () => {
+    bPlaceShow(box.value);
+    bDrawBigMap();
+  });
+  box.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      bGoTo(bPlaces.shown[bPlaces.sel]);
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      bToggleBigMap(false);
+    } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      bPlaceMove(ev.key === 'ArrowDown' ? 1 : -1);
+    }
+  });
+  $('bplace-list').addEventListener('click', (ev) => {
+    const hitRow = ev.target.closest('button');
+    if (hitRow) bGoTo(bPlaces.shown[+hitRow.dataset.n]);
+  });
+  $('bplace-zoom').addEventListener('click', () => {
+    bBig.level = bBig.level === 2 ? 1 : 2;
+    bBigView();
+    bDrawBigMap();
+  });
+  $('bplace-close').addEventListener('click', () => bToggleBigMap(false));
 }
 
 // ---------- the panel ----------
@@ -841,7 +1011,7 @@ function bHud() {
   if (target) {
     const rel = wrapPi(Math.atan2(target[0] - px, target[1] - pz) - cam.yaw);
     $('way-arrow').style.transform = 'rotate(' + (-rel).toFixed(2) + 'rad)';
-    setText('way-dist', route.length >= 1000 ? (route.length / 1000).toFixed(1) + ' km' : Math.round(route.length / 10) * 10 + ' m');
+    setText('way-dist', (bNav.name ? (bNav.name.length > 24 ? bNav.name.slice(0, 23) + '\u2026' : bNav.name) + '  \u00b7  ' : '') + bKm(route.length));
     $('way').className = 'show goal';
   } else {
     $('way').className = '';
@@ -978,10 +1148,12 @@ const bStartGameCity = startGame;
 function bStartGame() {
   bStartGameCity(false);
   intro.on = false;
-  hint(touch.on ? 'Batam. The grey car and the red motorbike are yours. MAP shows the island: tap it to set a destination.'
-    : 'Batam. F: get in the car or on the motorbike.  M: the map, click it to set a destination.', 9);
+  hint(touch.on ? 'Batam. The grey car and the red motorbike are yours. Tap the round map, then pick a place: the blue arrows lead there.'
+    : 'Batam. F: get in the car or on the motorbike.  M: the map. Type a place, Ocarina for one, and press Enter.', 9);
 }
 function bUpdate(dt, realDt, shown) {
+  // the world waits while the map is open: nobody drives into a wall while typing a name
+  if (bigMap.open && state === 'play') return;
   const [fx, fz] = focus();
   updateSky(dt, fx, fz);
   if (state === 'play') {
@@ -1154,6 +1326,7 @@ function bAutopilot(car, dt) {
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
+  big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo,
   // n points on the drawn roads, by length: [x, z, edge]
   sample(n, seed) {
     const m = BM;
@@ -1250,19 +1423,11 @@ function bStart() {
     hint('Back at the Batam Centre ferry terminal.', 5);
   };
   $('bigmap').style.pointerEvents = 'auto';
+  $('bigmap').classList.add('batam');
   $('bigmap-canvas').addEventListener('click', bMapClick);
   const legend = document.querySelector('#bigmap .legend');
-  if (legend) {
-    const names = { barelang: 'Barelang bridge', welcome: 'Welcome to Batam sign', mosque: 'Great Mosque', square: 'Engku Putri square', ferry: 'Batam Centre ferry terminal', airport: 'Hang Nadim airport', port: 'Batu Ampar port', shipyard: 'Tanjung Uncang shipyards' };
-    legend.innerHTML = '';
-    for (const [key, letter] of B_MARKS) {
-      const b = document.createElement('b');
-      b.textContent = letter;
-      const span = document.createElement('span');
-      span.textContent = names[key];
-      legend.append(b, span);
-    }
-  }
+  if (legend) legend.style.display = 'none';      // the eight landmarks head the list of places instead
+  bPlacePanel();
   document.title = 'Neon Coast \u00b7 Batam';
   const tag = document.querySelector('#title .tag');
   if (tag) tag.textContent = 'Batam at full size, from OpenStreetMap: every road of the island, the coast and eight landmarks. Drive it by car or motorbike, on the left. The map only for now: no jobs, no police.';

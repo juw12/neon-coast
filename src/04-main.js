@@ -552,7 +552,7 @@ function showScreen(id) {
 }
 
 function refreshLockHint() {
-  $('lockhint').classList.toggle('show', state === 'play' && !touch.on && document.pointerLockElement !== canvas);
+  $('lockhint').classList.toggle('show', state === 'play' && !touch.on && document.pointerLockElement !== canvas && !(BATAM && bigMap.open));
 }
 
 function lockPointer() {
@@ -674,6 +674,11 @@ function keyAction(code) {
     return;
   }
   if (state !== 'play') return;
+  if (BATAM && bigMap.open && code !== 'KeyM') {
+    // the Batam map takes the mouse and the world waits: Esc closes the map, it does not pause
+    if (code === 'Escape') toggleBigMap(false);
+    return;
+  }
   if (ride.t > 0) {
     if (code === 'KeyF' || code === 'KeyE' || code === 'Enter') endRide();
     else if (code === 'KeyP' || code === 'Escape') pause();
@@ -697,6 +702,7 @@ function keyAction(code) {
   }
 }
 window.addEventListener('keydown', (e) => {
+  if (e.target && e.target.id === 'bplace-q') return;        // typing the name of a place on the Batam map
   if (state === 'play' && GAME_KEYS.has(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true;
@@ -717,6 +723,10 @@ document.addEventListener('mousemove', (e) => {
 });
 canvas.addEventListener('mousedown', (e) => {
   if (state !== 'play' || touch.on) return;
+  if (BATAM && bigMap.open) {
+    toggleBigMap(false);            // a click beside the Batam map closes it and takes the mouse back
+    return;
+  }
   if (document.pointerLockElement !== canvas) {
     lockPointer();
     return;
@@ -728,7 +738,8 @@ window.addEventListener('mouseup', () => {
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
-  if (!locked && state === 'play') pause();
+  // the Batam map lets the mouse go so that it can be clicked: until 2.1 that paused the game and shut the map again
+  if (!locked && state === 'play' && !(BATAM && bigMap.open)) pause();
   refreshLockHint();
 });
 document.addEventListener('visibilitychange', () => {
