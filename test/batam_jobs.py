@@ -222,6 +222,7 @@ def main():
             page.keyboard.press("m")
             page.wait_for_timeout(2500)
             page.screenshot(path=str(SHOTS / "jobs-map.png"))
+            facts["banner_over_map"] = page.evaluate("document.getElementById('banner').className")
             page.keyboard.press("m")
         except Exception as err:                    # the picture is for a person to look at, not a gate
             print("map picture not taken:", err, flush=True)

@@ -201,6 +201,12 @@ if (BATAM) {
     if (tag) tag.textContent = tag.textContent.replace('The map only for now: no jobs, no police.', 'Eight paid runs lead you round its real places. No police yet.');
     renderSettings();
   };
+  // the title of a run is not left lying across the map when it is opened
+  const bToggleMapPlain = toggleBigMap;
+  toggleBigMap = function (open) {
+    bToggleMapPlain(open);
+    if (bigMap.open) $('banner').className = '';
+  };
   // for the checks (test/batam_jobs.py)
   BT.jobs = {
     job: bJob, list: B_JOBS, terms: bJobTerms, spot: bJobSpot,
