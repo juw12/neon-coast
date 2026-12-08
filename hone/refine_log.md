@@ -1463,3 +1463,61 @@ What the three judges ask for next, in their order:
 3. Round 5, the car: a load on each of four wheels with roll and pitch that feed back into the tyres (now drawn only), and understeer measured per class in the built game (deg per g on the pad of P4).
 4. Small: the sports car reaches 304 km/h in sixth and settles at 288 km/h in seventh (arithmetic); the taxi is 13.5% slow to 100 km/h; check 4 failed once in four measurements; thrill on a slow computer red once; `SECURITY.md` and Dependabot (two low findings of the audit).
 5. Not taken from online: models, textures, sounds. Only figures were taken.
+
+# Run 13 (2026-12-08): "the app hone it like real gta6 game like setting map etc. gameplay all 100% hone then u can stop"
+
+Loop mode on the Batam map (branch `agent/batam-map`, draft pull request 23). Started at `9a9193d`.
+
+## Run queue
+
+1. Gameplay: paid runs on the Batam map (it had none: "map only"). DONE, rounds 1 and 2 below.
+2. Map: a mark for the job on both maps. DONE (round 1, fixed in round 2). The search by name on the map
+   is another chat's work of the same evening (`0358d83`, `0bb1401`, `8c9b2a7`); this run was rebased on it.
+3. Police on the Batam roads. NOT STARTED (the city's police code places and steers cars on the city's
+   grid: `spawnCop`, `roadC`, `nodeOf`; it needs its own pathing on Batam's road graph).
+4. Settings for the Batam map. NOT STARTED.
+5. A scripted driver takes each run against its clock. NOT STARTED.
+6. Council on the build with the runs. NOT RUN.
+
+## Assumptions
+
+- Assumed: "the app" is Neon Coast and its Batam map. The message came in a chat about another project;
+  earlier orders for this game read "as close to GTA 6 as possible", and pull request 23 was the open work.
+- Assumed: "gameplay" comes first, because the Batam map had a map and a driving model and nothing to do on
+  it. Jobs before police: jobs need only the route planner that was already there.
+- Assumed: the terms (40 km/h plus 30 s, $50 plus $60 a km, 25% for 30% of the clock) are my guess of what
+  is fair. Nobody has driven a run against its clock; the scripted driver of `test/batam.py` did 45 to 47
+  km/h with traffic on, which is where 40 comes from.
+- Assumed: a destination the player sets wins over the job's. Without that rule the other chat's search
+  and the pass line `test/batam.py` would have had their destination replaced by the job's the moment the
+  car sat at the ferry terminal.
+- Assumed: "100%" is not a state a game reaches and I do not claim it. This run stops on the session limit.
+- Assumed: no frozen rubric was written for the runs. The gates J1 to J7 were written before the built
+  game was run, and no judge scored anything, so this run has gates and no score.
+- Assumed: the ASUS is at its load limit, so nothing was run in a browser here; all checks ran on GitHub.
+
+## Rounds (run 13)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | the Batam map at `9a9193d`: no jobs, cash and clock hidden | J1 to J7 not applicable | not scored | - | baseline | - |
+| 1 | `f3962c6`: `src/03i-batam-jobs.js` (eight runs in a ring, clock and pay from the planned way, quick bonus, fail and offer again, cash and clock on screen, a green $ on both maps, the player's own destination left alone), `test/batam_jobs.py` and its job | J1 to J7 7/7 on the first attempt (run 48070920322); batam map (the other chat's eight checks) green in the same run with the runs switched on | none ran | - | yes | first written so that a run kept its own destination on the map; changed before the first push, when the rebase showed two other checks set theirs |
+| 2 | `6913594`: the $ is drawn over the blue dot (the picture of round 1 showed it hidden under it on both maps), the title of a run is cleared when the map opens (it lay across it) | J1 to J7 7/7 on the first attempt (run 48072374567); in the same run the Batam pass line, the Batam physics and the city, havoc and pace suites green, the rest still queued when this was written | none ran | - | yes | found by looking at the two pictures the check saved, not by a gate; the pictures of this round show the $ on the small map and no title across the big one |
+
+stop: session limit after round 2 (2026-12-08). No score: no judge ran, so DONE_SCORE was not tested.
+Gates: J1 to J7 7/7 at `f3962c6` and again at `6913594`. Self-checked only; a council has not seen the build with the runs.
+
+## Handoff
+
+State: branch `agent/batam-map`, draft pull request 23, the runs at `6913594`, docs one commit later.
+
+1. A person plays the ring, on a keyboard and on a phone: is the clock fair, is the pay right, does the
+   first run starting the moment you sit in the car feel right. Needs Juwen.
+2. A scripted driver takes each of the eight runs against its clock (the driver of `test/batam.py`), so
+   that "can be done in time" is measured and not assumed. The three longest are 20 to 29 km each.
+3. Police and a wanted level on Batam's road graph (run queue 3).
+4. Something to spend the cash on, sounds for a run starting, paid and failed, the runs in the list of
+   the map's search panel, shorter runs inside Batam Centre and Nagoya between the long ones.
+5. Settings for this map (run queue 4), and the world items of run 12's handoff (rain, kerbs, bridge
+   heights, traffic on the model, shots stopped by buildings), all untouched by this run.
+6. Council on the build with the runs, then the hone sync steps once the map is released.

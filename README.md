@@ -26,8 +26,9 @@ and P to pause. Progress is stored in your browser, so use the same browser and 
 ## Batam (a second map, not released yet)
 
 The island of Batam from OpenStreetMap, at 1:1, as a second map: the **Batam map** button on the start
-screen, or `NeonCoast.html#batam`. The city of the game is unchanged. Map only: no jobs, no story, no
-police. It is on the branch `agent/batam-map` and is not in the installed web app (`index.html`, `sw.js`)
+screen, or `NeonCoast.html#batam`. The city of the game is unchanged. Eight paid runs lead round its real
+places (see Paid runs below); there is no story and no police yet. It is on the branch `agent/batam-map`
+and is not in the installed web app (`index.html`, `sw.js`)
 until it has been played.
 
 - **Data, nothing drawn by hand.** Roads, coast, water, land use, buildings, districts and places are
@@ -93,6 +94,38 @@ What these numbers do not say:
   none of 4,795 to 4,955 samples outside the map, off the tarmac, right of the centre line or against a
   one-way road), and check 4 passed twice (206 fps against 188, 135 against 114) and **failed once**
   (108 against 121). Whether that one was a busy shared Mac or the new driving is not known.
+
+### Paid runs on the Batam map
+
+Eight jobs in a ring, each starting where the one before ended, so a player who keeps going is led once
+round the island: ferry terminal, Engku Putri square, Great Mosque, the WELCOME TO BATAM sign, Batu Ampar
+port, Hang Nadim airport, the Barelang bridge, the Tanjung Uncang shipyards and back to the ferry terminal
+(`src/03i-batam-jobs.js`).
+
+- **How a run starts.** Sit in a car or on a motorbike within 26 m of the start. The grey car at the ferry
+  terminal stands a few metres from the first one, so the first run starts when you get in. With no destination of your
+  own, the blue arrows lead to the next start. A green **$** on both maps marks the start of the run on
+  offer, or the end of the run under way.
+- **Clock and pay** come from the length of the way the map plans: the clock is that length at 11 m/s
+  (40 km/h) plus 30 s, the pay is $50 plus $60 a km, rounded to $10. Arriving with 30% of the clock left
+  pays 25% more. Out of time, or dead: no pay, and the same run is offered again at its start.
+- **Measured** (run 48070920322, a GitHub Mac, 2026-12-08): the eight ways are 1.08, 1.08, 0.73, 10.5,
+  22.2, 29.2, 20.3 and 25.0 km, 110.2 km in all; they pay $110, $110, $90, $680, $1,380, $1,800, $1,270 and
+  $1,550, and the longest allows 44 min 44 s. The two long halves of the ring are long because the island is
+  at 1:1: airport to the Barelang bridge is 29 km of real road.
+- **Your own destination wins.** A place you click on the map or find by name is never taken away: no run
+  starts while one is set, a run under way keeps its clock but the arrows stay on your place, and they go
+  back to the job once you are there.
+- **Kept**: the cash and the number of runs done, in Batam's own save. The pause menu shows both.
+
+The checks are `test/batam_jobs.py`, seven gates in the built game on a GitHub Mac (J1 to J7: the offer on
+foot, the start with its clock and pay, the pay with the bonus, out of time and late, the ring of eight, a
+reload with nothing logged, your own destination left alone): 7 of 7 on the first attempt. What they do
+**not** show: the checks seat the car at each end instead of driving there, so **no run has been driven
+against its clock**, by a person or by the scripted driver. Whether 40 km/h plus 30 s is fair in traffic,
+and whether $1,800 for one run sits right beside $110 for another, is a guess until somebody plays it.
+There is still no police, no story and nothing to spend the cash on on this map, and a run makes no sound
+of its own.
 
 ### How the car drives on the Batam map
 
@@ -932,6 +965,8 @@ Needs Python with Playwright and Chrome. Run from this folder after `python buil
   read from the built game: the old driving and the new one in the same run, then every other vehicle
   against its real counterpart and three crashes (P13, P14), and a fact sheet
   (`test/batam-physics-facts.md`). `node test/batam_physics_core.js` is the arithmetic alone, no browser.
+- `python test/batam_jobs.py` - seven gates on the paid runs of the Batam map (J1 to J7, see Paid runs
+  above); it writes `test/batam-jobs-result.json` and three pictures in `test/shots/batam/`.
 
 - `python test/fps_ab.py NeonCoast.html other-build.html` - frame rate of two builds measured in turn, for
   when the PC is busy and the frame-rate gate reads low.

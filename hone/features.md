@@ -220,6 +220,12 @@
   there. `test/batam.py` is its pass line: five of six checks pass on GitHub's Macs, and the sixth (a
   separate judge names 8 of 10 unlabelled screenshots) has not been run by anyone yet. No real phone has
   run this map, and stage 2 (Sekupang, Batu Aji, Muka Kuning, Nongsa in the detail of stage 1) is open.
+- Batam, paid runs (same branch, not released): eight jobs in a ring between the real places of the island
+  (`src/03i-batam-jobs.js`), each starting where the last ended, 110.2 km in all. The clock is the planned
+  way at 40 km/h plus 30 s, the pay $50 plus $60 a km, 25% more for arriving with 30% of the clock left; out
+  of time means no pay and the same run again. Cash and clock on screen, a green $ on both maps, the count
+  kept in Batam's save, and a destination the player set is never taken away. `test/batam_jobs.py`: 7 of 7
+  gates in the built game. No run has been driven against its clock yet; no police, no story, no sounds.
 - Batam, how the car drives (same branch, not released): on the Batam map the vehicle you drive moves by a
   model in real units (`src/03h-batam-physics.js`): mass, torque curve and gears, tyres with a limit set
   by load and surface, weight transfer, anti-lock brakes, traction control, speed-sensitive steering,
