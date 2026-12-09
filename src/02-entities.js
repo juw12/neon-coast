@@ -606,6 +606,7 @@ function aiDrive(v, dt) {
       // out of a burning car, with nothing to read and nothing to do (the played Heat Wave runs of run 11).
       want = Math.min(want, Math.sqrt(2 * PURSUIT_BRAKE * Math.max(0, d - FOOT_GAP)));
     }
+    want = copGap(v, want);
   } else {
     if (a.wasDirect) {
       snapLane(v);
@@ -956,20 +957,31 @@ function collideVehicles() {
           impact(B, (-rel * 1.6 * mA) / (mA + mB), police);
           const mine = A.driver === 'player' ? B : B.driver === 'player' ? A : null;
           if (mine && -rel > 5) {
+            const own = mine === B ? closeA : closeB;
+            const theirs = mine === B ? closeB : closeA;
             if (mine.type === 'police') {
               // hitting a police car is a crime only when the player drove into it, not when it rammed the player
-              const own = mine === B ? closeA : closeB;
-              const theirs = mine === B ? closeB : closeA;
               if (own > 5 && own >= theirs) crime(1.3);
               if (wanted.stars >= 3) wanted.ramRest = RAM_REST[wanted.stars];
             } else {
-              crime(mine.driver ? 0.3 : 0);
+              crime(mine.driver ? bumpCrime(own, theirs) : 0);
             }
           }
         }
       }
     }
   }
+}
+
+// points for a bump with a car in traffic, from how fast each of the two closed in on the other (m/s).
+// The city counts every hard bump; the Batam map counts the ones the player drove into (03j-batam-police.js).
+function bumpCrime(own, theirs) {
+  return 0.3;
+}
+// how fast a cruiser in pursuit may go with the other cruisers about. The city leaves it as it is; on the Batam map
+// the one behind keeps off the one in front (03j-batam-police.js).
+function copGap(v, want) {
+  return want;
 }
 
 function vehiclesVsPeople(dt) {

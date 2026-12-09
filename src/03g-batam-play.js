@@ -1,7 +1,7 @@
 // =====================================================================
 // NEON COAST - part 3g: Batam, the driving. Only runs when the page is opened with #batam.
 // Traffic follows the road graph on the left, most of it motorbikes; the route to a point on the map is
-// found over the same graph; the small map, the big map and the panel are Batam's own. No jobs, no police.
+// found over the same graph; the small map, the big map and the panel are Batam's own. The paid runs are part 3i, the police part 3j.
 // =====================================================================
 
 // ---------- the motorbike ----------
@@ -261,7 +261,7 @@ function bSpawnTraffic(minD, maxD, parked) {
 }
 
 // ---------- people on the kerb ----------
-// a walker goes up one side of a stretch of street, crosses, and comes back down the other
+// a walker goes up one side of a stretch of street, crosses when the road is clear (bUpdatePed), and comes back down the other
 function bKerbLoop(x, z) {
   const m = BM;
   if (!bNearRoad(x, z, 60, 6) || (m.ef[bRoadHit.e] & 7) < 2 || (m.ef[bRoadHit.e] & 16)) return null;
@@ -272,9 +272,11 @@ function bKerbLoop(x, z) {
   const off = m.eHalf[e] + 1.4;
   const a = bEdgePoint(e, s0, {});
   const b = bEdgePoint(e, s1, {});
-  return { pts: [[a.x + a.dz * off, a.z - a.dx * off], [b.x + b.dz * off, b.z - b.dx * off], [b.x - b.dz * off, b.z + b.dx * off], [a.x - a.dz * off, a.z + a.dx * off]] };
+  return { kerb: true, pts: [[a.x + a.dz * off, a.z - a.dx * off], [b.x + b.dz * off, b.z - b.dx * off], [b.x - b.dz * off, b.z + b.dx * off], [a.x - a.dz * off, a.z + a.dx * off]] };
 }
 function bRehome(ped) {
+  ped.gone = false;
+  ped.kerbT = 0;
   ped.b = bKerbLoop(ped.x, ped.z) || { pts: [[ped.x + 4, ped.z], [ped.x + 4, ped.z + 4], [ped.x, ped.z + 4], [ped.x, ped.z]] };
   let best = 1e9;
   for (let k = 0; k < 4; k++) {
@@ -296,7 +298,7 @@ function bSpawnWalker(minD, maxD) {
   if (c < 0 || m.bCellStart[c + 1] === m.bCellStart[c]) return;      // people are where the houses are
   const loop = bKerbLoop(x, z);
   if (!loop) return;
-  const k = irand(0, 3);
+  const k = irand(0, 1) * 2;                    // on one of the two kerbs, never in the middle of the road
   const u = Math.random();
   const from = loop.pts[k];
   const to = loop.pts[(k + 1) & 3];
@@ -308,6 +310,73 @@ function bSpawnWalker(minD, maxD) {
   ped.b = loop;
   ped.dir = Math.random() < 0.5 ? 1 : -1;
   ped.k = ped.dir > 0 ? (k + 1) & 3 : k;
+}
+// A walker looks before it crosses. It waits on the kerb while anything on wheels would be at the crossing
+// before it is over, and when it has waited B_KERB_PATIENCE seconds it turns back along the kerb it came by.
+// (Before the police came to this map a walker stepped out in front of a car at any speed, and running it
+// down cost nothing. Now it costs a star, so the walker has to give the driver a chance.)
+const B_KERB_PATIENCE = 14;    // s
+const B_KERB_SPARE = 2.5;      // s on top of the time the crossing takes
+const B_KERB_LOOK = 0.25;      // s between two looks
+const bKerb = { waits: 0, turns: 0, crossings: 0 };
+function bCrossingBusy(ped, from, to) {
+  const mx = (from[0] + to[0]) / 2;
+  const mz = (from[1] + to[1]) / 2;
+  const wide = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const need = wide / Math.max(0.5, ped.speed) + B_KERB_SPARE;
+  for (const v of vehicles) {
+    if (v.dead) continue;
+    const speed = Math.hypot(v.vx, v.vz);
+    if (speed < 1.5) continue;                    // standing: a car that pulls away sees who is in front of it
+    const dx = mx - v.x;
+    const dz = mz - v.z;
+    const along = (dx * v.vx + dz * v.vz) / speed;          // m it has to go until it is level with the crossing
+    if (along < -4 || along > speed * need + 8) continue;
+    const side = Math.abs(dx * v.vz - dz * v.vx) / speed;   // m its line passes from the middle of the crossing
+    if (side < wide / 2 + 2 + along * 0.35) return true;    // wider with the distance: the road may bend
+  }
+  return false;
+}
+const bUpdatePedCity = updatePed;
+function bUpdatePed(ped, dt) {
+  const b = ped.b;
+  if (ped.state === 'walk' && b && b.kerb) {
+    const k = ped.k;
+    const j = (k - ped.dir + 4) & 3;
+    // corners 1 and 2 face each other across the road, and so do 3 and 0
+    if (ped.gone) {
+      // it has seen the road clear and set off: it does not stop again in the middle
+      if (j + k !== 3) ped.gone = false;
+    } else if (j + k === 3 && dist2(ped.x, ped.z, b.pts[j][0], b.pts[j][1]) < 1.44) {
+      ped.lookT = (ped.lookT || 0) - dt;
+      if (ped.lookT <= 0) {
+        ped.lookT = B_KERB_LOOK;
+        const busy = bCrossingBusy(ped, b.pts[j], b.pts[k]);
+        if (busy && !ped.kerbT) bKerb.waits++;
+        if (!busy) {
+          bKerb.crossings++;
+          ped.gone = true;
+          ped.lookT = 0;
+        }
+        ped.kerbT = busy ? (ped.kerbT || 0) + B_KERB_LOOK : 0;
+      }
+      if (ped.kerbT > B_KERB_PATIENCE) {
+        ped.kerbT = 0;
+        ped.dir = -ped.dir;
+        ped.k = (j + ped.dir + 4) & 3;
+        bKerb.turns++;
+      } else if (ped.kerbT > 0) {
+        // stands and looks across
+        ped.h += wrapPi(Math.atan2(b.pts[k][0] - ped.x, b.pts[k][1] - ped.z) - ped.h) * Math.min(1, dt * 6);
+        animPerson(ped.mesh, ped.phase, 0);
+        ped.mesh.rotation.y = ped.h;
+        return true;
+      }
+    } else if (ped.kerbT) {
+      ped.kerbT = 0;
+    }
+  }
+  return bUpdatePedCity(ped, dt);
 }
 
 // ---------- the way to a point on the map ----------
@@ -648,6 +717,7 @@ function bDrawMap() {
   if (mission.blip) blip(mission.blip[0], mission.blip[1], '#3fe0ff', '', true);
   const jobAt = bJobMark();          // the job on offer, or where the one under way ends (part 6): over the blue dot when both are one place
   if (jobAt) blip(jobAt[0], jobAt[1], '#5dff8f', '$', true);
+  bCopBlips(blip);                   // the cruisers after you, red and blue (part 7)
   blip(px, pz - 40000, '#ffffff', 'N', true);
   const heading = player.car ? player.car.h : player.h;
   g.save();
@@ -818,7 +888,7 @@ function bMapClick(ev) {
 
 // ---------- where to? every named place of the island, found by typing ----------
 const B_MARK_NAMES = { barelang: 'Barelang bridge', welcome: 'Welcome to Batam sign', mosque: 'Great Mosque', square: 'Engku Putri square', ferry: 'Batam Centre ferry terminal', airport: 'Hang Nadim airport', port: 'Batu Ampar port', shipyard: 'Tanjung Uncang shipyards' };
-const B_KIND_TEXT = { landmark: 'Landmark', sight: 'Sight', park: 'Park', mosque: 'Mosque', worship: 'Place of worship', ferry: 'Ferry terminal', hospital: 'Hospital', university: 'Campus', mall: 'Mall', area: 'Housing, kampung', district: 'District', road: 'Road' };
+const B_KIND_TEXT = { landmark: 'Landmark', sight: 'Sight', park: 'Park', mosque: 'Mosque', worship: 'Place of worship', ferry: 'Ferry terminal', hospital: 'Hospital', police: 'Police station', university: 'Campus', mall: 'Mall', area: 'Housing, kampung', district: 'District', road: 'Road' };
 const B_KIND_RANK = { landmark: 0, sight: 0.5, district: 1, road: 3 };     // of two that fit a text equally well: the landmark, then the sight
 // a word that stands for a kind of place lists that kind, nearest first (English and Indonesian)
 const B_KIND_WORDS = {
@@ -826,6 +896,7 @@ const B_KIND_WORDS = {
   park: 'park', parks: 'park', taman: 'park', ferry: 'ferry', ferries: 'ferry', sight: 'sight', sights: 'sight', wisata: 'sight',
   campus: 'university', university: 'university', kampus: 'university', district: 'district', districts: 'district', kelurahan: 'district',
   landmark: 'landmark', landmarks: 'landmark', housing: 'area', perumahan: 'area', kampung: 'area',
+  police: 'police', polisi: 'police', polsek: 'police', 'police station': 'police', 'kantor polisi': 'police',
 };
 const B_WENT_KEPT = 5;          // so many earlier choices are kept and listed first
 const bPlaces = { list: null, shown: [], sel: 0, q: '', loose: false, earlier: 0 };
@@ -1263,7 +1334,7 @@ function bUpdate(dt, realDt, shown) {
   }
   if (state === 'dead') {
     deadT -= realDt;
-    if (deadT <= 0) bRespawn();
+    if (deadT <= 0) respawn();          // part 3j: the nearest police station or hospital
   }
   updateParticles(dt);
   for (const line of tracers) {
@@ -1405,7 +1476,7 @@ function bAutopilot(car, dt) {
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
-  big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo,
+  big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
   // n points on the drawn roads, by length: [x, z, edge]
   sample(n, seed) {
     const m = BM;
@@ -1523,6 +1594,7 @@ if (BATAM) {
   snapLane = bSnapLane;
   spawnTraffic = bSpawnTraffic;
   spawnWalker = bSpawnWalker;
+  updatePed = bUpdatePed;
   rehome = bRehome;
   blockCorner = function (b, k) {
     return b.pts[k];
@@ -1538,7 +1610,7 @@ if (BATAM) {
   renderSettings = bRenderSettings;
   startGame = bStartGame;
   update = bUpdate;
-  // no jobs, no police, nothing to pick up on this map yet
-  cabDuty = dispatch = anotherJob = offerMission = interact = startRide = crime = spawnCop = addPickup = function () {};
+  // none of the city's jobs and nothing to pick up on this map; its police rules run here as they are (part 3j)
+  cabDuty = dispatch = anotherJob = offerMission = interact = startRide = addPickup = function () {};
   save.mission = 1;                 // in memory only: a car here can be wrecked like anywhere
 }
