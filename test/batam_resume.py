@@ -50,7 +50,9 @@ memory), started here; the game is pointed at it through localStorage "neon-coas
 Cloudflare is never touched. That needs node 24 or newer: without it R7 to R10 say NOT RUN and the suite fails.
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py; NEON_PATIENCE (a number, 1 if not
-set) multiplies how long the suite waits for the browser on a slow computer, and no limit of a check.
+set) multiplies how long the suite waits for the browser on a slow computer, and no limit of a check;
+NEON_PRIVATE=1 makes every device a private window of one browser instead of a browser with a profile of
+its own on the disk (see new_page).
 """
 import functools
 import http.server
@@ -109,6 +111,9 @@ noise = []
 touch_pages = set()
 open_pages = []               # every page still open, for what is said when a section stops
 traffic_of = {}               # page: its calls to the sync server, the answers and its reloads, in order
+PRIVATE = os.environ.get("NEON_PRIVATE") == "1"     # every device a private window of one browser, as until run 17
+PLAYWRIGHT = [None]
+profiles = []                 # the folders of the devices' browsers, removed at the end
 BEGAN = time.time()
 # Said after a stop, and nothing more: when the browser itself refuses to unlock a save (or to take the key),
 # the page writes down what the browser said and whether the page was on its way out. The game is not told.
@@ -155,14 +160,34 @@ def xz(thing):
 
 
 def new_page(browser, width=1280, height=720, init=None, **context_options):
-    """A browser of its own (storage and all). Returns the page and the list of its requests."""
-    context = browser.new_context(viewport={"width": width, "height": height}, **context_options)
+    """A device of its own: a browser with its own profile in a folder on the disk, storage and all, as a
+    person's browser has. Returns the page and the list of its requests.
+
+    Until run 17 every device was a private window of one browser (a Playwright "context"), which keeps what
+    a page stores in memory only. In six of eleven attempts on GitHub's Macs (runs 48207425930, 48213621204
+    and 48218784735) a page that was opened again came back signed out, always at one of the same two reloads
+    (the phone's in R10, the PC's in R12). The one time the suite could say what the page held (run
+    48218784735) it held a single key, the one this suite writes on every load: the account was gone and so
+    was the game's own save of eight seconds before, which no line of the game removes; the page had asked
+    the server nothing in between and the browser had refused no key. NEON_PRIVATE=1 runs the suite the old
+    way. No check is changed by this."""
+    if PRIVATE:
+        context = browser.new_context(viewport={"width": width, "height": height}, **context_options)
+    else:
+        folder = tempfile.mkdtemp(prefix="neon-resume-")
+        profiles.append(folder)
+        context = PLAYWRIGHT[0].chromium.launch_persistent_context(
+            folder, channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS,
+            viewport={"width": width, "height": height}, **context_options)
     context.set_default_timeout(30000 * PATIENCE)
     context.set_default_navigation_timeout(30000 * PATIENCE)
     if init:
         context.add_init_script(init)
     context.add_init_script(UNLOCK_WATCH)
     page = context.new_page()
+    for blank in context.pages:               # a profile opens with an empty page of its own
+        if blank != page:
+            blank.close()
     log = []
 
     def said(message):
@@ -1114,10 +1139,13 @@ def check_app(browser):
 
 def main():
     print(f"Batam: carrying on where you stopped, and the account, {GAME.stat().st_size / 1024:.0f} KB", flush=True)
+    print("every device is " + ("a private window of one browser (NEON_PRIVATE=1)" if PRIVATE else "a browser of its own with a profile on the disk"), flush=True)
     server, why = start_server()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+            PLAYWRIGHT[0] = pw
+            # the one browser whose private windows the devices were until run 17; now each device starts its own
+            browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS) if PRIVATE else None
             good, odd = None, {}
             try:
                 good, odd = check_resume(browser)
@@ -1154,13 +1182,17 @@ def main():
                 check("11 (stopped)", "the preview folder as an app", False, f"while waiting for {WHERE[0]}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
                 tell_open("11")
             close_open()
-            browser.close()
+            if browser is not None:
+                browser.close()
     finally:
         if server is not None:
             server.kill()
+        for folder in profiles:
+            shutil.rmtree(folder, ignore_errors=True)
 
     unique = sorted(set(problems))
     numbers["console"] = unique[:8]
+    numbers["devices"] = "private windows of one browser (NEON_PRIVATE=1)" if PRIVATE else f"{len(profiles)} browsers, each with a profile of its own on the disk"
     if unique:
         print("console errors or warnings:", unique[:6], flush=True)
     passed = sum(1 for r in results.values() if r["state"] == "PASS")
