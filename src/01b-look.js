@@ -1565,6 +1565,24 @@ function lookCar(type, colorHex) {
   return group;
 }
 
+// ---------- rounded shapes for people and the motorbike ----------
+// Each fits the unit cube, as the box does that they stand in for, so a part keeps its width, height and depth.
+const lookShapes = {};
+function lookShape(name) {
+  if (lookShapes[name]) return lookShapes[name];
+  let geo;
+  if (name === 'ball') geo = new T.SphereGeometry(0.5, 16, 12);
+  else if (name === 'cap') geo = new T.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.56);      // the top of a ball: hair, a cap
+  else if (name === 'torso') geo = new T.CylinderGeometry(0.5, 0.4, 1, 16);                              // narrower at the waist
+  else if (name === 'tube') geo = new T.CylinderGeometry(0.5, 0.5, 1, 14);
+  else if (name === 'limb') geo = new T.CylinderGeometry(0.5, 0.37, 1, 12);                              // narrower at the wrist, the ankle
+  else if (name === 'barX') geo = new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateZ(Math.PI / 2);
+  else if (name === 'barZ') geo = new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateX(Math.PI / 2);
+  else if (name === 'pillZ') geo = new T.CapsuleGeometry(0.5, 1, 6, 14).scale(1, 0.5, 1).rotateX(Math.PI / 2);   // round at both ends, lying along z
+  else geo = boxGeo;
+  return (lookShapes[name] = geo);
+}
+
 function startLook() {
   buildLookEnv();
   // The island (Batam) has its own ground with hills in it and none of the beach blocks: there the look is
@@ -1586,6 +1604,7 @@ function startLook() {
 // what the checks read
 LOOK.kinds = Object.keys(LOOK_CARS);
 LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length,
-  glass: !!LOOK.glass && !!buildingMat.envMap, grain: !!LOOK.grain, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0 });
+  glass: !!LOOK.glass && !!buildingMat.envMap, grain: !!LOOK.grain, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0,
+  shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0 });
 
 if (LOOK.on) startLook();

@@ -15,28 +15,58 @@ function bBuildBike(colorHex) {
   const shell = new T.Group();
   shell.rotation.order = 'YXZ';
   group.add(shell);
-  const paint = mat(colorHex);
-  const add = (w, h, d, material, x, y, z, parent) => {
-    const mesh = new T.Mesh(boxGeo, material);
+  const round = LOOK.on;          // the look: rounded parts, paint that shows the sky, tyres on rims, a rider with a visor
+  const paint = round ? lookPaint(colorHex) : mat(colorHex);
+  const add = (w, h, d, material, x, y, z, parent, shape) => {
+    const mesh = new T.Mesh(round && shape ? lookShape(shape) : boxGeo, material);
     mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     (parent || shell).add(mesh);
     return mesh;
   };
-  const painted = [add(0.3, 0.34, 0.95, paint, 0, 0.62, -0.12), add(0.36, 0.5, 0.1, paint, 0, 0.72, 0.4), add(0.2, 0.08, 0.4, paint, 0, 0.66, 0.66)];
-  add(0.27, 0.1, 0.72, mat('#1b1b1f'), 0, 0.84, -0.22);         // seat
-  add(0.08, 0.62, 0.08, trimMat, 0, 0.68, 0.6);                 // fork
-  add(0.62, 0.05, 0.05, trimMat, 0, 1.03, 0.52);                // handlebar
-  add(0.16, 0.12, 0.08, glowMat('#fff6d8'), 0, 0.93, 0.6);
-  add(0.14, 0.08, 0.05, glowMat('#ff2a2a'), 0, 0.78, -0.62);
+  const painted = [add(0.3, 0.34, 0.95, paint, 0, 0.62, -0.12, null, 'pillZ'), add(0.36, 0.5, 0.1, paint, 0, 0.72, 0.4, null, 'ball'),
+    add(0.2, 0.08, 0.4, paint, 0, 0.66, 0.66, null, 'ball')];
+  add(0.27, 0.1, 0.72, mat('#1b1b1f'), 0, 0.84, -0.22, null, 'pillZ');         // seat
+  const fork = add(0.08, 0.62, 0.08, trimMat, 0, 0.68, 0.6, null, 'tube');
+  add(0.62, 0.05, 0.05, trimMat, 0, 1.03, 0.52, null, 'barX');                 // handlebar
+  add(0.16, 0.12, 0.08, glowMat('#fff6d8'), 0, 0.93, 0.6, null, 'ball');
+  add(0.14, 0.08, 0.05, glowMat('#ff2a2a'), 0, 0.78, -0.62, null, 'ball');
+  if (round) {
+    fork.rotation.x = -0.2;                                                    // raked back, as a fork is
+    painted[1].scale.z = 0.17;
+    painted.push(add(0.25, 0.22, 0.2, paint, 0, 0.93, 0.53, null, 'ball'));    // the head the lamp sits in
+    add(0.25, 0.26, 0.38, lookCarMats.dark, 0, 0.44, 0.0, null, 'ball');       // engine
+    add(0.085, 0.085, 0.56, lookCarMats.chrome, 0.16, 0.36, -0.5, null, 'barZ');   // exhaust
+    add(0.1, 0.03, 0.42, lookCarMats.dark, 0, 0.36, 0.08);                     // foot board
+    for (const side of [-1, 1]) {
+      add(0.07, 0.07, 0.11, mat('#16171b'), side * 0.3, 1.03, 0.52, null, 'barX');       // grips
+      add(0.02, 0.15, 0.02, trimMat, side * 0.24, 1.1, 0.51, null, 'tube').rotation.z = -side * 0.35;
+      add(0.11, 0.07, 0.03, lookCarMats.chrome, side * 0.27, 1.19, 0.5, null, 'ball');   // mirrors
+    }
+  }
+  const wheelParts = round ? lookCarParts('sedan') : null;
   const wheel = (z) => {
     const pivot = new T.Group();
     pivot.position.set(0, 0.3, z);
-    const tyre = new T.Mesh(wheelGeo, tireMat);
-    tyre.scale.set(0.42, 0.83, 0.83);
-    tyre.castShadow = true;
-    pivot.add(tyre);
+    if (round) {
+      // the car's tyre and rim, narrower, with a rim face on each side
+      const tyre = new T.Mesh(wheelParts.tyre, lookCarMats.tyre);
+      tyre.scale.set(0.4, 0.83, 0.83);
+      tyre.castShadow = true;
+      pivot.add(tyre);
+      for (const side of [0, Math.PI]) {
+        const rim = new T.Mesh(wheelParts.rimGeo, lookCarMats.rim);
+        rim.scale.set(0.4, 0.83, 0.83);
+        rim.rotation.y = side;
+        pivot.add(rim);
+      }
+    } else {
+      const tyre = new T.Mesh(wheelGeo, tireMat);
+      tyre.scale.set(0.42, 0.83, 0.83);
+      tyre.castShadow = true;
+      pivot.add(tyre);
+    }
     shell.add(pivot);
     return pivot;
   };
@@ -46,12 +76,24 @@ function bBuildBike(colorHex) {
   const rider = new T.Group();
   const jacket = mat(pick(B_JACKETS));
   const trousers = mat('#2a2c33');
-  add(0.38, 0.52, 0.24, jacket, 0, 1.2, -0.14, rider).rotation.x = 0.18;
-  add(0.25, 0.26, 0.27, mat(pick(B_HELMETS)), 0, 1.6, -0.06, rider);
+  add(0.38, 0.52, 0.24, jacket, 0, 1.2, -0.14, rider, 'torso').rotation.x = 0.18;
+  add(0.25, 0.26, 0.27, mat(pick(B_HELMETS)), 0, 1.6, -0.06, rider, 'ball');
   for (const side of [-1, 1]) {
-    add(0.09, 0.09, 0.5, jacket, side * 0.23, 1.2, 0.2, rider).rotation.x = 0.35;
-    add(0.13, 0.13, 0.44, trousers, side * 0.18, 0.84, 0.06, rider);
-    add(0.11, 0.4, 0.11, trousers, side * 0.18, 0.6, 0.24, rider);
+    add(0.09, 0.09, 0.5, jacket, side * 0.23, 1.2, 0.2, rider, 'barZ').rotation.x = 0.35;
+    add(0.13, 0.13, 0.44, trousers, side * 0.18, 0.84, 0.06, rider, 'barZ');
+    add(0.11, 0.4, 0.11, trousers, side * 0.18, 0.6, 0.24, rider, 'limb');
+  }
+  if (round) {
+    const lid = rider.children[1];
+    lid.scale.set(0.29, 0.3, 0.31);                                            // a helmet is bigger than a head
+    add(0.24, 0.11, 0.1, lookCarMats.glass, 0, 1.61, 0.065, rider, 'ball');     // visor
+    add(0.44, 0.17, 0.27, jacket, 0, 1.42, -0.1, rider, 'ball');                // shoulders
+    add(0.12, 0.1, 0.12, mat('#c99873'), 0, 1.47, -0.08, rider, 'tube');        // neck
+    add(0.34, 0.16, 0.3, trousers, 0, 0.92, -0.2, rider, 'ball');               // seat of the trousers
+    for (const side of [-1, 1]) {
+      add(0.08, 0.08, 0.1, mat('#c99873'), side * 0.25, 1.06, 0.45, rider, 'ball');   // hands on the grips
+      add(0.11, 0.09, 0.26, mat('#1a1a1e'), side * 0.18, 0.4, 0.29, rider, 'ball');   // shoes
+    }
   }
   shell.add(rider);
   const beam = new T.Mesh(beamPoolGeo, lampGlowMat);

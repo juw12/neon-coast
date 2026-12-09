@@ -315,14 +315,14 @@ function bTri(b, x0, y0, z0, x1, y1, z1, x2, y2, z2, col) {
   b.i.push(a, a + 1, a + 2);
 }
 // an upright wall from (x0, z0) to (x1, z1), facing right of that direction turned... outward for a footprint ring
-function bWall(b, x0, z0, x1, z1, y0, y1, u0, u1, v0, v1, col) {
+function bWall(b, x0, z0, x1, z1, y0, y1, u0, u1, v0, v1, col, low) {
   const dx = x1 - x0;
   const dz = z1 - z0;
   const len = Math.hypot(dx, dz) || 1;
   const nx = -dz / len;
   const nz = dx / len;
-  const a = bVert(b, x0, y0, z0, nx, 0, nz, u0, v0, col);
-  bVert(b, x1, y0, z1, nx, 0, nz, u1, v0, col);
+  const a = bVert(b, x0, y0, z0, nx, 0, nz, u0, v0, low || col);     // low: the colour at the foot, where less of the sky reaches
+  bVert(b, x1, y0, z1, nx, 0, nz, u1, v0, low || col);
   bVert(b, x1, y1, z1, nx, 0, nz, u1, v1, col);
   bVert(b, x0, y1, z0, nx, 0, nz, u0, v1, col);
   b.i.push(a, a + 1, a + 2, a, a + 2, a + 3);
@@ -538,6 +538,7 @@ const bNodeGrid = BATAM ? (() => {
 })() : null;
 const bDegree = (n) => BM.incStart[n + 1] - BM.incStart[n];
 const B_UP = [1, 1, 1];
+const B_SHOP_LOW = [0.8, 0.8, 0.8];             // the foot of a shop front with the look on
 function bRoadMesh(ci, cj, x0, z0, extras) {
   const m = BM;
   const buf = bBuf();
@@ -759,7 +760,128 @@ function bDome(b, cx, y, cz, r, col) {
     }
   }
 }
+// ---------- with the look on: a tree with a trunk and a crown, a parapet round a flat roof, an awning ----------
+const B_BARK = [0.33, 0.25, 0.19];
+const B_BARK_LOW = [0.2, 0.15, 0.115];
+const bTint = (col, k) => [Math.min(1, col[0] * k), Math.min(1, col[1] * k), Math.min(1, col[2] * k)];
+const bLeafNoise = (a, b2, c) => {
+  const s = Math.sin(a * 12.9898 + b2 * 78.233 + c * 37.719) * 43758.5453;
+  return s - Math.floor(s);
+};
+// a ball of leaves: a top, three rings of six and an underside; lit on top and dark below, no two rings alike
+function bCrown(b, cx, cy, cz, r, ry, col, turn) {
+  const S = 6;
+  const base = b.count;
+  bVert(b, cx, cy + ry, cz, 0, 1, 0, 0.01, 0.01, bTint(col, 1.26));
+  bVert(b, cx, cy - ry * 0.78, cz, 0, -1, 0, 0.01, 0.01, bTint(col, 0.4));
+  const rings = [[0.56, 0.7, 1.1], [0.04, 1, 0.86], [-0.5, 0.72, 0.56]];      // height, radius, how light
+  for (let j = 0; j < 3; j++) {
+    const g = rings[j];
+    for (let k = 0; k < S; k++) {
+      const a = turn + j * 0.52 + (k / S) * Math.PI * 2;
+      const wide = g[1] * (0.84 + 0.32 * bLeafNoise(cx + k, cz + j, 1));
+      const lift = (bLeafNoise(cx + k, cz + j, 2) - 0.5) * 0.24;
+      const nx = Math.cos(a) * g[1];
+      const nz = Math.sin(a) * g[1];
+      const ny = g[0] * 1.15;
+      const len = Math.hypot(nx, ny, nz);
+      bVert(b, cx + Math.cos(a) * r * wide, cy + (g[0] + lift) * ry, cz + Math.sin(a) * r * wide, nx / len, ny / len, nz / len, 0.01, 0.01,
+        bTint(col, g[2] * (0.9 + 0.22 * bLeafNoise(cx + k, cz + j, 3))));
+    }
+  }
+  for (let k = 0; k < S; k++) {
+    const k1 = (k + 1) % S;
+    b.i.push(base, base + 2 + k1, base + 2 + k);
+    for (let j = 0; j < 2; j++) {
+      const up = base + 2 + j * S;
+      const low = up + S;
+      b.i.push(up + k, low + k1, low + k, up + k, up + k1, low + k1);
+    }
+    b.i.push(base + 1, base + 2 + 2 * S + k, base + 2 + 2 * S + k1);
+  }
+}
+function bTreeLook(b, x, y, z, r, h, col) {
+  const turn = x * 0.7 + z;
+  const top = y + h * 0.44;
+  const thick = Math.max(0.16, r * 0.1);
+  const base = b.count;
+  for (let k = 0; k < 4; k++) {
+    const a = turn + (k / 4) * Math.PI * 2;
+    const cx = Math.cos(a);
+    const cz = Math.sin(a);
+    bVert(b, x + cx * thick * 1.35, y, z + cz * thick * 1.35, cx, 0, cz, 0.01, 0.01, B_BARK_LOW);
+    bVert(b, x + cx * thick * 0.8, top, z + cz * thick * 0.8, cx, 0, cz, 0.01, 0.01, B_BARK);
+  }
+  for (let k = 0; k < 4; k++) {
+    const p = base + k * 2;
+    const q = base + ((k + 1) % 4) * 2;
+    b.i.push(p + 1, q, p, p + 1, q + 1, q);
+  }
+  bCrown(b, x, y + h * 0.66, z, r, h * 0.36, col, turn);
+  if (h > 8.5) {                                // a tall tree carries a second, smaller head of leaves to one side
+    const a = turn * 1.7;
+    bCrown(b, x + Math.cos(a) * r * 0.62, y + h * 0.5, z + Math.sin(a) * r * 0.62, r * 0.62, h * 0.22, bTint(col, 0.92), turn + 1);
+  }
+  LOOK.trees = (LOOK.trees || 0) + 1;
+}
+// the wall of a flat roof carried up past it, with a pale coping, and its inner face
+function bParapet(b, i, x0, z0, y, col) {
+  const m = BM;
+  const a = m.bo[i];
+  const n = m.bo[i + 1] - a;
+  const H = 0.7;
+  const cap = bTint(col, 1.12);
+  const inner = bTint(col, 0.62);
+  for (let q = 0; q < n; q++) {
+    const ax = m.bx[a + q] - x0;
+    const az = m.bz[a + q] - z0;
+    const bx = m.bx[a + (q + 1) % n] - x0;
+    const bz = m.bz[a + (q + 1) % n] - z0;
+    if (Math.hypot(bx - ax, bz - az) < 0.2) continue;
+    bWall(b, ax, az, bx, bz, y, y + H, 0.01, 0.01, 0.01, 0.01, cap);
+    bWall(b, bx, bz, ax, az, y, y + H, 0.01, 0.01, 0.01, 0.01, inner);
+  }
+  LOOK.parapets = (LOOK.parapets || 0) + 1;
+}
+// a sloped cloth roof over a shop front: its top, and its underside in shade
+const B_AWNING = ['#b8423a', '#2f6f8f', '#c9a23a', '#3f7d55', '#8a4f7d', '#d9d2c2', '#c96a2b'].map(bRGB);
+function bAwning(b, ax, az, bx, bz, y, col) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz) || 1;
+  const nx = -dz / len;
+  const nz = dx / len;
+  const OUT = 1.1;
+  const DROP = 0.45;
+  const inset = Math.min(0.5, len * 0.08);
+  const px = ax + (dx / len) * inset;
+  const pz = az + (dz / len) * inset;
+  const qx = bx - (dx / len) * inset;
+  const qz = bz - (dz / len) * inset;
+  const k = 1 / Math.hypot(DROP, OUT);
+  const under = bTint(col, 0.45);
+  const edge = bTint(col, 0.8);
+  // the top: from the wall out and down
+  let v = bVert(b, px, y, pz, nx * DROP * k, OUT * k, nz * DROP * k, 0.01, 0.01, col);
+  bVert(b, qx, y, qz, nx * DROP * k, OUT * k, nz * DROP * k, 0.01, 0.01, col);
+  bVert(b, qx + nx * OUT, y - DROP, qz + nz * OUT, nx * DROP * k, OUT * k, nz * DROP * k, 0.01, 0.01, edge);
+  bVert(b, px + nx * OUT, y - DROP, pz + nz * OUT, nx * DROP * k, OUT * k, nz * DROP * k, 0.01, 0.01, edge);
+  b.i.push(v, v + 2, v + 1, v, v + 3, v + 2);
+  // the underside
+  v = bVert(b, px, y - 0.04, pz, 0, -1, 0, 0.01, 0.01, under);
+  bVert(b, qx, y - 0.04, qz, 0, -1, 0, 0.01, 0.01, under);
+  bVert(b, qx + nx * OUT, y - DROP - 0.04, qz + nz * OUT, 0, -1, 0, 0.01, 0.01, under);
+  bVert(b, px + nx * OUT, y - DROP - 0.04, pz + nz * OUT, 0, -1, 0, 0.01, 0.01, under);
+  b.i.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  // the hanging edge at the front
+  bWall(b, px + nx * OUT, pz + nz * OUT, qx + nx * OUT, qz + nz * OUT, y - DROP - 0.28, y - DROP, 0.01, 0.01, 0.01, 0.01, edge);
+  LOOK.awnings = (LOOK.awnings || 0) + 1;
+}
 function bTree(b, x, y, z, r, h, col) {
+  if (LOOK.on) {
+    bTreeLook(b, x, y, z, r, h, col);
+    return;
+  }
   const base = b.count;
   const sides = 5;
   const turn = x * 0.7 + z;
@@ -810,6 +932,8 @@ function bBuildingMeshes(ci, cj, x0, z0) {
     const top = g1 + height;
     const palette = B_WALLS[kind];
     const col = palette[hash % palette.length];
+    // with the look on a wall is darker at its foot: the taller the wall, the deeper the shade it stands in
+    const low = LOOK.on ? bTint(col, height > 14 ? 0.62 : 0.72) : null;
     const windows = kind !== 2 && kind !== 5 && kind !== 7;
     const shopFront = (kind === 1 || kind === 3 || kind === 4) && height > SHOP_H + 1.5;
     const wallBase = kind === 7 ? top - 0.6 : g0 - 0.6;
@@ -821,7 +945,7 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.2) continue;
       if (!windows) {
-        bWall(walls, ax, az, bx, bz, wallBase, top, 0.01, 0.01, 0.01, 0.01, col);
+        bWall(walls, ax, az, bx, bz, wallBase, top, 0.01, 0.01, 0.01, 0.01, col, kind === 7 ? null : low);
         continue;
       }
       const bays = Math.max(1, Math.round(len / 3.5));
@@ -829,10 +953,11 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       const v0 = ((hash >>> 5) % 8) / 8;
       if (shopFront && len >= 4) {
         const s0 = ((hash + q) % 4) / 4;
-        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, 1, B_UP);
-        bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col);
+        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
+        bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col, low && bTint(col, 0.8));
+        if (LOOK.on && len >= 5 && (hash + q * 7) % 3 !== 0) bAwning(walls, ax, az, bx, bz, g1 + SHOP_H - 1.4, B_AWNING[(hash + q) % B_AWNING.length]);
       } else {
-        bWall(walls, ax, az, bx, bz, wallBase, top, u0, u0 + bays / 8, v0, v0 + floors / 8, col);
+        bWall(walls, ax, az, bx, bz, wallBase, top, u0, u0 + bays / 8, v0, v0 + floors / 8, col, low);
       }
     }
     if (n === 4 && (kind === 0 || kind === 2 || kind === 6)) {
@@ -841,6 +966,17 @@ function bBuildingMeshes(ci, cj, x0, z0) {
     } else {
       const roofs = kind === 0 || kind === 6 ? B_ROOF_HOUSE : kind === 2 ? B_ROOF_SHED : B_ROOF_FLAT;
       bRoofFlat(walls, i, x0, z0, top, roofs[(hash >>> 8) % roofs.length]);
+      if (LOOK.on && kind !== 7 && kind !== 5 && height > 5) {
+        bParapet(walls, i, x0, z0, top, col);
+        // a tall block has a stair head or a tank room on its roof
+        const rx = (m.bBox[i * 4] + m.bBox[i * 4 + 2]) / 2;
+        const rz = (m.bBox[i * 4 + 1] + m.bBox[i * 4 + 3]) / 2;
+        const room = Math.min(m.bBox[i * 4 + 2] - m.bBox[i * 4], m.bBox[i * 4 + 3] - m.bBox[i * 4 + 1]);
+        if (height > 11 && room > 9 && bBuildingAt(rx, rz) === i) {
+          const off = ((hash >>> 13) % 5 - 2) * room * 0.06;
+          bBox(walls, rx - x0 + off, rz - z0 - off, clamp(room * 0.14, 1.2, 3), top, top + 2.6, bTint(col, 0.88));
+        }
+      }
     }
     const cx = (m.bBox[i * 4] + m.bBox[i * 4 + 2]) / 2 - x0;
     const cz = (m.bBox[i * 4 + 1] + m.bBox[i * 4 + 3]) / 2 - z0;
