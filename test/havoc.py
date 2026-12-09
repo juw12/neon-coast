@@ -258,12 +258,12 @@ PROP_JS = """(setup) => new Promise(done => {""" + TOOLS + """
     // read a frame later and also holds what the car lost rolling through the rest of that frame without the
     // throttle: one step of 1/60 s on a fast computer, up to six on a slow one (0.95 for a bin there, three times
     // out of three in run 48229623954, where the hit alone costs 1%).
-    let standing = target.st, into = 0;
+    let stateNow = target.st, into = 0;
     Object.defineProperty(target, 'st', {
         configurable: true, enumerable: true,
-        get: () => standing,
+        get: () => stateNow,
         set: (value) => {
-            if (standing === 0 && value !== 0 && !into) {
+            if (stateNow === 0 && value !== 0 && !into) {
                 into = speedOf(c);
                 let vz = c.vz;
                 Object.defineProperty(c, 'vz', {
@@ -275,11 +275,11 @@ PROP_JS = """(setup) => new Promise(done => {""" + TOOLS + """
                     },
                 });
             }
-            standing = value;
+            stateNow = value;
         },
     });
     const plain = () => {
-        Object.defineProperty(target, 'st', { configurable: true, enumerable: true, writable: true, value: standing });
+        Object.defineProperty(target, 'st', { configurable: true, enumerable: true, writable: true, value: stateNow });
         const vz = c.vz;
         Object.defineProperty(c, 'vz', { configurable: true, enumerable: true, writable: true, value: vz });
     };
