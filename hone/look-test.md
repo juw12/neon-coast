@@ -100,3 +100,15 @@ file both had changed). What changed in the look itself:
 Open from the first note, still open: the frame rate on the ASUS, people, a judge. Closed: the other kinds of
 car. The first note said run 48103651475 was not read: it belongs to pull request 25 and was not read here either.
 
+## Run 18 (2026-12-09): a judge for the picture, and round 6
+
+- Rubric `hone/rubric-batam-look.md` (BL1), frozen at `2fd6b1d` before any score. Views and sheets:
+  `hone/judge/bl-views.md`. Judge: Pega-Vision, Pega-Thinking, GLM-5.3-Flash, score and side-by-side pair.
+- Round 6 (`4d51d3c`), kept: trees with crowns, wall foot shade, parapets, awnings, rounded people, rounded
+  motorbike and rider. 5.5 to 6.28. Pair against the baseline: for 7, against 0, ties 8.
+- Rounds 7 (`4afbeea`) and 8 (`b15c6bb`), not kept: gates green, pairs against round 6 won (4 and 3 votes for,
+  none against), score 5.63 and 6.01, no gain of 0.3. They are on `try/batam-look-r8`.
+- Stopped on a plateau at 6.28 of 10. Pass mark 8.5. The full table, the judge log and what would move the
+  score are in `hone/refine_log.md`, run 18.
+- The same pictures scored twice differ by up to 0.6: the score of a version is the mean of its scorings.
+- The view "wood" is the same spot as "trees" (the map has no wood there): fix before the next loop.

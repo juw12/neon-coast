@@ -1,0 +1,150 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Cars read at a glance as their kind (sedan, van, police) with shaped bodies and round wheels, though paint lacks sky reflection.",
+        "C2": "Windows show lit rooms at night (Sheet C), but building fronts lack depth and signs, looking repetitive.",
+        "C3": "Roads have crisp markings, but trees are low-poly cones without visible trunks, bordering on the 'two cones' anchor.",
+        "C4": "Noon, dusk, and night have distinct colors and shadows hold objects to the ground, but lighting lacks 'postcard' grade.",
+        "C5": "The player character is a stack of boxes with a blocky head and no human proportions (Sheet E)."
+      },
+      "fixes": [
+        "Replace the blocky 'stack of boxes' character models with meshes featuring rounded heads, limbs, and human proportions.",
+        "Replace the geometric cone trees with models that include distinct trunks and varied foliage to match shipped game quality.",
+        "Add unique architectural details to building fronts (signs, awnings, doors) to break the repetition of identical boxes."
+      ],
+      "total": 6.45,
+      "seconds": 32.7
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 4.0,
+        "C3": 3.0,
+        "C4": 6.0,
+        "C5": 3.0
+      },
+      "evidence": {
+        "C1": "Cars are basic boxy shapes with some kind differentiation (sedan/pickup/van/police) and paint that picks up sky tones at dusk, but wheels are flat black discs with no rims or tyres, no glass detail, no lamps, no interiors; motorbike is a red box on two black circles with a yellow block rider",
+        "C2": "Buildings are large flat boxes with a repeating window picture across the facade; windows glow at night and walls show some light/shade, but no signs, awnings, doors, depth behind glass, and neighbours look near-identical",
+        "C3": "Road has white lane lines and crosswalks but reads as flat grey, grass is a uniform flat green with no surface texture, trees are simple green cones with no trunk or crown variation, no kerbs or verges modelled",
+        "C4": "Noon, dusk and night each have distinct sky colour and ambient tone, shadows hold cars and buildings to the ground, car headlights glow at night; but distance does not fade into the sky and the frame is not yet 'one grade'",
+        "C5": "Player is a stack of boxes: pink torso block, dark leg block, square head with two dot eyes; no rounded head, no arms, no human proportions; motorbike rider is a plain yellow block"
+      },
+      "fixes": [
+        "Replace the box-stack player with a figure that has a rounded head, visible arms and legs in human proportions, and clothes that read (C5 is the weakest and most visible primitive)",
+        "Add vehicle detail: wheel rims and tyres, glass with reflection, head/tail-lamp geometry, and at least a hint of interior so cars stop reading as boxes (C1)",
+        "Replace the cone trees with trunks and crowns that have light and dark in them, and give the grass and road surface texture plus kerbs/verges so the ground reads as a place (C3)"
+      ],
+      "total": 4.05,
+      "seconds": 14.0
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 5.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police read as kinds with glass and lamps, but motorbike is crude boxes, rider stiff, no visible rims",
+        "C2": "Night windows lit in varied colours, roofs have overhangs, but shopfronts are flat dark panels, no signs, awnings or depth",
+        "C3": "Road has crisp markings and mottled tarmac, but trees are bare floating cones with no trunk or shaded crown",
+        "C4": "Noon, dusk, night each have own grade; headlight pool and lit windows at night, distance haze; noon shots still flat",
+        "C5": "Distinct head, torso, limbs and readable clothes, but head is a hard box, face two marks, no hands"
+      },
+      "fixes": [
+        "Replace cone trees with trunk plus layered foliage carrying light and dark; heaviest weighted gap (C3, 0.25)",
+        "Author the shopfronts: signs, awnings, doors and depth behind glass so neighbouring fronts differ (C2, 0.25)",
+        "Reshape motorbike and rider: proper frame, wheels with rims, rider seated with bent arms like a person (C1)"
+      ],
+      "total": 5.6,
+      "seconds": 271.3
+    }
+  },
+  "quorum": 3,
+  "council_score": 5.5,
+  "criterion_median": {
+    "C1": 6.0,
+    "C2": 5.0,
+    "C3": 5.0,
+    "C4": 7.0,
+    "C5": 4.0
+  },
+  "criterion_spread": {
+    "C1": 3.0,
+    "C2": 3.0,
+    "C3": 3.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C1",
+    "C2",
+    "C3"
+  ],
+  "judge_total_range": [
+    4.05,
+    6.45
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace the blocky 'stack of boxes' character models with meshes featuring rounded heads, limbs, and human proportions."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace the geometric cone trees with models that include distinct trunks and varied foliage to match shipped game quality."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add unique architectural details to building fronts (signs, awnings, doors) to break the repetition of identical boxes."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the box-stack player with a figure that has a rounded head, visible arms and legs in human proportions, and clothes that read (C5 is the weakest and most visible primitive)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle detail: wheel rims and tyres, glass with reflection, head/tail-lamp geometry, and at least a hint of interior so cars stop reading as boxes (C1)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the cone trees with trunks and crowns that have light and dark in them, and give the grass and road surface texture plus kerbs/verges so the ground reads as a place (C3)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Replace cone trees with trunk plus layered foliage carrying light and dark; heaviest weighted gap (C3, 0.25)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the shopfronts: signs, awnings, doors and depth behind glass so neighbouring fronts differ (C2, 0.25)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Reshape motorbike and rider: proper frame, wheels with rims, rider seated with bent arms like a person (C1)"
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

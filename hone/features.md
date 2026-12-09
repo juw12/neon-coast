@@ -297,6 +297,10 @@
   seams, lamps and bumpers (seven profiles in `LOOK_CARS`), paint and glass mirror the sky, a film grade over
   the picture. On when the Batam map is opened on a computer, `?look=0` is without it, a phone does not get it.
   In the city it stays behind `?look=1`. The glass of the island's buildings (windows, shop fronts) mirrors the
-  sky by day and shows the lit rooms after dark; the ground near the camera has grain. People, the motorbike,
-  walls, roofs, trees and the roads are as they were.
+  sky by day and shows the lit rooms after dark; the ground near the camera has grain. Run 18, round 6
+  (`4d51d3c`): trees with a trunk and a crown, walls that darken to the ground, parapets, awnings, rounded
+  people, a rounded motorbike and rider. Judged under `hone/rubric-batam-look.md` by a council of three:
+  5.5 before, 6.28 after (mean of three scorings), pass mark 8.5 not reached. Rounds 7 and 8 (authored shop
+  fronts, tall walls, finer ground) passed their checks but did not move the score and sit on
+  `try/batam-look-r8`. The roads are as they were.
 

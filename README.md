@@ -413,7 +413,7 @@ and whether $1,800 for one run sits right beside $110 for another, is a guess un
 There is still no police, no story and nothing to spend the cash on on this map, and a run makes no sound
 of its own.
 
-### The look on the Batam map (run 16)
+### The look on the Batam map (runs 16 and 18)
 
 The question was why the game cannot look like Meng To's Tideworks. Nothing in the engine stops it. Tideworks
 is one authored route: car bodies lofted from sections, shop fronts that are modelled, materials that mirror
@@ -471,12 +471,46 @@ the slowed-down computer, havoc (a bin hit at 15 m/s keeps 0.95 to 0.96 of the s
 this run at `9a9193d` (run 48063039901), with the look off. They are not fixed. The four jobs named v2.1.0
 in that run are the old release, not this build.
 
-**Not done, and not claimed.** People, the motorbike and everything that is not a car are as they were. The
-island's walls, roofs and trees are still flat colour, the trees are a few flat faces, and the ground is still
-painted at one dot a metre under its grain, so the edge between grass and paving is soft. No road on the
-island mirrors anything. That is most of the picture and most of the distance to Tideworks. The frame rate on the ASUS (Arc 140V) is not measured: its processor was
-at 100% and no browser was run on it. Nobody has scored this and nobody has played it. The shapes were drawn
-before any browser saw them with `python tools/look_cars_sheet.py` (node, numpy, matplotlib).
+#### Round 6, and a judge for the picture (run 18)
+
+Until this run nobody had scored the picture. Now there is a frozen rubric (`hone/rubric-batam-look.md`, five
+criteria), fixed views photographed on a GitHub Mac (`hone/judge/bl-views.md`, five sheets), and a council of
+three models that scores the sheets and compares two versions side by side.
+
+Round 6 (`4d51d3c`) is what the island gained:
+
+- **Trees have crowns**: a trunk and round heads of leaves instead of a few flat faces.
+- **Walls have a foot and a top**: shade where a wall meets the ground, a parapet on flat roofs, awnings over
+  shop fronts.
+- **People are rounded**, and so are **the motorbike and its rider**: they were boxes.
+
+![The baseline, sheet a](hone/judge/bl-v0-sheet-a.jpg)
+
+![Round 6, sheet a](hone/judge/bl-r6-sheet-a.jpg)
+
+| Version | Score of 10 (mean of its scorings) | Against the one before |
+|---------|------------------------------------|------------------------|
+| Baseline (`2fd6b1d`) | 5.5 | - |
+| Round 6 (`4d51d3c`), kept | 6.28 (6.65, 6.15, 6.05) | for 7, against 0, ties 8 |
+| Round 7 (`4afbeea`): authored shop fronts, house walls | 5.63 (two judges) | against round 6: for 4, against 0, ties 11 |
+| Round 8 (`b15c6bb`): tall walls, finer ground, road grain | 6.01 (6.18, 5.30, 6.55) | against round 6: for 3, against 0, ties 12 |
+
+The pass mark is 8.5. It was not reached, and the loop stopped after two rounds without a gain of 0.3.
+Rounds 7 and 8 passed every check and no judge preferred round 6 to them, but the score did not move, so
+they are not in this branch: they are on `try/batam-look-r8`. The same pictures scored twice differ by up to
+0.6, so a small step cannot be read from this judge. The table and every judge file are in
+`hone/refine_log.md` (run 18) and `hone/judge/`.
+
+Checked at round 6 (`4d51d3c`): build (run 48234743698), the six checks of the look and the city's five
+(48234727248, frame rate with the look on against off 0.77), physics (48234767570), resume (48237411759 at
+`9508f74`).
+
+**Not done, and not claimed.** The picture scores about 6.3 of 10 under its own rubric, not 10. The judges
+ask for the same things every time: people with hands, faces and human proportions; seats and a wheel behind
+the glass of the cars; depth behind shop glass; more than one shape of roof. No road on the island mirrors
+anything. The frame rate on the ASUS (Arc 140V) is not measured: its processor was at 100% and no browser was
+run on it. Nobody has played it. The car shapes were drawn before any browser saw them with
+`python tools/look_cars_sheet.py` (node, numpy, matplotlib).
 
 ### How the car drives on the Batam map
 

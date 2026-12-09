@@ -376,28 +376,22 @@ function bCutout(material, extra) {
     if (grain) {
       shader.uniforms.lookGrain = { value: grain };
       shader.fragmentShader = 'uniform sampler2D lookGrain;\n' + shader.fragmentShader;
-      // a chunk is 256 m and its picture runs 0 to 1: 64 repeats are 4 m, 8 repeats are 32 m, 2 repeats are 128 m
-      after += '\n  diffuseColor.rgb *= (0.84 + 0.32 * texture2D(lookGrain, vUv * 64.0).r) * (0.88 + 0.24 * texture2D(lookGrain, vUv * 8.0).g)'
-        + ' * (0.89 + 0.22 * texture2D(lookGrain, vUv * 2.0 + vec2(0.37, 0.61)).g);';
+      // a chunk is 256 m and its picture runs 0 to 1: 64 repeats are 4 m, 8 repeats are 32 m
+      after += '\n  diffuseColor.rgb *= (0.84 + 0.32 * texture2D(lookGrain, vUv * 64.0).r) * (0.88 + 0.24 * texture2D(lookGrain, vUv * 8.0).g);';
     }
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', after);
   };
-  material.customProgramCacheKey = () => (extra ? 'batam-far' : grain ? 'batam-ground-grain3' : 'batam-ground');
+  material.customProgramCacheKey = () => (extra ? 'batam-far' : grain ? 'batam-ground-grain' : 'batam-ground');
   return material;
 }
 function bGroundTexture(ci, cj, x0, z0) {
   const m = BM;
   const g = bPaintCtx;
-  // with the look on the ground is painted at two dots to the metre: the edge of a road is half as soft
-  const S = LOOK.on ? 2 : 1;
-  const size = B_CHUNK * S;
-  if (g.canvas.width !== size) g.canvas.width = g.canvas.height = size;
-  LOOK.groundDots = S;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'source-over';
   g.fillStyle = B_BASE;
-  g.fillRect(0, 0, size, size);
-  g.setTransform(S, 0, 0, S, -x0 * S, -z0 * S);
+  g.fillRect(0, 0, B_CHUNK, B_CHUNK);
+  g.setTransform(1, 0, 0, 1, -x0, -z0);
   const shapes = bShapesIn(x0, z0, x0 + B_CHUNK, z0 + B_CHUNK);
   for (const s of shapes) {
     if (s.code === 14) continue;
@@ -406,8 +400,8 @@ function bGroundTexture(ci, cj, x0, z0) {
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'multiply';
-  g.drawImage(bNoise, 0, 0, size, size);
-  g.setTransform(S, 0, 0, S, -x0 * S, -z0 * S);
+  g.drawImage(bNoise, 0, 0);
+  g.setTransform(1, 0, 0, 1, -x0, -z0);
   g.globalCompositeOperation = 'destination-in';
   g.fillStyle = '#fff';
   g.fill(bLandPath(), 'evenodd');
@@ -420,30 +414,25 @@ function bGroundTexture(ci, cj, x0, z0) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
   const c = cj * m.COLS + ci;
-  // colour, how much wider than the road, only on streets with a verge; with the look on a pale kerb stone
-  // 0.6 m wide lies between the tarmac and the verge
-  const strokes = LOOK.on
-    ? [['#a39e90', 3.4, true], ['#d9d6cb', 1.6, true], ['#45474c', 0.4, false]]
-    : [['#aba699', 3.4, true], ['#45474c', 0.4, false]];
-  for (const [color, wider, vergeOnly] of strokes) {
-    g.strokeStyle = color;
+  for (let pass = 0; pass < 2; pass++) {
+    g.strokeStyle = pass ? '#45474c' : '#aba699';
     for (let k = m.chunkStart[c]; k < m.chunkStart[c + 1]; k++) {
       const e = m.chunkList[k];
       if ((m.ef[e] & 16) && bDeckFor(e)) continue;
-      if (vergeOnly && (m.ef[e] & 7) > 5) continue;
-      g.lineWidth = m.eHalf[e] * 2 + wider;
+      if (!pass && (m.ef[e] & 7) > 5) continue;
+      g.lineWidth = m.eHalf[e] * 2 + (pass ? 0.4 : 3.4);
       g.beginPath();
       g.moveTo(m.px[m.eo[e]], m.pz[m.eo[e]]);
       for (let i = m.eo[e] + 1; i < m.eo[e + 1]; i++) g.lineTo(m.px[i], m.pz[i]);
       g.stroke();
     }
   }
-  const img = g.getImageData(0, 0, size, size);
-  const tex = new T.DataTexture(new Uint8Array(img.data.buffer), size, size, T.RGBAFormat);
+  const img = g.getImageData(0, 0, B_CHUNK, B_CHUNK);
+  const tex = new T.DataTexture(new Uint8Array(img.data.buffer), B_CHUNK, B_CHUNK, T.RGBAFormat);
   tex.magFilter = T.LinearFilter;
   tex.minFilter = T.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = LOOK.on ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -528,22 +517,7 @@ const bRoadMat = BATAM ? (() => {
   const tex = new T.CanvasTexture(c);
   tex.wrapT = T.RepeatWrapping;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const road = new T.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  if (LOOK.on) {
-    // the sheet is stretched along the road, so its specks are streaks: the grain of the ground (4 m, 32 m)
-    // is multiplied in by the place in the world, and a road has the same stones wherever it turns
-    const grain = lookGroundGrain();
-    road.onBeforeCompile = (shader) => {
-      shader.uniforms.lookGrain = { value: grain };
-      shader.vertexShader = 'varying vec2 lookXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n  lookXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-      shader.fragmentShader = 'uniform sampler2D lookGrain;\nvarying vec2 lookXZ;\n' + shader.fragmentShader.replace('#include <map_fragment>',
-        '#include <map_fragment>\n  diffuseColor.rgb *= (0.86 + 0.28 * texture2D(lookGrain, lookXZ * 0.25).r) * (0.91 + 0.18 * texture2D(lookGrain, lookXZ * 0.03125).g);');
-    };
-    road.customProgramCacheKey = () => 'batam-road-grain';
-    LOOK.roadGrain = true;
-  }
-  return road;
+  return new T.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 })() : null;
 // nodes by square, for the patches of tarmac that close a junction
 const bNodeGrid = BATAM ? (() => {
@@ -844,14 +818,9 @@ function bTreeLook(b, x, y, z, r, h, col) {
     b.i.push(p + 1, q, p, p + 1, q + 1, q);
   }
   bCrown(b, x, y + h * 0.66, z, r, h * 0.36, col, turn);
-  // smaller heads of leaves round the first one, each at its own height and in its own green: two, and a
-  // third on a tall tree
-  const heads = h > 8.5 ? 3 : 2;
-  for (let k = 0; k < heads; k++) {
-    const a = turn * 1.7 + k * 2.3;
-    const out = r * (0.56 + 0.1 * k);
-    bCrown(b, x + Math.cos(a) * out, y + h * (0.5 + 0.09 * k), z + Math.sin(a) * out, r * (0.62 - 0.07 * k), h * (0.22 - 0.02 * k),
-      bTint(col, 0.88 + 0.12 * k), turn + 1 + k);
+  if (h > 8.5) {                                // a tall tree carries a second, smaller head of leaves to one side
+    const a = turn * 1.7;
+    bCrown(b, x + Math.cos(a) * r * 0.62, y + h * 0.5, z + Math.sin(a) * r * 0.62, r * 0.62, h * 0.22, bTint(col, 0.92), turn + 1);
   }
   LOOK.trees = (LOOK.trees || 0) + 1;
 }
@@ -939,136 +908,6 @@ function bGreenAt(x, z) {
   const lz = z - (m.Z0 + cj * B_CHUNK);
   return d.veg[(8 + Math.floor(lz / 4)) * B_MASK + 8 + Math.floor(lx / 4)] || 0;
 }
-// ---------- a house wall with the look on ----------
-// The window picture is one window to a square of 3.5 m by a storey, which suits a block of flats. Stretched over
-// the wall of a house it gave a pane 2 m wide and 3 m tall from the ground up. Here a storey is three bands: plain
-// wall to the sill, a band 1.7 m tall that holds one row of the window picture (a pane 1.5 m by 1.3 m in its frame),
-// and plain wall above. One wall of the house has a door in a frame at its near end, with a step.
-const B_DOORS = ['#5a3d2b', '#2f4a5c', '#7a2f2a', '#3d5a40', '#e9e4d8', '#4a4f57'].map(bRGB);
-const B_FRAME = bRGB('#f1efe9');
-const B_STEP = bRGB('#9c9c9c');
-function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door) {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len = Math.hypot(dx, dz) || 1;
-  const ux = dx / len;
-  const uz = dz / len;
-  const nx = -uz;
-  const nz = ux;
-  const foot = low || col;
-  // the colour of the wall at a height: the foot colour at the base, the wall's own at the top
-  const at = (y) => {
-    const t = clamp((y - base) / Math.max(0.1, top - base), 0, 1);
-    return [foot[0] + (col[0] - foot[0]) * t, foot[1] + (col[1] - foot[1]) * t, foot[2] + (col[2] - foot[2]) * t];
-  };
-  // a piece of the wall from s0 to s1 metres along it, between two heights
-  const piece = (s0, s1, y0, y1, u0, u1, v0, v1) => {
-    bWall(b, ax + ux * s0, az + uz * s0, ax + ux * s1, az + uz * s1, y0, y1, u0, u1, v0, v1, at(y1), at(y0));
-  };
-  // a flat board standing `out` metres in front of the wall
-  const board = (s0, s1, y0, y1, out, colour, shade) => {
-    bWall(b, ax + ux * s0 + nx * out, az + uz * s0 + nz * out, ax + ux * s1 + nx * out, az + uz * s1 + nz * out, y0, y1, 0.01, 0.01, 0.01, 0.01, colour, shade || colour);
-  };
-  const storey = (top - ground) / floors;
-  const hasDoor = door && len >= 3.2 && storey >= 2.5;
-  const from = hasDoor ? 1.7 : 0;                  // the windows begin past the door
-  const bays = len - from >= 2.2 ? Math.max(1, Math.round((len - from) / 2.9)) : 0;
-  const u0 = (hash % 8) / 8;
-  if (!bays || storey < 2.3) {
-    piece(0, len, base, top, 0.01, 0.01, 0.01, 0.01);
-  } else {
-    if (from) piece(0, from, base, top, 0.01, 0.01, 0.01, 0.01);
-    let y = base;
-    for (let f = 0; f < floors; f++) {
-      const sill = ground + f * storey + 0.85;
-      const head = sill + Math.min(1.7, storey - 1.25);
-      const row = ((hash >>> 3) + f * 5) % 8;
-      piece(from, len, y, sill, 0.01, 0.01, 0.01, 0.01);
-      // one row of the window picture without the floor line at its edges
-      piece(from, len, sill, head, u0, u0 + bays / 8, (row + 0.07) / 8, (row + 0.9) / 8);
-      y = head;
-    }
-    piece(from, len, y, top, 0.01, 0.01, 0.01, 0.01);
-    LOOK.sills = (LOOK.sills || 0) + bays * floors;
-  }
-  if (hasDoor) {
-    const colour = B_DOORS[(hash >>> 6) % B_DOORS.length];
-    const mid = 0.85;
-    board(mid - 0.6, mid + 0.6, ground, ground + 2.2, 0.04, B_FRAME, bTint(B_FRAME, 0.85));
-    board(mid - 0.47, mid + 0.47, ground + 0.02, ground + 2.07, 0.08, colour, bTint(colour, 0.7));
-    // two panels pressed into the leaf and a handle
-    board(mid - 0.33, mid + 0.33, ground + 1.15, ground + 1.9, 0.09, bTint(colour, 0.82));
-    board(mid - 0.33, mid + 0.33, ground + 0.22, ground + 0.98, 0.09, bTint(colour, 0.82));
-    board(mid + 0.3, mid + 0.38, ground + 1.0, ground + 1.1, 0.11, B_FRAME);
-    // the step: a slab 0.5 m deep
-    const sx = ax + ux * mid + nx * 0.25;
-    const sz = az + uz * mid + nz * 0.25;
-    const hx = ux * 0.7;
-    const hz = uz * 0.7;
-    const ox = nx * 0.25;
-    const oz = nz * 0.25;
-    const sy = ground + 0.16;
-    const v = bVert(b, sx - hx - ox, sy, sz - hz - oz, 0, 1, 0, 0.01, 0.01, B_STEP);
-    bVert(b, sx - hx + ox, sy, sz - hz + oz, 0, 1, 0, 0.01, 0.01, B_STEP);
-    bVert(b, sx + hx + ox, sy, sz + hz + oz, 0, 1, 0, 0.01, 0.01, B_STEP);
-    bVert(b, sx + hx - ox, sy, sz + hz - oz, 0, 1, 0, 0.01, 0.01, B_STEP);
-    b.i.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    const riser = bTint(B_STEP, 0.75);
-    board(mid - 0.7, mid + 0.7, base, sy, 0.5, riser);
-    // its two ends, from the wall out
-    bWall(b, sx - hx - ox, sz - hz - oz, sx - hx + ox, sz - hz + oz, base, sy, 0.01, 0.01, 0.01, 0.01, riser);
-    bWall(b, sx + hx + ox, sz + hz + oz, sx + hx - ox, sz + hz - oz, base, sy, 0.01, 0.01, 0.01, 0.01, riser);
-    LOOK.doors = (LOOK.doors || 0) + 1;
-  }
-}
-// ---------- with the look on: the wall of a block of three floors or more ----------
-// One sheet of windows tiled over every tall wall reads as graph paper. A block takes one of four builds from
-// its number: windows from corner to corner; a blank course between every three or four floors; blank piers
-// between runs of two or three windows; both. All have blank corners and a blank crown under the roof line,
-// in a tone of the wall that the block also takes from its number.
-function bTowerWall(b, ax, az, bx, bz, y0, y1, floors, u0, v0, col, low, hash) {
-  const len = Math.hypot(bx - ax, bz - az);
-  const style = (hash >>> 3) % 4;
-  const trim = bTint(col, [0.82, 1.14, 0.92][(hash >>> 6) % 3]);
-  const trimLow = low ? bTint(trim, 0.68) : null;
-  const dx = (bx - ax) / len;
-  const dz = (bz - az) / len;
-  const yTop = y1 - Math.min(0.9, (y1 - y0) * 0.06);
-  const edge = Math.min(0.7, len * 0.1);
-  const plain = (s0, s1, ya, yb, foot) => bWall(b, ax + dx * s0, az + dz * s0, ax + dx * s1, az + dz * s1, ya, yb, 0.01, 0.01, 0.01, 0.01, trim, foot ? trimLow : null);
-  // up the wall: runs of floors, with a course between two runs
-  const per = style & 1 ? 3 + ((hash >>> 9) & 1) : floors;
-  const course = style & 1 ? 0.5 : 0;
-  const storey = (yTop - y0 - course * (Math.ceil(floors / per) - 1)) / floors;
-  const rows = [];
-  let y = y0;
-  for (let f = 0; f < floors; f += per) {
-    const n = Math.min(per, floors - f);
-    rows.push([y, y + n * storey, f, n]);
-    y += n * storey + course;
-  }
-  // along the wall: runs of bays, with a pier between two runs
-  const bays = Math.max(1, Math.round((len - edge * 2) / 3.5));
-  const run = style & 2 ? 2 + ((hash >>> 10) & 1) : bays;
-  const pier = style & 2 ? 0.55 : 0;
-  const bay = (len - edge * 2 - pier * (Math.ceil(bays / run) - 1)) / bays;
-  plain(0, len, yTop, y1, false);                          // the crown
-  plain(0, edge, y0, yTop, true);                          // the corners
-  plain(len - edge, len, y0, yTop, true);
-  let s = edge;
-  for (let k = 0; k < bays; k += run) {
-    const n = Math.min(run, bays - k);
-    const s1 = s + n * bay;
-    for (let r = 0; r < rows.length; r++) {
-      const [ya, yb, f, nf] = rows[r];
-      bWall(b, ax + dx * s, az + dz * s, ax + dx * s1, az + dz * s1, ya, yb, u0 + k / 8, u0 + (k + n) / 8, v0 + f / 8, v0 + (f + nf) / 8, col, r ? null : low);
-      if (r + 1 < rows.length) plain(s, s1, yb, rows[r + 1][0], false);
-    }
-    if (k + run < bays) plain(s1, s1 + pier, y0, yTop, true);
-    s = s1 + pier;
-  }
-  LOOK.towers = (LOOK.towers || 0) + 1;
-}
 function bBuildingMeshes(ci, cj, x0, z0) {
   const m = BM;
   const walls = bBuf();
@@ -1113,17 +952,10 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       const u0 = ((hash + q * 3) % 8) / 8;
       const v0 = ((hash >>> 5) % 8) / 8;
       if (shopFront && len >= 4) {
-        // four shop fronts to a sheet, 8 m each; eight with the look on, and a front begins at the corner of the wall
-        const sheet = LOOK.on ? 8 : 4;
-        const s0 = ((hash + q) % sheet) / sheet;
-        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / (sheet * 8), 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
-        if (LOOK.on && floors >= 4) bTowerWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, floors - 1, u0, v0, col, low && bTint(col, 0.8), hash);
-        else bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col, low && bTint(col, 0.8));
+        const s0 = ((hash + q) % 4) / 4;
+        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
+        bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col, low && bTint(col, 0.8));
         if (LOOK.on && len >= 5 && (hash + q * 7) % 3 !== 0) bAwning(walls, ax, az, bx, bz, g1 + SHOP_H - 1.4, B_AWNING[(hash + q) % B_AWNING.length]);
-      } else if (LOOK.on && floors <= 2 && height <= 9) {
-        bHouseWall(walls, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n);
-      } else if (LOOK.on && floors >= 3 && len >= 4) {
-        bTowerWall(walls, ax, az, bx, bz, wallBase, top, floors, u0, v0, col, low, hash);
       } else {
         bWall(walls, ax, az, bx, bz, wallBase, top, u0, u0 + bays / 8, v0, v0 + floors / 8, col, low);
       }

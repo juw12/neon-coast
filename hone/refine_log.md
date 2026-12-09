@@ -1879,3 +1879,108 @@ Next, in the order that buys most picture for the work:
 7. The two checks that fail on the slowed-down computer with or without the look: havoc "bin hit at 15 m/s keeps more than 96% of speed" (0.95 to 0.96) and thrill "seen for only 4 s the getaway pays 40%" ($70 paid, $60 wanted).
 8. Smaller: the hint "City Cab: press T to pick up fares" stays on screen after changing into another car (seen in the pictures of run 48203595996, not caused by this run, not fixed).
 
+# Run 18 (2026-12-09): "do all unverified till done like automation stop saying next till 10/10", then "continue"
+
+## Run queue
+
+| # | Item | State |
+|---|------|-------|
+| 1 | A rubric for the picture of the Batam map, frozen before any score | done: `hone/rubric-batam-look.md` (BL1), `2fd6b1d` |
+| 2 | A baseline photographed with the same views | done: branch `judge/bl-v0`, score 5.5 |
+| 3 | Round 6: trees, walls, people, motorbike | done, kept: `4d51d3c` |
+| 4 | Round 7: authored shop fronts and house walls | done, not kept: no gain in score |
+| 5 | Round 8: tall walls, ground at two dots a metre, road grain | done, not kept: no gain in score |
+| 6 | The resume check that failed on the page's clock (R10a) | done: `9508f74`, run 48237411759 green |
+| 7 | The bin check on the slowed-down computer (havoc) | changed in `9508f74`, read in the last full run (below) |
+| 8 | The getaway check on the slowed-down computer (thrill, $70 against $60) | not touched: it is a rule of the game, not of the look |
+| 9 | Frame rate on the ASUS | blocked: its processor is at 100%, no browser was run on it |
+
+## Assumptions
+
+- "do all unverified till done" = run every unverified item as a queue without asking. "10/10" = a judged loop
+  under the frozen rubric BL1 with the council as judge, never my own opinion.
+- "mengko" = Meng To; "the one i said in mac" = the Tideworks question of 8 December; "the app" = the Batam map.
+- Baseline v0 = the game at `2fd6b1d`, photographed with the same views (branch `judge/bl-v0`).
+- "One sheet" in the rubric is taken as the set of five sheets a to e (`hone/judge/bl-views.md`). Pairs are
+  judged sheet by sheet and the votes summed. Fixed before the first result.
+- Keep rule, fixed before the first result: the gates pass AND the score is at least the best so far + 0.3 AND
+  the pair against the best so far is won.
+- The score of a version is the mean of its scorings. Added after the first scorings of round 7, when the same
+  pictures scored twice came out 0.57 apart; applied to round 6 and round 8 alike (three scorings each).
+- Sign words on shop fronts are English trades, no brand names.
+
+## Rounds
+
+Gates: build, `batam-look` (K1 to K6 and the city's five), `batam-physics`. Judges: Pega-Vision, Pega-Thinking,
+GLM-5.3-Flash. GLM timed out in three scorings (both of round 7, one of round 8); those are medians of two.
+
+| Version | Commit | Gates | Scorings | Mean | Two judges present every time | Pair against | Kept |
+|---------|--------|-------|----------|------|-------------------------------|--------------|------|
+| v0 | `2fd6b1d` | 3/3 | 5.5 | 5.50 | 5.25 | - | baseline |
+| round 6 | `4d51d3c` | 3/3 (48234743698, 48234727248, 48234767570) | 6.65, 6.15, 6.05 | 6.28 | 5.93 | v0: for 7, against 0, ties 8, won | yes |
+| round 7 | `4afbeea` | 3/3 (48239247947, 48239274262, 48239292939) | 5.92, 5.35 (two judges) | 5.63 | 5.64 | round 6: for 4, against 0, ties 11, won | no |
+| round 8 | `b15c6bb` | 3/3 (48250645247, 48250661143, 48250675711) | 6.18, 5.30 (two judges), 6.55 | 6.01 | 5.62 | round 6: for 3, against 0, ties 12, won | no |
+
+Round 8 on its two full scorings alone is \(6.37\) against round 6's \(6.28\): a gain of \(0.09\), under 0.3.
+
+Criterion medians, best scoring of each: v0 C1 6, C2 5, C3 5, C4 7, C5 4. Round 6 C1 7, C2 6, C3 7, C4 7, C5 6.
+Round 8 C1 7, C2 6, C3 7, C4 7, C5 5.
+
+stop: plateau (2 rounds without a gain of 0.3). Best = round 6, 6.28. DONE is 8.5: not reached.
+
+What the numbers say, plainly:
+
+- Round 6 is a real step: +0.78 on the means, and no judge on any sheet preferred the baseline.
+- Rounds 7 and 8 are not worse. No judge on any sheet preferred round 6 to either of them, and 4 and 3 votes
+  of 15 went their way. But the score did not move by 0.3, and the keep rule needs both. They are on the
+  branch `try/batam-look-r8` (`b15c6bb`, gates green), one merge away.
+- The judge is noisier than the step it is asked to see. The same pictures scored again differ by up to 0.6
+  (6.65 and 6.05 for round 6). A gain of 0.3 cannot be read from one scoring.
+- What every judge keeps asking for is authored work: depth behind the glass of shops and cars, people with
+  hands and faces and human proportions, varied roofs. More procedure on the same shapes did not move the
+  score in two rounds. 8.5 needs models made by hand, or a different method (below).
+
+## Judge log
+
+| When | What | Score | Split | Judges |
+|------|------|-------|-------|--------|
+| 2026-12-09 12:43 | v0, four sheets | 5.5 | split: C2 | Pega-Vision=6.2, Pega-Thinking=4.5, GLM-5.3-Flash=5.6 |
+| 2026-12-09 12:46 | round 6, four sheets | 6.2 | split: C2 | Pega-Vision=6.7, Pega-Thinking=5.05, GLM-5.3-Flash=6.4 |
+| 2026-12-09 13:59 | v0 | 5.5 | split: C1,C2,C3 | Pega-Vision=6.45, Pega-Thinking=4.05, GLM-5.3-Flash=5.6 |
+| 2026-12-09 14:06 | round 6 (1) | 6.65 | split: C3,C5 | Pega-Vision=6.65, Pega-Thinking=5.05, GLM-5.3-Flash=7.0 |
+| 2026-12-09 14:12 | round 7 (1) | 5.92 | split: - | Pega-Vision=6.55, Pega-Thinking=5.3, GLM-5.3-Flash=x |
+| 2026-12-09 14:20 | round 7 (2) | 5.35 | split: C1 | Pega-Vision=6.05, Pega-Thinking=4.65, GLM-5.3-Flash=x |
+| 2026-12-09 14:33 | round 8 (1) | 6.18 | split: - | Pega-Vision=6.3, Pega-Thinking=5.75, GLM-5.3-Flash=6.92 |
+| 2026-12-09 14:37 | round 6 (2) | 6.15 | split: C2 | Pega-Vision=6.9, Pega-Thinking=5.15, GLM-5.3-Flash=6.25 |
+| 2026-12-09 14:40 | round 6 (3) | 6.05 | split: - | Pega-Vision=6.2, Pega-Thinking=5.6, GLM-5.3-Flash=6.23 |
+| 2026-12-09 14:46 | round 8 (2) | 5.3 | split: C1,C3 | Pega-Vision=6.55, Pega-Thinking=4.05, GLM-5.3-Flash=x |
+| 2026-12-09 14:51 | round 8 (3) | 6.55 | split: C1,C3,C5 | Pega-Vision=6.55, Pega-Thinking=4.55, GLM-5.3-Flash=7.0 |
+
+## Handoff
+
+State: the PR branch `agent/batam-look` (PR 26, draft, on top of PR 23) holds round 6. Rounds 7 and 8 are on
+`try/batam-look-r8`. Nothing is merged. Nobody has played it.
+
+- To take rounds 7 and 8 anyway: `git merge try/batam-look-r8` on the PR branch, or
+  `git checkout try/batam-look-r8 -- src/01b-look.js src/03e-batam-world.js test/batam_look.py`, then
+  `python build.py`.
+- A view is wrong and was kept frozen for the comparison: the point named "wood" has `wood: 0` in the map and
+  is the same spot as "trees" (x -234, z -9810), so pictures 3 and 4 of sheet b repeat 1 and 2. Move it to a
+  real stand of trees before the next judged loop, and photograph every version again.
+- Sheet e (people and the motorbike, cut close) was made for all four versions with fixed boxes
+  (`hone/judge/bl-views.md`). In its first picture the motorbike is partly cut off.
+- Seen in round 8, not fixed: house windows near the camera are almost black (they mirror dark ground); the
+  pale pavement strips are still bright.
+- The worktree `nc-base` and the branch `judge/bl-v0` only hold the baseline for photographs. They can go.
+
+What would move the score, in the order the judges ask for it:
+
+1. People: one authored figure (head with a face, hands, shoulders, feet), reused with colours. C5 is the
+   lowest criterion in every scoring (4 to 6).
+2. Depth behind glass: a seat row and a wheel inside the cars; a counter and shelves as real boxes behind
+   the shop glass, not a painted panel. C2 is the next lowest (5 to 6).
+3. Roofs: three or four roof shapes for houses instead of one.
+4. A better instrument before more rounds: five scorings a version, or pairs only. With this judge a step
+   under 0.6 is invisible.
+5. The frame rate on the ASUS when its processor is free: `NeonCoast.html#batam` against
+   `NeonCoast.html?look=0#batam`.

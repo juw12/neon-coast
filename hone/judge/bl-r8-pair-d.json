@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 shows significantly improved building details (C2), featuring authored shop fronts with signs and awnings on the ground floor, whereas Version 1 displays plain, generic openings.",
+        "Version 1 features building facades with authored shop signs (e.g., 'BAKERY', 'PHONE'), aligning with Rubric C2's highest standard for 'fronts that look authored,' whereas Version 2 lacks these details, showing plain panels instead."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows shop signs (BAKERY, SUSHI) on the building fronts, addressing the C2 rubric criterion about authored building fronts with signs and depth, while vehicles, roads, and lighting remain comparable between both versions.",
+        "Both versions show nearly identical quality across all rubric criteria: vehicles are simple boxy shapes with similar detail levels, buildings are boxes with windows, roads are flat gray with markings, and lighting is consistent daytime. The only differences are vehicle paint colors (red vs beige sedan, red vs white pickup, gray vs blue van), which do not meaningfully affect the rubric scores."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are near-identical in vehicles, ground, light and people, but Version 2's buildings gain authored street-level fronts — varied coloured signs (bakery, laundry, prime), storefront glass with depth, no two neighbours alike — a clear step up on C2 (w=0.25) over Version 1's flat repeating ground floor.",
+        "Both versions present pixel-identical scenes — the same shop-fronted buildings, road surfaces, markings, skies and UI — and the same vehicle models with round wheeled tyres, glass and lamps; the only visible difference is the cars' paint colours (red/orange/grey vs white/white/blue), which the rubric does not reward differently. With C2–C5 unchanged and C1 differing only by palette, the gap is negligible."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

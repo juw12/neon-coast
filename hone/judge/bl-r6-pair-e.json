@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 demonstrates improved geometric fidelity in vehicles and characters that aligns with rubric level 7 requirements for shaped bodies and rounded proportions, whereas Version 1 remains at level 4 with primitive blocky assets.",
+        "Version 1's images display significantly higher visual fidelity, featuring shaped vehicle bodies and rounded character models that align with the rubric's score 7 descriptors, whereas Version 2 uses primitive blocky geometry that matches the score 4 descriptors ('stack of boxes')."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 shows substantially better vehicles (motorbike with visible wheels, rims, shaped body; car with glass), people (rounded head, proportional limbs, readable clothing), and road markings, meeting higher rubric levels across C1, C3, and C5 compared to Version 1's primitive box-stack character and basic motorbike.",
+        "Version 1 shows more shaped vehicles with glass, paint reflecting the sky, and a motorbike with visible details (closer to C1=7), while Version 2's vehicles read as simpler boxes (closer to C1=4). Version 1's person has a rounded head and more human proportions (closer to C5=7), while Version 2's person is a stack of boxes (closer to C5=4)."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 clearly outperforms on the criteria these sheets expose: its motorbike has round wheels with tyres and rims, mirrors, lamps and shaped bodywork, and its people have rounded heads, capsule limbs and readable clothes, while Version 1's bike and person are stacks of boxes with no rims or lamps (C1, C5). Buildings, ground and lighting look comparable between the two, so Version 2 wins on the weighted difference.",
+        "In these shared views Version 1's vehicles read far better as their kinds — the motorbike has round wheels with rims, a shaped body, mirrors and lamps, and the car's paint shows the sky — while Version 2's bike and car are boxier with rimless disc wheels, and its people are stacks of boxes with square heads and no hands where Version 1 has rounded heads, arms and legs. Ground, light and buildings look comparable, so Version 1 wins on C1 and C5."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 3,
+    "tie": 0
+  },
+  "quorum": 3,
+  "b_wins": true,
+  "label": "council-judged (3 judges)"
+}

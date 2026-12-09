@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the screenshots show the same scene with identical lighting, textures, and model fidelity, differing only in vehicle color and timer values.",
+        "The text descriptions are identical, and the screenshots demonstrate the same level of graphical fidelity and environmental design, differing only in the specific vehicle colors displayed. Therefore, there is no distinguishable difference in quality against the rubric."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same scene quality: boxy cars with minimal detail, flat-colored buildings with simple window patterns, flat grey roads, and similar lighting. The only differences are car colors (green/black vs red/white), which don't meaningfully affect any rubric criterion.",
+        "Both versions show essentially the same quality level across all rubric criteria: simple boxy cars, flat-colored buildings with repeating windows, smeared ground textures, and flat lighting. The only visible difference is car color (red vs green/teal), which does not affect any rubric category."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Renders are identical except car paint colour and clock time; shading, glass, wheels and lighting match, so neither reads better.",
+        "The two versions are visually near-identical — same street, buildings, road, lighting, shadows and car geometry — differing only in the cars' paint colours (red/white vs green/navy) and a minute on the clock, which does not shift any rubric criterion (vehicles, buildings, ground, light, people) in either direction."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows improved building details, specifically the addition of doors and window frames on the houses, which aligns better with rubric criterion C2 (Buildings) regarding 'authored' fronts and depth, whereas the vehicles and environment otherwise remain identical.",
+        "Version 2 demonstrates marginal visual improvements, specifically vehicle paint that better reflects the sky (C1) and building windows with slightly more definition (C2), compared to the flatter textures in Version 1."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show nearly identical scenes with the same simple boxy cars, flat-colored buildings with dark windows, flat grey roads, and basic sky gradients. The text descriptions are identical, and the visual differences between the two versions are negligible—neither version clearly exceeds the other on any rubric criterion.",
+        "Both versions show essentially identical scenes with the same primitive boxy cars, flat-colored buildings with repeating windows, flat grey roads, and uniform lighting. The minor color tone differences (Version 1 slightly more saturated, Version 2 slightly more muted) are negligible against the rubric criteria, and both fall at the low end (~4) on C1-C4."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are nearly identical in vehicles, ground, and light, but VERSION 2's buildings read as more authored fronts: windows have frames, sills and inset glass, and a door with steps appears where VERSION 1 shows only flat dark panels, scoring higher on C2 (w=0.25) with no visible regression elsewhere.",
+        "Identical vehicles and lighting; version 2's reflective glazing reads more as glass and its mottled road more as tarmac."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

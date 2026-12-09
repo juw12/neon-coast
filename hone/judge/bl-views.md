@@ -1,7 +1,7 @@
 # What the pictures show
 
 Sixteen pictures of the Batam map, taken by `test/batam_look.py` on a GitHub Mac in real Chrome at 1280 by 720,
-on four sheets of four. The same sixteen views are taken of every version that is judged. The words on the
+on four sheets of four, and a fifth sheet cut from the first. The same sixteen views are taken of every version that is judged. The words on the
 pictures (street name, clock, cash, the round map, the speed) are the game's own screen.
 
 Sheet A, people and vehicles (left to right, top to bottom):
@@ -27,3 +27,11 @@ Sheet D, cars at the start spot at noon:
 2. The pickup, from behind.
 3. The van.
 4. The police car.
+
+Sheet E, the same four pictures as sheet A, cut closer (the middle of each picture, enlarged; no new picture was taken):
+1. The player and the motorbike beside the car, from the front.
+2. The player and the motorbike, from behind the car.
+3. The rider on the motorbike, from the front.
+4. The rider on the motorbike, from behind.
+
+The boxes of sheet E, in dots of the 1280 x 720 picture (left, top, right, bottom): picture 1 (448, 290, 880, 533), picture 2 (400, 290, 832, 533), picture 3 (470, 312, 822, 510), picture 4 (465, 300, 817, 498). The same boxes for every version. In picture 1 the motorbike is partly outside the box.

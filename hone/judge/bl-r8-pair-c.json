@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 is the winner because the buildings feature authored shop fronts with visible signs, satisfying the higher rubric criteria for C2, whereas Version 1 displays flat, untextured facades. This detail significantly elevates the visual quality of the environment compared to the primitive boxes in Version 1.",
+        "Version 1 displays authored building fronts with specific signs (e.g., 'MINI MART', 'LAUNDRY'), meeting the C2 Level 10 criteria, whereas Version 2 features generic storefronts without text."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "VERSION 2 shows clearly authored building fronts with visible signs ('MINI MART', 'LAUNDRY'), shop fronts with depth, and awnings, directly addressing the C2 rubric's higher-weight criterion (w=0.25) for buildings that 'look authored: signs, awnings, doors, depth behind the glass.' VERSION 1's buildings read as plain boxes with repeating window patterns, closer to the C2 score of 4. Other criteria (vehicles, ground, light, people) appear roughly comparable between the two versions.",
+        "Both versions show nearly identical scenes with the same boxy cars, similarly detailed buildings, comparable road/ground treatment, and equivalent lighting across hours. The only differences are minor (car color, clock times), which are negligible against the rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The two versions are near-identical in vehicles, ground, trees and lighting, but Version 2's buildings gain authored shop fronts — distinct coloured signs (MIN MART, LAUNDROMAT, COFFEE), recessed glass with visible interiors and per-shop variety — which is exactly what C2's 7-to-10 anchors ask for, with no visible regression in any other criterion.",
+        "The sheets are near-identical in composition, light and vehicles, but Version 1 keeps the authored shop-front signage (coloured sign bands readable at noon and lit at night) and shows a pedestrian standing upright, whereas Version 2's shop fronts lose the signs to plain grey glass and have a figure lying flat on the road at dusk — small but real edges on C2 and C5."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 2,
+    "tie": 1
+  },
+  "quorum": 3,
+  "b_wins": true,
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars read at a glance as their kind with shaped bodies, round wheels, and paint that shows the sky (Sheet A, D), but lack interiors and the rider is primitive.",
+        "C2": "Commercial fronts have depth and signs (Sheet C), but housing is 'boxes in one flat colour with a repeating window picture' (Sheet B), lacking roof depth or wall shading.",
+        "C3": "Road reads as tarmac with crisp markings and trees have a trunk and crown with light/dark shading (Sheet A), but foliage is stylized low-poly, not 'shipped game' quality.",
+        "C4": "Morning, dusk, and night have distinct light and colour; lamps glow and windows light up at night (Sheet C), but the grade is functional rather than a 'postcard'.",
+        "C5": "Characters are slightly better than a 'stack of boxes' (cylinder limbs), but lack hands, faces, and clothes that read, failing the level 7 criteria (Sheet E)."
+      },
+      "fixes": [
+        "Upgrade character models to have human proportions, visible hands/faces, and textured clothing to meet level 7 criteria (currently primitive blocks/cylinders).",
+        "Add architectural detail to residential buildings (varied roofs, wall shading, unique features) to move beyond 'flat colour boxes' (Sheet B).",
+        "Add visible interiors to vehicles and improve rider posture/geometry to approach the 'shipped racing game' standard for level 10."
+      ],
+      "total": 6.3,
+      "seconds": 76.2
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 5.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Cars and motorbike read as their kind at a glance (sedan, pickup, van, police car, motorbike all distinguishable with shaped bodies, round wheels, glass, paint), but the motorbike rider is stiff and vehicles lack interior detail or shipped-game polish.",
+        "C2": "Glass reads as glass by day and as lit rooms at night (Sheet C night shows glowing windows), walls have some light/shade, and shop signs ('LAUNDRY', 'MINI MART') are visible, but buildings remain simple boxes lacking awnings, doors, depth behind glass, or neighbour variety.",
+        "C3": "Road reads as tarmac with crisp lane markings and crosswalks, grass has a surface texture, trees have trunks and crowns with light/dark variation, but no wet patches, kerbs, or verges are modelled.",
+        "C4": "Noon, dusk and night each have distinct light and colour (warm orange dusk sky, dark night with glowing windows and car headlights), shadows hold objects to the ground, distance fades into sky.",
+        "C5": "Player character is clearly a stack of boxes — rectangular torso block, cylindrical arms, simple legs, no hands or face detail visible; motorbike rider sits stiffly."
+      },
+      "fixes": [
+        "C5: Rebuild the player and rider with human proportions — rounded head with face, hands, articulated limbs, and a convincing seated pose on the motorbike.",
+        "C2: Add authored detail to building fronts — awnings, doors, depth behind glass, varied signage and colours so neighbours are not alike.",
+        "C1: Add shipped-game polish to vehicles — visible interiors, better motorbike geometry, and a rider who sits like a person rather than a stiff figure."
+      ],
+      "total": 5.75,
+      "seconds": 19.4
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.5,
+        "C2": 7.0,
+        "C3": 6.5,
+        "C4": 7.0,
+        "C5": 6.5
+      },
+      "evidence": {
+        "C1": "Sheet D: sedan, pickup with open bed, van and police car with lightbar each read at a glance; close-ups show tyres with rims, lamps, and sky gradient in the blue paint — but windows are opaque dark (no interiors) and the rider's arms are straight featureless capsules (sheet E bottom).",
+        "C2": "Night sheet shows lit rooms as varied warm windows and day glass reads as reflective panels; fronts carry signs (MINI MART, BAKERY, KOPI) and awnings — but glass is a flat panel with no depth behind it and the office/house facades repeat one window grid.",
+        "C3": "Road reads as tarmac with crisp dashed markings and a pale kerb edge; trees have trunks and two-tone crowns — but sheet A's plaza paving feathers softly into the grass with no clean border, and foliage is simple low-poly blobs with no modelled kerbs or verges.",
+        "C4": "Noon, dusk and night each get their own grade (orange-pink dusk sky, starry purple night, headlight pool glowing on tarmac); contact shadows hold cars down and distance hazes out — but noon grass and many walls stay flat and the glow does not spill across the frame.",
+        "C5": "Close-up sheet E: rounded capped head, striped shirt, trousers and shoes read as clothes — but arms are hand-less uniform capsules, the face is blank, and the broad shoulders/thick limbs are toy rather than human proportions."
+      },
+      "fixes": [
+        "Put depth behind the glass: model shopfront and car interiors (shelves, counters, seats, dashboards) so windows stop being flat dark panels — the single biggest shared gap in C2's and C1's 10-anchors.",
+        "Rebuild the people: narrower shoulders, necks, bent elbows and knees, distinct hands and simple faces; give the rider a crouched posture gripping the bike instead of straight capsule arms.",
+        "Model the ground edge: hard kerbs and verges with clean paving/grass borders (sheet A's plaza edges are feathered into the lawn), and push foliage past two-tone blobs toward layered, varied crowns."
+      ],
+      "total": 6.92,
+      "seconds": 166.4
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.18,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 5.0,
+    "C3": 6.5,
+    "C4": 7.0,
+    "C5": 5.0
+  },
+  "criterion_spread": {
+    "C1": 1.5,
+    "C2": 2.0,
+    "C3": 1.0,
+    "C4": 0.0,
+    "C5": 2.5
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    5.75,
+    6.92
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Upgrade character models to have human proportions, visible hands/faces, and textured clothing to meet level 7 criteria (currently primitive blocks/cylinders)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add architectural detail to residential buildings (varied roofs, wall shading, unique features) to move beyond 'flat colour boxes' (Sheet B)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add visible interiors to vehicles and improve rider posture/geometry to approach the 'shipped racing game' standard for level 10."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "C5: Rebuild the player and rider with human proportions — rounded head with face, hands, articulated limbs, and a convincing seated pose on the motorbike."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "C2: Add authored detail to building fronts — awnings, doors, depth behind glass, varied signage and colours so neighbours are not alike."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "C1: Add shipped-game polish to vehicles — visible interiors, better motorbike geometry, and a rider who sits like a person rather than a stiff figure."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Put depth behind the glass: model shopfront and car interiors (shelves, counters, seats, dashboards) so windows stop being flat dark panels — the single biggest shared gap in C2's and C1's 10-anchors."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rebuild the people: narrower shoulders, necks, bent elbows and knees, distinct hands and simple faces; give the rider a crouched posture gripping the bike instead of straight capsule arms."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Model the ground edge: hard kerbs and verges with clean paving/grass borders (sheet A's plaza edges are feathered into the lawn), and push foliage past two-tone blobs toward layered, varied crowns."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

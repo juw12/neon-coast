@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 shows clear asset improvements, particularly trees with rounded crowns and trunks instead of geometric cones, and vehicles/riders with more defined shapes and details compared to the primitive blocks in Version 1.",
+        "Version 1 displays significantly higher fidelity in vehicle rendering with reflective paint and round wheels, whereas Version 2 reverts to primitive blocky geometry for cars and motorbikes. Additionally, Version 1's trees and character models are more detailed and less geometric than the cone-trees and cube-people seen in Version 2."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "VERSION 2 shows more shaped vehicles with curves and detail rather than flat boxes, and trees with rounded crowns rather than simple cones, improving C1 and C3 scores. Buildings, lighting, and people remain similar between versions, but the vehicle and tree improvements give VERSION 2 a slight edge overall.",
+        "Both versions show similar quality across all rubric criteria: boxy cars with basic shapes, buildings with repeating windows, simple road surfaces, and blocky people. The only notable differences are car color (teal vs white) and tree shape (slightly more rounded in V1 vs more conical in V2), but these are negligible and do not meaningfully change the overall assessment against the rubric."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 shows trees with trunks and shaded crowns, richer car paint, a more shaped motorbike and shopfront depth; Version 1 has cone trees and flatter vehicles.",
+        "Version 1 shows rounded shaded tree crowns on trunks, shaped cars with glass and lamps, and human-proportioned people. Version 2 has diamond-primitive trees and blocky figures, scoring lower on C1, C3, C5."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 2,
+    "tie": 1
+  },
+  "quorum": 3,
+  "b_wins": true,
+  "label": "council-judged (3 judges)"
+}
