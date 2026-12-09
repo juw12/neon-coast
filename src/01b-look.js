@@ -729,6 +729,7 @@ function buildLook() {
 function updateLook() {
   if (BATAM) {
     updateLookEnv();
+    updateLookIsland();
     return;
   }
   const night = nightAmount;
@@ -782,10 +783,83 @@ function buildLookEnv() {
     lookEnv.scene.add(card);
   }
 }
+// ---------- the island's glass ----------
+// The island's 123,585 buildings share two materials (walls with windows, shop fronts). With the look on, the
+// panes in both mirror the sky: a mask says where the glass is, and a small cube picture of the sky, drawn
+// again as the clock moves on, is what the glass shows. After dark the mirror fades and the lit rooms are
+// seen as before. Walls, roofs and trees are not touched.
+function lookGlassMasks() {
+  const windows = mkCanvas(512);
+  const gw = windows.getContext('2d');
+  gw.fillStyle = '#000';
+  gw.fillRect(0, 0, 512, 512);
+  for (let cx = 0; cx < 8; cx++) {
+    for (let cy = 0; cy < 8; cy++) {
+      const x = cx * 64 + 13;
+      const y = cy * 64 + 13;
+      gw.fillStyle = '#fff';
+      gw.fillRect(x, y, 38, 40);
+      gw.fillStyle = '#000';
+      gw.fillRect(x + 18, y, 2, 40);              // the mullion is not glass
+    }
+  }
+  const shops = mkCanvas(1024, 128);
+  const gs = shops.getContext('2d');
+  gs.fillStyle = '#000';
+  gs.fillRect(0, 0, 1024, 128);
+  gs.fillStyle = '#fff';
+  for (let k = 0; k < 4; k++) {
+    const x = k * 256;
+    [[x + 14, 92], [x + 150, 92], [x + 112, 32]].forEach(([px, w], n) => {
+      if (k === 3 && n < 2) return;               // the shut shop has roller shutters, not panes
+      const top = n === 2 ? 44 : 38;
+      gs.fillRect(px + 2, top + 2, w - 4, 108 - top);
+    });
+  }
+  const windowMask = new T.CanvasTexture(windows);
+  windowMask.wrapS = windowMask.wrapT = T.RepeatWrapping;
+  windowMask.anisotropy = 4;
+  const shopMask = new T.CanvasTexture(shops);
+  shopMask.wrapS = T.RepeatWrapping;
+  shopMask.anisotropy = 4;
+  return [windowMask, shopMask];
+}
+const LOOK_GLASS = 0.72;                          // how much of a pane is mirror at noon
+function buildLookIsland() {
+  lookEnv.cubeTarget = new T.WebGLCubeRenderTarget(64);
+  lookEnv.cubeCam = new T.CubeCamera(1, 100, lookEnv.cubeTarget);
+  const [windowMask, shopMask] = lookGlassMasks();
+  for (const [material, mask] of [[buildingMat, windowMask], [shopMat, shopMask]]) {
+    material.specularMap = mask;
+    material.envMap = lookEnv.cubeTarget.texture;
+    material.combine = T.MixOperation;
+    material.reflectivity = LOOK_GLASS;
+    material.needsUpdate = true;
+  }
+  LOOK.glass = true;
+}
+function updateLookIsland() {
+  if (!LOOK.glass) return;
+  const mirror = LOOK_GLASS * (1 - nightAmount);
+  buildingMat.reflectivity = mirror;
+  shopMat.reflectivity = mirror;
+}
+
 function updateLookEnv() {
   if (Math.abs(tod - lookEnv.tod) < 0.2) return;
   lookEnv.tod = tod;
   const u = lookEnv.dome.material.uniforms;
+  if (lookEnv.cubeCam) {
+    // the glass shows the sky at its own brightness, the street below it, and a softer sun; no coloured cards
+    u.top.value.copy(skyTop);
+    u.bot.value.copy(skyBot);
+    u.ground.value.copy(skyBot).multiplyScalar(0.3);
+    u.sunC.value.copy(sun.color).multiplyScalar(Math.min(sun.intensity, 1.5) * 0.7);
+    u.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
+    for (const card of lookEnv.cards) card.visible = false;
+    lookEnv.cubeCam.update(renderer, lookEnv.scene);
+    for (const card of lookEnv.cards) card.visible = true;
+  }
   // dimmer than the sky itself: the game's own sky light already fills the shadows, this adds the mirror
   u.top.value.copy(skyTop).multiplyScalar(0.55);
   u.bot.value.copy(skyBot).multiplyScalar(0.55);
@@ -1450,8 +1524,12 @@ function lookCar(type, colorHex) {
 function startLook() {
   buildLookEnv();
   // The island (Batam) has its own ground with hills in it and none of the beach blocks: there the look is
-  // the sky as a light source, the paint, the shaped cars and the grade. Nothing below is built for it.
-  if (BATAM) return;
+  // the sky as a light source, the paint, the shaped cars, the glass of its buildings and the grade. Nothing
+  // below is built for it.
+  if (BATAM) {
+    buildLookIsland();
+    return;
+  }
   buildLook();
   buildLookLights();
   lookRoad.map = LOOK.ground.material.map;
@@ -1463,6 +1541,7 @@ function startLook() {
 
 // what the checks read
 LOOK.kinds = Object.keys(LOOK_CARS);
-LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length });
+LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length,
+  glass: !!LOOK.glass && !!buildingMat.envMap, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0 });
 
 if (LOOK.on) startLook();

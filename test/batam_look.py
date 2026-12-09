@@ -9,7 +9,8 @@ K2  without anything in the address the island has the sky as a light source and
     strip (no wet road, no hotel fronts, no extra lamps)
 K3  each of the seven kinds of car has a shaped body there: thousands of triangles, the size of its kind,
     four wheels, a shell that leans, paint that can be changed, a light bar on the patrol car
-K4  the shaped car rolls under the island's vehicle model, and a full day of the clock passes over it
+K4  the shaped car rolls under the island's vehicle model, and a full day of the clock passes over it: the
+    glass of the buildings mirrors the sky by day and not at midnight
 K5  nothing logged as an error or warning with the look on, and nothing asked for outside the page
 K6  frame rate with the look on against off: same place, same view, traffic as it comes, in a browser with
     the frame cap off (BATAM_LOOK_FPS_SHARE of off, default 0.5)
@@ -148,9 +149,9 @@ def main():
         page.close()
         page = open_batam(browser, look=True, phone=True)
         phone = page.evaluate("NEON.LOOK.read()")
-        gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
-             and not phone["on"] and not phone["sky"],
-             f"?look=0: on {off['on']}, sky light {off['sky']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
+        gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not off["glass"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
+             and not phone["on"] and not phone["sky"] and not phone["glass"],
+             f"?look=0: on {off['on']}, sky light {off['sky']}, glass that mirrors {off['glass']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
              f"{logged} lines logged; a phone, nothing in the address: on {phone['on']}, sky light {phone['sky']}")
         facts["off"] = {"read": off, "car": car_off, "phone": phone}
         page.close()
@@ -158,8 +159,8 @@ def main():
         # ---- K2: the look on
         page = open_batam(browser, look=True)
         on = page.evaluate("NEON.LOOK.read()")
-        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
-             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
+        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
+             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
         facts["on"] = on
 
         # ---- K3: the seven kinds
@@ -193,10 +194,15 @@ def main():
         after = page.evaluate("NEON.batam.phys.read()")
         moved = ((after["x"] - before["x"]) ** 2 + (after["z"] - before["z"]) ** 2) ** 0.5
         hours = []
+        mirror = {}
         for hour in (6, 9, 12, 15, 18, 19.5, 21, 0, 3):
             page.evaluate("(h) => NEON.setTime(h)", hour)
             page.wait_for_timeout(450)
-            hours.append(page.evaluate("NEON.LOOK.read().sky"))
+            read = page.evaluate("NEON.LOOK.read()")
+            hours.append(read["sky"])
+            mirror[hour] = read["mirror_share"]
+            if hour == 12:
+                picture(page, "look-noon.png", 2.45)
             if hour == 21:
                 picture(page, "look-night.png", 2.45)
             if hour == 18:
@@ -204,8 +210,11 @@ def main():
         page.evaluate("NEON.setTime(10)")
         page.wait_for_timeout(600)
         still = page.evaluate(CAR)
-        gate(4, "rolls, and a day passes", moved > 5 and all(hours) and still["finite"] and all(isinstance(after[k], (int, float)) for k in ("x", "z", "h", "lean")),
-             f"set off at 12 m/s: {moved:.1f} m in 2.5 s, lean {after['lean']:.3f}; sky light at {len(hours)} hours of the day: {sum(hours)} of {len(hours)}")
+        facts["mirror"] = mirror
+        gate(4, "rolls, and a day passes", moved > 5 and all(hours) and still["finite"] and all(isinstance(after[k], (int, float)) for k in ("x", "z", "h", "lean"))
+             and mirror[12] > 0.5 and mirror[0] < 0.05,
+             f"set off at 12 m/s: {moved:.1f} m in 2.5 s, lean {after['lean']:.3f}; sky light at {len(hours)} hours of the day: {sum(hours)} of {len(hours)}; "
+             f"how much of a pane is mirror: {mirror[12]} at noon, {mirror[18]} at six in the evening, {mirror[0]} at midnight")
 
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))
