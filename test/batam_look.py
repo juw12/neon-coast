@@ -149,8 +149,8 @@ def main():
         page.close()
         page = open_batam(browser, look=True, phone=True)
         phone = page.evaluate("NEON.LOOK.read()")
-        gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not off["glass"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
-             and not phone["on"] and not phone["sky"] and not phone["glass"],
+        gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not off["glass"] and not off["grain"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
+             and not phone["on"] and not phone["sky"] and not phone["glass"] and not phone["grain"],
              f"?look=0: on {off['on']}, sky light {off['sky']}, glass that mirrors {off['glass']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
              f"{logged} lines logged; a phone, nothing in the address: on {phone['on']}, sky light {phone['sky']}")
         facts["off"] = {"read": off, "car": car_off, "phone": phone}
@@ -159,8 +159,8 @@ def main():
         # ---- K2: the look on
         page = open_batam(browser, look=True)
         on = page.evaluate("NEON.LOOK.read()")
-        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
-             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
+        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and on["grain"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
+             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, grain in the ground {on['grain']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
         facts["on"] = on
 
         # ---- K3: the seven kinds

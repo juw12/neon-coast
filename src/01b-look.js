@@ -838,6 +838,50 @@ function buildLookIsland() {
   }
   LOOK.glass = true;
 }
+// ---------- the island's ground ----------
+// The ground of the island is painted at one dot a metre, so near the car it is a smear. With the look on, a
+// small sheet of grain that repeats every 4 m (red) and of patches that repeat every 32 m (green) is
+// multiplied into it. Both average one half, so far away, where the sheet is seen small, nothing changes.
+function lookGroundGrain() {
+  if (LOOK.grain) return LOOK.grain;
+  const size = 256;
+  const rnd = seeded(41);
+  const fine = new Float32Array(size * size);
+  for (let k = 0; k < fine.length; k++) fine[k] = rnd();
+  const coarse = new Float32Array(16 * 16);
+  for (let k = 0; k < coarse.length; k++) coarse[k] = rnd();
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // the grain: a dot and half of its four neighbours, so a pebble is two dots wide
+      const at = (px, py) => fine[((py + size) % size) * size + ((px + size) % size)];
+      const grain = (at(x, y) * 2 + at(x + 1, y) + at(x - 1, y) + at(x, y + 1) + at(x, y - 1)) / 6;
+      // the patches: 16 values each way, smoothed between, wrapping at the edge
+      const fx = x / 16;
+      const fy = y / 16;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const sx = (fx - x0) * (fx - x0) * (3 - 2 * (fx - x0));
+      const sy = (fy - y0) * (fy - y0) * (3 - 2 * (fy - y0));
+      const c = (cx, cy) => coarse[(cy % 16) * 16 + (cx % 16)];
+      const patch = lerp(lerp(c(x0, y0), c(x0 + 1, y0), sx), lerp(c(x0, y0 + 1), c(x0 + 1, y0 + 1), sx), sy);
+      const k = (y * size + x) * 4;
+      data[k] = clamp(Math.round(127.5 + (grain - 0.5) * 420), 0, 255);
+      data[k + 1] = clamp(Math.round(127.5 + (patch - 0.5) * 300), 0, 255);
+      data[k + 2] = 128;
+      data[k + 3] = 255;
+    }
+  }
+  const tex = new T.DataTexture(data, size, size, T.RGBAFormat);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.magFilter = T.LinearFilter;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  LOOK.grain = tex;
+  return tex;
+}
 function updateLookIsland() {
   if (!LOOK.glass) return;
   const mirror = LOOK_GLASS * (1 - nightAmount);
@@ -1542,6 +1586,6 @@ function startLook() {
 // what the checks read
 LOOK.kinds = Object.keys(LOOK_CARS);
 LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length,
-  glass: !!LOOK.glass && !!buildingMat.envMap, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0 });
+  glass: !!LOOK.glass && !!buildingMat.envMap, grain: !!LOOK.grain, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0 });
 
 if (LOOK.on) startLook();

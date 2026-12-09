@@ -366,13 +366,22 @@ const bNoise = BATAM ? (() => {
   return c;
 })() : null;
 // a texture's transparent dots are black: undo the darkening where the edge of the land is blended in
+// With the look on, the ground near the camera (not the far sheet) gets grain: lookGroundGrain in 01b-look.js.
 function bCutout(material, extra) {
   material.alphaTest = 0.5;
+  const grain = !extra && LOOK.on ? lookGroundGrain() : null;
   material.onBeforeCompile = (shader) => {
     if (extra) extra(shader);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb /= max(diffuseColor.a, 0.05);');
+    let after = '#include <map_fragment>\n  diffuseColor.rgb /= max(diffuseColor.a, 0.05);';
+    if (grain) {
+      shader.uniforms.lookGrain = { value: grain };
+      shader.fragmentShader = 'uniform sampler2D lookGrain;\n' + shader.fragmentShader;
+      // a chunk is 256 m and its picture runs 0 to 1: 64 repeats are 4 m, 8 repeats are 32 m
+      after += '\n  diffuseColor.rgb *= (0.78 + 0.44 * texture2D(lookGrain, vUv * 64.0).r) * (0.88 + 0.24 * texture2D(lookGrain, vUv * 8.0).g);';
+    }
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', after);
   };
-  material.customProgramCacheKey = () => (extra ? 'batam-far' : 'batam-ground');
+  material.customProgramCacheKey = () => (extra ? 'batam-far' : grain ? 'batam-ground-grain' : 'batam-ground');
   return material;
 }
 function bGroundTexture(ci, cj, x0, z0) {
