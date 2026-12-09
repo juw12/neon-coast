@@ -569,10 +569,21 @@ def check_judge(browser):
         keys=", ".join(PLACES),
     ).replace('"', "'").replace("\n", " ")
     command = template.format(prompt=prompt, files=" ".join(files), attach=" ".join(f"-f {name}" for name in files))
+    # Not subprocess.run(timeout=...): on Windows that ends the shell and then waits for ever on the judge the shell
+    # started, which still holds the pipes (seen with opencode on 2026-12-09: this suite stood still for an hour).
+    judge = subprocess.Popen(command, cwd=room, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     try:
-        done = subprocess.run(command, cwd=room, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-        reply = done.stdout + "\n" + done.stderr
+        said, complained = judge.communicate(timeout=900)
+        reply = said + "\n" + complained
     except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(judge.pid), "/T", "/F"], capture_output=True)
+        else:
+            judge.kill()
+        try:
+            judge.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
         reply = "the judge did not answer in 15 minutes"
     (SHOTS / "judge-reply.txt").write_text(reply, encoding="utf-8")
     answers = {}
