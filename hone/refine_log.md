@@ -2173,3 +2173,12 @@ What changed (commits `db1cf59`, `6bc7e43`, judged at `f864f44`):
 
 stop: plateau. Three rounds in a row (7, 8, 9) without a gain of 0.3; the best stays 6.28 of 10, DONE_SCORE
 8.5 not reached.
+
+## After the round: the base moved, merged again
+
+While round 9 was under the judge the other session put the police on the island (`src/03j-batam-police.js`,
+`test/batam_police.py`, five commits on `agent/batam-map`) and the pull request stopped being mergeable. Merged at
+`34258ad`: one conflict, a list in `src/03g-batam-play.js` both sides had added names to, both kept; the look's own
+files are untouched. Full run on the merge (48292568996): 27 jobs green, 4 red, the four of the old v2.1.0 release
+(gates, touch, chase, smoke) as in every run before. The picture of this merge was not put under the judge again:
+the merge adds no look code.
