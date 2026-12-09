@@ -1405,7 +1405,7 @@ function bAutopilot(car, dt) {
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
-  big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo,
+  big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, green: bGreenAt,
   // n points on the drawn roads, by length: [x, z, edge]
   sample(n, seed) {
     const m = BM;

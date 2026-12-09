@@ -775,6 +775,17 @@ function bTree(b, x, y, z, r, h, col) {
     b.i.push(base, q, p, base + 1, p, q);
   }
 }
+// how green the land-use map says a spot is, 0 to 255: the trees are planted by it
+function bGreenAt(x, z) {
+  const m = BM;
+  const ci = Math.floor((x - m.X0) / B_CHUNK);
+  const cj = Math.floor((z - m.Z0) / B_CHUNK);
+  if (ci < 0 || cj < 0 || ci >= m.COLS || cj >= m.ROWS) return 0;
+  const d = bChunkData(ci, cj);
+  const lx = x - (m.X0 + ci * B_CHUNK);
+  const lz = z - (m.Z0 + cj * B_CHUNK);
+  return d.veg[(8 + Math.floor(lz / 4)) * B_MASK + 8 + Math.floor(lx / 4)] || 0;
+}
 function bBuildingMeshes(ci, cj, x0, z0) {
   const m = BM;
   const walls = bBuf();

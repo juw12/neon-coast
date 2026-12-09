@@ -126,6 +126,31 @@ FPS = """(seconds) => new Promise((done) => {
 })"""
 
 
+# pictures for the judge, no gate reads them: the player on foot beside the car with a motorbike next to it
+JUDGE_FOOT = """() => {
+  const v = NEON.player.car;
+  window.judgeHeading = v.h;
+  NEON.addVehicle('bike', v.x - Math.cos(v.h) * 3.4 + Math.sin(v.h) * 1.5, v.z + Math.sin(v.h) * 3.4 + Math.cos(v.h) * 1.5, v.h, null, '#c8102e');
+  NEON.tryEnterExit();
+}"""
+AIM_FOOT = """(turn) => {
+  NEON.cam.yaw = window.judgeHeading + turn;
+  NEON.cam.pitch = -0.1;
+  NEON.cam.lastMouse = performance.now() + 60000;
+}"""
+# the greenest of 80 points on the roads, by the land-use map: a road under trees
+JUDGE_GREEN = """() => {
+  let best = null;
+  for (const p of NEON.batam.sample(80, 11)) {
+    const green = NEON.batam.green(p[0], p[1]);
+    if (!best || green > best.green) best = { x: Math.round(p[0]), z: Math.round(p[1]), green };
+  }
+  NEON.batam.carAt(best.x, best.z, 'sedan');
+  NEON.batam.phys.clear();
+  return best;
+}"""
+
+
 def picture(page, name, turn):
     page.evaluate(AIM, turn)
     page.wait_for_timeout(700)
@@ -215,6 +240,23 @@ def main():
              and mirror[12] > 0.5 and mirror[0] < 0.05,
              f"set off at 12 m/s: {moved:.1f} m in 2.5 s, lean {after['lean']:.3f}; sky light at {len(hours)} hours of the day: {sum(hours)} of {len(hours)}; "
              f"how much of a pane is mirror: {mirror[12]} at noon, {mirror[18]} at six in the evening, {mirror[0]} at midnight")
+
+        # ---- pictures for the judge (hone/rubric-batam-look.md); K5 below still counts what they log
+        page.evaluate(JUDGE_FOOT)
+        page.wait_for_timeout(1800)
+        for name, turn in (("look-judge-foot.png", 2.6), ("look-judge-foot-front.png", 0.4)):
+            page.evaluate(AIM_FOOT, turn)
+            page.wait_for_timeout(900)
+            page.screenshot(path=str(SHOTS / name))
+        facts["judge_green"] = page.evaluate(JUDGE_GREEN)
+        page.wait_for_timeout(5000)                # the squares around the new spot come in
+        picture(page, "look-judge-trees.png", 2.45)
+        picture(page, "look-judge-trees-ahead.png", 0)
+        page.evaluate("NEON.setTime(18)")
+        page.wait_for_timeout(600)
+        picture(page, "look-judge-trees-dusk.png", 0.7)
+        page.evaluate("NEON.setTime(10)")
+        print(f"pictures for the judge: on foot at the start, and at {facts['judge_green']}", flush=True)
 
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))
