@@ -203,6 +203,11 @@ AIM_JS = """(setup) => new Promise(done => {""" + TOOLS + """
 # Losing the police. The player's car stands on the street with `stars` wanted stars and one cruiser held 20 m
 # behind it (in sight, shots fixed to miss) for `seen` seconds. Then every police car is taken away, again and
 # again, until the game itself decides that the police have lost the player.
+# The seconds are the game's own (NEON.clock), as in test/chase.py. The stopwatch of TOOLS drops what a frame
+# takes over 0.1 s; the game has owed that time to the next frame since 2.0.1. On a computer without a
+# graphics card the stopwatch so ran at 0.90 to 0.94 of the game's clock (the 13 s of hiding read 11.70 to
+# 12.19 s in run 48213621204), the cruiser stayed 4.6 s of the game for a 4.2 s order, and the game paid the
+# $70 its rule gives for that.
 GETAWAY_JS = """(setup) => new Promise(done => {""" + TOOLS + """
     fresh();
     empty([]);
@@ -212,8 +217,10 @@ GETAWAY_JS = """(setup) => new Promise(done => {""" + TOOLS + """
     const money0 = n.save.money, getaways0 = n.save.getaways || 0;
     const out = { bar: false, barWide: 0, barWhileSeen: false, words: '' };
     let gone = false, goneAt = 0;
+    const began = n.clock;
     const tick = () => {
         step();
+        clock = n.clock - began;
         const bar = document.getElementById('evade');
         const barOn = !!bar && bar.className.includes('show');
         c.x = -3.2; c.z = -42; c.h = 0; c.vx = 0; c.vz = 0;
