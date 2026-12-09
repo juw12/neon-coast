@@ -66,3 +66,24 @@ everything in it) the share was 42%.
   materials and the car stay on.
 - People and traffic further than 80 m do not show in the wet road. The job beam does not either.
 - The suites of `test/` run with the look off, as on `main`; none was run with it on except `test/look.py`.
+
+## Run 16 (2026-12-09): onto the Batam map, and six more cars
+
+Branch `agent/batam-look` (the look test merged onto `agent/batam-map` at `89f8355`; `build.py` was the only
+file both had changed). What changed in the look itself:
+
+- `LOOK_CARS` has a profile for every kind of car. `lookCarParts` reads from the profile what it had as the
+  Ravager's own numbers: where the hood meets the windshield, whether there is a rear window, a quarter
+  glass, stripes, round lamps or square ones, bars in the grille, three tail lamps or two, a tall back
+  (`tall`), a wing, a lit sign (`sign`), black doors (`panel`), a light bar (`bar`, two lamps of their own
+  in `lookCar` because the game switches them), a load bed (`bed`), bigger wheels (`wheel`).
+- One rule for a new profile: the belt line has to clear the top of each wheel arch (`axleY + arch`) by
+  0.09 m, or the flank folds. `python tools/look_cars_sheet.py` prints the smallest step down the flank for
+  every kind and draws them all from three sides, without a browser.
+- On the Batam map `startLook` builds the sky light and stops; `updateLook` renews it; the mirror in the
+  road is not drawn (`renderFrame`). `LOOK.on` is true there unless `?look=0` or a coarse pointer.
+- `LOOK.read()` and `LOOK.kinds` are what `test/batam_look.py` reads.
+
+Open from the first note, still open: the frame rate on the ASUS, people, a judge. Closed: the other kinds of
+car. The first note said run 48103651475 was not read: it belongs to pull request 25 and was not read here either.
+

@@ -1679,3 +1679,51 @@ checks at `0050cb8`, docs one commit later. Nothing is merged; the released addr
    bin hit at 15 m/s kept 0.95 and 0.96 of its speed, the check asks for more than 0.96); on the Mac the
    suite passed. The city code is not changed by this run, the
    same job passed in 48079609792 and failed in 48074825198; it is not a required job. Not looked into.
+
+# Run 16 (2026-12-09): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
+
+One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at
+`89f8355`, so pull request 23 and whoever else pushes to it are left alone. No rubric was written and no judge
+scored anything in this run: it is an engineering step with gates, and it says so.
+
+## Run queue
+
+1. Bring the look test of the Mac (branch `agent/look-test`, `1137666`, pull request 25) onto the Batam map. Done: merged, `build.py` the only conflict.
+2. A shaped body for the other six kinds of car. Done: sedan, taxi, patrol car, sports, pickup, van.
+3. The look on the island: the sky as a light source, the paint, the grade. The beach fronts, the wet road and the extra lamps stay in the city. Done.
+4. A check and a job for it: `test/batam_look.py` K1 to K6, job `batam-look` (it runs the city's `test/look.py` as well). Done.
+5. On by default on the Batam map, `?look=0` without it, not on a phone. Done after the checks of step 4 were green with it behind `?look=1`.
+6. Not started: people, the motorbike, the island's buildings, ground and roads, a mirror in a road that goes over hills, the frame rate on the ASUS, a rubric and a council.
+
+## Assumptions
+
+- "mengko" is Meng To, and "the one i said in mac" is the question of 8 December on the MacBook: why Neon Coast cannot look like his Tideworks (found in Cairn, not asked).
+- "the app" is the Batam map of this chat, not the city.
+- On by default on the Batam map because that map is not released, the cost measured on a GitHub Mac is 4 to 11 in a hundred frames, and five suites passed with it on. A phone is left out: nothing was measured on one.
+- "10/10" cannot be written down: no judge scored this run. What is written is what was built and which gates passed.
+- No question was asked, as the standing rule says.
+
+## Rounds (run 16)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | the Batam map at `89f8355`: cars of a dozen boxes, flat materials | K not applicable | none | - | baseline | picture `docs/batam-look-before-after.jpg`, left half |
+| 1 | `a320652` the look test merged; six more shaped kinds; sky light, paint and grade on the island behind `?look=1`; `test/batam_look.py`; the job | K1 to K6 6/6, city look L1 to L5 5/5, both on the first attempt (run 48203595996) | none | - | yes | frame rate on against off 122 against 137 (0.89), 33 vehicles |
+| 2 | `4e4e417` on by default on the Batam map, `?look=0`, not on a phone; K1 checks both | K 6/6, L 5/5 (run 48205839709); build 48205667802; Batam pass line 48205687392, physics 48205704151, place search 48205722159, paid runs 48205747148, resume 48205791502, all green with the look on | none | - | yes | 110 against 114 (0.96); the city suites for this commit: run 48205858197 |
+
+stop: session limit (context / time / tokens), not finished. The cars are done; the rest of the picture is not started.
+
+## Handoff
+
+State: branch `agent/batam-look`, the game at `4e4e417` (NeonCoast.html is the build of src/, run 48205667802).
+Nothing is merged. Pull request 23 (`agent/batam-map`) and 25 (`agent/look-test`) are untouched.
+
+Next, in the order that buys most picture for the work:
+
+1. The island's buildings: 123,585 of them share one flat material with a painted texture. The cheapest big step is a material that knows night from day (lit windows after dark, as the city's look does with `lookGlassMats`) and a roughness that lets the sky show on glass fronts. One material, one shader hook (`bCutout` in `src/03e-batam-world.js`).
+2. The roads: a standard material with the sky light on wet patches is possible without the flat mirror; the mirror itself needs a plane and the island has hills.
+3. People and the motorbike: still boxes. The person is the larger job; `tools/look_cars_sheet.py` shows how a shape can be judged without a browser.
+4. Measure the frame rate on the ASUS when its processor is free: open `NeonCoast.html#batam` and `NeonCoast.html?look=0#batam`, read the frame counter.
+5. A rubric and a council for the picture, with Tideworks stills as the reference, before any score is claimed.
+6. Smaller: the hint "City Cab: press T to pick up fares" stays on screen after changing into another car (seen in the pictures of run 48203595996, not caused by this run, not fixed).
+
