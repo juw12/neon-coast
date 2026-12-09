@@ -18,6 +18,8 @@ const ACC_KEY = 'neon-coast-account-v1';       // who is signed in on this devic
 const ACC_META = 'neon-coast-sync-v1';         // when each map's save last changed on this device
 const ACC_BACKUP = 'neon-coast-before-sync-';  // + the map: the save of this device that an account's save replaced last
 const ACC_BASE = 'neon-coast-sync-base-v1';    // the saves as the account held them when this device last agreed with it
+const ACC_SENT = 'neon-coast-sync-sent-v1';    // saves that left this device and whose answer has not come back yet
+const ACC_CHAIN = 12;                          // how many saves back a copy on the server names the saves it was built on
 const ACC_URL = 'neon-coast-sync-url';         // another server, for the checks (test/batam_resume.py)
 const ACC_SAVES = { city: 'neon-coast-save-v1', batam: 'neon-coast-batam-v1' };
 const ACC_MAP = BATAM ? 'batam' : 'city';
@@ -35,7 +37,7 @@ const ACC_ALL = ['packages', 'spotted', 'jumps'];                               
 const ACC_SIGN_AGAIN = 'Sign in once more on this device: saves are now locked with your password before they are sent. Nothing is lost here.';
 const acc = { user: '', token: '', key: '', version: 0, merged: 0, busy: false, pulling: false, pushing: false, dirty: false, mark: 0, lastPush: 0, timer: 0, note: '', code: '', requests: 0, mode: 'sign', pushes: 0, pulls: 0, adopted: 0 };
 const accMeta = { city: 0, batam: 0 };
-const accBase = { v: 0, city: null, batam: null };
+const accBase = { v: 0, city: null, batam: null, ids: [] };
 
 function accGet(key) {
   try {
@@ -70,8 +72,14 @@ async function accCall(method, path, body, keepalive) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (acc.token) headers.Authorization = 'Bearer ' + acc.token;
   // a request that hangs is given up after nine seconds: the start buttons wait for the first one
+  // When that moment itself comes late, the page stood still (a map being built on a slow phone) and the
+  // answer may be waiting right behind it: it gets a moment more before the request counts as lost.
   const stop = keepalive || typeof AbortController === 'undefined' ? null : new AbortController();
-  const giveUp = stop ? setTimeout(() => stop.abort(), ACC_PATIENCE * 1000) : 0;
+  const asked = Date.now();
+  let giveUp = stop ? setTimeout(() => {
+    if (Date.now() - asked > ACC_PATIENCE * 1000 + 400) giveUp = setTimeout(() => stop.abort(), 1500);
+    else stop.abort();
+  }, ACC_PATIENCE * 1000) : 0;
   let response;
   try {
     response = await fetch(accApi() + path, {
@@ -180,8 +188,10 @@ function accCanon(data) {
   return JSON.stringify(tidy(data, true));
 }
 let accSeen = '';
-function accBlob() {
-  return JSON.stringify({ v: 1, at: { city: accMeta.city, batam: accMeta.batam }, city: accLocal('city'), batam: accLocal('batam') });
+// `id` names this save; `ids` names it and the saves it was built on, newest first (see accArrived)
+function accBlob(id) {
+  const ids = (id ? [id] : []).concat(accBase.ids || []).slice(0, ACC_CHAIN);
+  return JSON.stringify({ v: 1, id: id || '', ids, at: { city: accMeta.city, batam: accMeta.batam }, city: accLocal('city'), batam: accLocal('batam') });
 }
 function accIsSave(data) {
   return !!data && typeof data === 'object' && !Array.isArray(data);
@@ -190,7 +200,41 @@ function accIsSave(data) {
 function accSetBase(remote, version) {
   accBase.v = version;
   for (const map of ['city', 'batam']) accBase[map] = remote && accIsSave(remote[map]) ? JSON.parse(JSON.stringify(remote[map])) : null;
+  accBase.ids = remote && Array.isArray(remote.ids) ? remote.ids.filter((id) => typeof id === 'string').slice(0, ACC_CHAIN) : [];
   accSet(ACC_BASE, acc.token ? accBase : null);
+}
+// A save can reach the server while its answer never reaches this device: the phone went into a pocket,
+// the tab was closed, the network dropped on the way back. The device then still believes the account
+// holds the save from before, and would add what it earned since to a copy that has it already.
+// So every save that leaves is noted first, with a name. A copy of the account that names one of them
+// was built on it: that save, not the older one, is the common start.
+function accSentList() {
+  const list = accGet(ACC_SENT);
+  return Array.isArray(list) ? list.filter((item) => item && typeof item.id === 'string') : [];
+}
+function accSentNote(id, text) {
+  const sent = JSON.parse(text);
+  accSet(ACC_SENT, [{ id, city: sent.city, batam: sent.batam }].concat(accSentList()).slice(0, 4));
+}
+function accSentDrop(id) {
+  const rest = id ? accSentList().filter((item) => item.id !== id) : [];
+  accSet(ACC_SENT, rest.length ? rest : null);
+}
+function accArrived(remote) {
+  const ids = remote && Array.isArray(remote.ids) ? remote.ids : [];
+  if (!ids.length) return;
+  let found = null;
+  let place = ids.length;
+  for (const item of accSentList()) {
+    const at = ids.indexOf(item.id);
+    if (at >= 0 && at < place) {
+      found = item;
+      place = at;
+    }
+  }
+  if (!found) return;
+  for (const map of ['city', 'batam']) accBase[map] = accIsSave(found[map]) ? found[map] : null;
+  accSentDrop('');
 }
 // Two devices played the same map since they last agreed (`base`). Nothing either of them did is dropped:
 // - cash and counts: what the other device has now, plus what this one earned or spent since (never below 0)
@@ -271,6 +315,7 @@ function accAdopt(map, data) {
 // dates say: a phone that was played for a minute before signing in must not wipe the account.
 function accTake(remote, theirsFirst) {
   let ahead = false;
+  accArrived(remote);
   for (const map of ['city', 'batam']) {
     const theirs = remote && remote.at && Number.isFinite(remote.at[map]) ? remote.at[map] : 0;
     const mine = accMeta[map] || 0;
@@ -284,6 +329,8 @@ function accTake(remote, theirsFirst) {
       const here = accCanon(local) !== was;
       if (!there) {
         if (here) ahead = true;
+      } else if (accCanon(local) === accCanon(remote[map])) {
+        accMeta[map] = theirs;            // both say the same already: nothing to put together
       } else if (here || playing) {
         const merged = accMerge(accBase[map], local, remote[map], playing || mine >= theirs);
         // a job that runs on this device counts itself up when it ends: the story is not moved under it
@@ -345,6 +392,7 @@ async function accOpen(data) {
 function accForget(why) {
   Object.assign(acc, { user: '', token: '', key: '', version: 0, dirty: false, code: '', note: why || '' });
   accSetBase(null, 0);
+  accSentDrop('');
   accStore();
   accRender();
 }
@@ -364,9 +412,14 @@ async function accPush(keepalive) {
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const mark = acc.mark;
-      const text = accBlob();
+      const id = accB64(crypto.getRandomValues(new Uint8Array(9)));
+      const text = accBlob(id);
       const blob = await accSeal(accBytes(acc.key), new TextEncoder().encode(text));
+      accSentNote(id, text);        // before it leaves: the answer may never come back
       const answer = await accCall('PUT', '/v1/state', { baseVersion: acc.version, enc: 'e2e1', blob }, keepalive);
+      // the server took it, or refused it in words: only silence, or a server in trouble, leaves the note
+      if (answer.status === 200) accSentDrop('');
+      else if (answer.status < 500) accSentDrop(id);
       if (answer.status === 200) {
         // a save written while this one was on its way is not sent yet
         Object.assign(acc, { version: answer.data.version, dirty: acc.mark !== mark, lastPush: Date.now(), note: 'Saved to your account at ' + accClock() + '.' });
@@ -534,6 +587,7 @@ async function accSign(kind) {
       accSetBase(null, 0);
       accStore();
       for (const id of ['acc-pass', 'acc-code']) $(id).value = '';
+      accSentDrop('');
       acc.busy = false;
       await accPull(kind !== 'signup');
       // the copy the server could read is replaced by a locked one at once
@@ -668,6 +722,7 @@ function accShow(open) {
   if (acc.token && base && base.v === acc.version) {
     for (const map of ['city', 'batam']) accBase[map] = accIsSave(base[map]) ? base[map] : null;
     accBase.v = base.v;
+    accBase.ids = Array.isArray(base.ids) ? base.ids.filter((id) => typeof id === 'string').slice(0, ACC_CHAIN) : [];
   }
   const meta = accGet(ACC_META);
   if (meta && typeof meta === 'object') {

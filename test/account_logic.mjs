@@ -65,7 +65,12 @@ function device(map, storage = {}, api = API, sent = null) {
     { addEventListener() {}, NEON: {}, crypto: globalThis.crypto },
     { platform: "check" }, map === "batam", { on: false }, saveKey, globalThis.crypto,
     // `sent`: everything this device says to the server, for the checks that look for what must never be said
-    sent ? (url, options) => { sent.push(String(url) + " " + String((options && options.body) || "")); return globalThis.fetch(url, options); } : globalThis.fetch,
+    // `sent.lose`: when it says so, the request arrives and its answer does not (the network dropped on the way back)
+    sent ? (url, options) => {
+      sent.push(String(url) + " " + String((options && options.body) || ""));
+      const reply = globalThis.fetch(url, options);
+      return sent.lose && sent.lose(options) ? reply.then(() => { throw new TypeError("the answer was lost"); }) : reply;
+    } : globalThis.fetch,
     (fn, wait) => { fakeTimers.push({ fn, wait }); return fakeTimers.length; }, () => {},
   );
   page.storage = storage;
@@ -434,6 +439,69 @@ try {
   check("the merge by itself: 30 + (160 - 100) = 90, runs 5 + (2 - 1) = 6, the better tune, both packages, the larger rent, the rest from the device that leads",
     JSON.stringify([merged.money, merged.bJobs, merged.tune, merged.packages, merged.props, merged.bAt, merged.difficulty]) === JSON.stringify([90, 6, 1, [1, 9, 4], { a: 8, b: 1 }, { x: 3 }, 0]),
     JSON.stringify(merged));
+
+  // 24. a save that reached the server while its answer never reached the device: the phone went into a
+  // pocket, the tab was closed. The device still believes the account holds the save from before.
+  const NAME5 = "pocket-" + Date.now().toString(36);
+  const snapshot = (storage) => JSON.parse(JSON.stringify(storage));
+  const shelf = {};
+  let unheard = null;                     // what the device had kept at the moment its last request left
+  const pocket = device("batam", shelf, API, { push: () => { unheard = snapshot(shelf); } });
+  pocket.play((save) => { save.money = 400; save.bJobs = 1; });
+  pocket.title();
+  pocket.fill(NAME5, PASS2);
+  await pocket.sign("signup");
+  pocket.play((save) => { save.money += 150; save.bJobs += 1; });
+  await pocket.push();                    // the server takes it (version 2); `unheard` is the device that never heard so
+  const reopened = device("batam", snapshot(unheard));      // a page that opens signed in asks the account at once
+  await settled(reopened);
+  check("a save that arrived while its answer was lost is not counted a second time when the game is opened again",
+    reopened.save.money === 550 && reopened.save.bJobs === 2 && reopened.acc.merged === 0 && reopened.acc.version === 2,
+    `$400 + $150: $${reopened.save.money}; runs 1 + 1: ${reopened.save.bJobs}; merges ${reopened.acc.merged}; version ${reopened.acc.version}`);
+
+  const pocketed = snapshot(unheard);      // one more run with no network, written to the device before the page is opened again
+  const pocketedSave = JSON.parse(pocketed["neon-coast-batam-v1"]);
+  pocketed["neon-coast-batam-v1"] = JSON.stringify(Object.assign(pocketedSave, { money: pocketedSave.money + 30, bJobs: pocketedSave.bJobs + 1 }));
+  const playedOn = device("batam", pocketed);
+  await settled(playedOn);
+  const heldAfter = await playedOn.open((await raw("GET", "/v1/state", playedOn.acc.token)).data);
+  check("the same, played on before it was opened again: every dollar once, on the device and on the server",
+    playedOn.save.money === 580 && playedOn.save.bJobs === 3 && heldAfter && heldAfter.batam.money === 580 && heldAfter.batam.bJobs === 3,
+    `$400 + $150 + $30: the device $${playedOn.save.money}, the server $${heldAfter && heldAfter.batam.money}; runs ${playedOn.save.bJobs} and ${heldAfter && heldAfter.batam.bJobs}`);
+
+  const shelf2 = {};
+  let unheard2 = null;
+  const tab = device("batam", shelf2, API, { push: () => { unheard2 = snapshot(shelf2); } });
+  tab.fill(NAME5, PASS2);
+  await tab.sign("login");
+  tab.play((save) => { save.money += 100; });
+  await tab.push();                       // arrives (version 4); the tab is closed before the answer
+  const friend = device("batam");
+  friend.fill(NAME5, PASS2);
+  await friend.sign("login");
+  friend.play((save) => { save.money += 70; });
+  await friend.push();                    // the other device plays on top of it (version 5)
+  const back = device("batam", snapshot(unheard2));
+  await settled(back);
+  check("the same, and the other device played on top of it meanwhile: what both earned is there once",
+    tab.save.money === 680 && friend.save.money === 750 && back.save.money === 750 && back.acc.version === friend.acc.version,
+    `$580 + $100 on the closed tab, + $70 on the other device: the tab, opened again, has $${back.save.money} (the other device: $${friend.save.money})`);
+
+  // the same without closing anything: the network drops on the way back, the game is played on
+  let dropNext = false;
+  const tunnel = device("batam", {}, API, { push() {}, lose: (options) => { const drop = dropNext && options && options.method === "PUT"; if (drop) dropNext = false; return drop; } });
+  tunnel.fill(NAME5, PASS2);
+  await tunnel.sign("login");
+  tunnel.play((save) => { save.money += 25; save.bJobs += 1; });
+  dropNext = true;
+  await tunnel.push();                    // arrives; the device hears nothing and says so
+  const saidLost = tunnel.said();
+  tunnel.play((save) => { save.money += 5; });
+  await tunnel.push();                    // refused at first: the account moved on, by this device's own save
+  const heldLast = await tunnel.open((await raw("GET", "/v1/state", tunnel.acc.token)).data);
+  check("the same on a page that stays open: the answer is lost, the next save is refused once and then taken, with every dollar once",
+    /^No network/.test(saidLost) && tunnel.save.money === 780 && tunnel.acc.merged === 0 && heldLast && heldLast.batam.money === 780 && heldLast.batam.bJobs === tunnel.save.bJobs,
+    `said: ${saidLost.slice(0, 34)}... ; $750 + $25 + $5: the device $${tunnel.save.money}, the server $${heldLast && heldLast.batam.money}; merges ${tunnel.acc.merged}`);
 } finally {
   server.kill();
 }

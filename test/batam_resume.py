@@ -107,6 +107,7 @@ numbers = {}
 problems = []
 noise = []
 touch_pages = set()
+open_pages = []               # every page still open, for what is said when a section stops
 
 
 def check(number, name, state, detail=""):
@@ -150,7 +151,57 @@ def new_page(browser, width=1280, height=720, init=None, **context_options):
     page.on("request", lambda request: log.append((request.method, request.url, request.post_data or "")))
     if context_options.get("has_touch"):
         touch_pages.add(page)
+    open_pages.append((page, f"{width}x{height}"))
     return page, log
+
+
+# Said when a section stops, and nothing more: it changes no check. A stop that is only "Timeout 30000 ms"
+# does not tell a page that stood still from an account that never answered.
+STOPPED_AT = """() => {
+  const a = window.NEON && NEON.account ? NEON.account.state : null;
+  const shown = (id) => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden') && el.offsetParent !== null; };
+  const status = document.getElementById('acc-status');
+  return {
+    state: window.NEON ? NEON.state : 'no game', hidden: document.hidden, online: navigator.onLine,
+    account: a ? { signedIn: !!a.token, key: !!a.key, busy: a.busy, pulling: a.pulling, pushing: a.pushing, dirty: a.dirty,
+      pulls: a.pulls, pushes: a.pushes, merged: a.merged, version: a.version, note: a.note } : null,
+    status: status ? status.textContent : '', dialog: shown('account'), signOutButton: shown('acc-logout'),
+  };
+}"""
+
+
+def tell_open(section):
+    """What every page still open shows, after a stop."""
+    told = []
+    for page, size in open_pages:
+        try:
+            if page.is_closed():
+                continue
+            seen = page.wait_for_function(STOPPED_AT, timeout=4000, polling=200).json_value()
+            try:
+                page.wait_for_function("() => true", timeout=3000, polling="raf")
+                seen["draws"] = True
+            except Exception:
+                seen["draws"] = False          # no frame in 3 s: the page stood still
+        except Exception as err:
+            seen = {"unanswered": f"{type(err).__name__}: {str(err).splitlines()[0][:160]}"}
+        told.append({"page": size, **seen})
+        print(f"      still open after the stop, {size}: {json.dumps(seen, default=str)[:700]}", flush=True)
+    numbers.setdefault("stops", {})[section] = told
+
+
+def close_open():
+    """A section that stopped leaves its pages running: two games drawing behind the next section's two."""
+    left = 0
+    while open_pages:
+        page, _ = open_pages.pop()
+        try:
+            if not page.is_closed():
+                left += 1
+                page.context.close()
+        except Exception:
+            pass
+    return left
 
 
 def to_title(page, reload=False):
@@ -1026,10 +1077,14 @@ def main():
                 good, odd = check_resume(browser)
             except Exception as err:
                 check("1 to 5 (stopped)", "going on where you stopped", False, f"{type(err).__name__}: {str(err).splitlines()[0][:300]}")
+                tell_open("1 to 5")
+            close_open()
             try:
                 check_broken(browser, good, odd)
             except Exception as err:
                 check("6 (stopped)", "saves that are wrong", False, f"{type(err).__name__}: {str(err).splitlines()[0][:300]}")
+                tell_open("6")
+            close_open()
             if server is None:
                 for number in (7, 8, 9, 10, 12, 13, 14):
                     check(number, "the account", None, why)
@@ -1038,15 +1093,21 @@ def main():
                     check_account(browser)
                 except Exception as err:
                     check("7 to 10 (stopped)", "the account", False, f"while waiting for {WHERE[0] or 'the first page'}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
+                    tell_open("7 to 10")
+                close_open()
                 try:
                     check_together(browser)
                 except Exception as err:
                     check("12 to 14 (stopped)", "two devices at once, locked saves, a new password", False,
                           f"while waiting for {WHERE[0] or 'the first page'}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
+                    tell_open("12 to 14")
+                close_open()
             try:
                 check_app(browser)
             except Exception as err:
                 check("11 (stopped)", "the preview folder as an app", False, f"while waiting for {WHERE[0]}: {type(err).__name__}: {str(err).splitlines()[0][:300]}")
+                tell_open("11")
+            close_open()
             browser.close()
     finally:
         if server is not None:
