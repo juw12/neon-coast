@@ -302,6 +302,7 @@ const hubMat = new T.MeshLambertMaterial({ color: '#b9bec8' });
 const trimMat = new T.MeshLambertMaterial({ color: '#22252b' });
 
 function buildCar(type, colorHex) {
+  if (LOOK.on && LOOK_CARS[type]) return lookCar(type, colorHex);      // look test: a car with a shaped body
   const t = VEHICLE_TYPES[type];
   const g = carGeos(type);
   const group = new T.Group();
@@ -875,7 +876,7 @@ function explode(v) {
   v.driver = null;
   v.siren = false;
   v.mesh.traverse((o) => {
-    if (o.isMesh && o.material === lampGlowMat) o.visible = false;
+    if (o.isMesh && (o.material === lampGlowMat || o.userData.lookSoft)) o.visible = false;
     else if (o.isMesh) o.material = wreckMat;
   });
   for (let k = 0; k < 60; k++) {

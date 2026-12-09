@@ -413,6 +413,71 @@ and whether $1,800 for one run sits right beside $110 for another, is a guess un
 There is still no police, no story and nothing to spend the cash on on this map, and a run makes no sound
 of its own.
 
+### The look on the Batam map (run 16)
+
+The question was why the game cannot look like Meng To's Tideworks. Nothing in the engine stops it. Tideworks
+is one authored route: car bodies lofted from sections, shop fronts that are modelled, materials that mirror
+their surroundings, one grade over the picture. Neon Coast had flat materials and cars made of a dozen boxes,
+spread over a whole island. The look test above brought that method to one street of the city. This run brings
+the parts of it that travel to the Batam map, and to every car:
+
+- **All seven kinds of car have a shaped body** (it was the Ravager alone): Tidal, City Cab with its lit sign,
+  Patrol Cruiser with black doors and a light bar that flashes, Vanta GT with a wing, Ravager, Brawler with a
+  load bed and bigger wheels, Hauler with a tall back and a rear window. Each is one surface from measured
+  heights and widths down the car (`LOOK_CARS` in `src/01b-look.js`), 7,654 to 10,198 triangles above the
+  wheels, with glass, door seams, lamps, bumpers, mirrors and handles on it.
+- **On the island the sky is a light source**: paint, glass and chrome mirror a small copy of the sky that is
+  made again as the clock moves. The paint is a clear-coated metal. The film grade lies over the picture.
+- **The glass of the island's buildings mirrors the sky by day**: windows and shop fronts are blue at noon
+  and orange at dusk. After dark the mirror fades out and the lit rooms show, as they did before.
+- **The ground near the car has grain**: the island's ground is painted at one dot a metre, which is a smear
+  beside a car. A sheet of grain that repeats every 4 m and patches that repeat every 32 m are multiplied
+  into it. Far away nothing changes.
+- **It is on when you open the Batam map.** `NeonCoast.html?look=0#batam` is the map without it. A phone (a
+  finger for a pointer) does not get it. In the city it is still off unless the address has `?look=1`.
+- The city's beach fronts, the wet road and the two extra lamps are not on the island: its roads go over hills
+  and the mirror in the road is flat.
+
+![The start of the Batam map without the look and with it](docs/batam-look-before-after.jpg)
+
+![The other six kinds](docs/batam-look-cars.jpg)
+
+![The glass of the buildings before and after, morning to night](docs/batam-look-glass.jpg)
+
+![The ground before and after the grain](docs/batam-look-ground.jpg)
+
+**Checked** (`python test/batam_look.py`, K1 to K6, real Chrome on a GitHub Mac, run 48205839709 at `4e4e417`,
+first attempt): off with `?look=0` and on a phone; on with nothing in the address; seven shaped kinds of the
+right size; the car rolls under the island's vehicle model and a day of the clock passes; nothing logged and
+nothing asked for outside the page; the frame rate with it on against off, same place, 33 vehicles in the
+scene: 110 against 114 a second there (0.96), and 122 against 137 (0.89) in run 48203595996. The other Batam
+suites ran with the look on and are green at `4e4e417`: pass line (run 48205687392), physics (48205704151),
+place search (48205722159), paid runs (48205747148), resume (48205791502). The city's own look check
+(`test/look.py`) is 5/5 in both runs, with every car in traffic shaped now: 65 against 88 frames a second (74%).
+
+The glass (`4178951`) and the grain (`1e26e97`, made a quarter softer in `172c20e` after its first pictures read
+as static on pale paving) each went through the same six checks, first attempt every time: runs 48209287559
+and 48210426462 for the glass, 48212370346 and 48214335040 for the grain. K4 reads how much of a pane is
+mirror: 0.72 at noon and at six in the evening, 0 at midnight. The frame rate with the look on against off in
+those four runs: 0.69, 0.91, 0.85, 0.86. The spread is the GitHub Mac, not the game: the same build gave 0.69
+and 0.91. With the glass in, the other Batam suites are green at `4178951`: pass line (48211901004), physics
+(48211908967), place search (48211914628), resume (48211923343), paid runs (48211932612). At the head,
+`172c20e`, the build check (48214340388) and physics (48214345504) are green; the other four were not run
+again after the grain, which touches one material of the ground and nothing they read.
+
+The city's suites ran once, at `4e4e417` (run 48205858197): every job for this build is green except two on
+the slowed-down computer, havoc (a bin hit at 15 m/s keeps 0.95 to 0.96 of the speed, the line is more than
+0.96) and thrill (a getaway seen for 4 s paid $70, the check wants $60). The same two checks failed before
+this run at `9a9193d` (run 48063039901), with the look off. They are not fixed. The four jobs named v2.1.0
+in that run are the old release, not this build.
+
+**Not done, and not claimed.** People, the motorbike and everything that is not a car are as they were. The
+island's walls, roofs and trees are still flat colour, the trees are a few flat faces, and the ground is still
+painted at one dot a metre under its grain, so the edge between grass and paving is soft. No road on the
+island mirrors anything. That is most of the picture and most of the distance to Tideworks. The frame rate on the ASUS (Arc 140V) is not measured: its processor was
+at 100% and no browser was run on it. Nobody has scored this and nobody has played it. The shapes were drawn
+before any browser saw them with `python tools/look_cars_sheet.py` (node, numpy, matplotlib).
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a
@@ -1090,6 +1155,18 @@ in the save. Driving through without stopping buys nothing.
 Things to steer by: the Sol Wheel (a turning Ferris wheel on a pier off Sol Beach), the Coastliner airship, the Meridian
 Spire on the tallest tower, red-light masts on the other towers, smokestacks over Rustport and the gantry
 cranes on its quay, and pitched roofs on the low suburb houses.
+
+## Look test (branch `agent/look-test`, off unless the address ends in `?look=1`)
+
+One district, the beach blocks of the first job's drive, built at a higher level of detail to see what it buys
+and what it costs: hotel fronts with real depth, materials lit by the sky, a wet road that mirrors the street,
+a film grade, and the red Ravager with a shaped body. Still one offline file, still all code. What is in it,
+what was checked and what is not done: [hone/look-test.md](hone/look-test.md). `python test/look.py` checks it
+(5 checks), `python test/look_shots.py` takes the pictures with the look off and on. Since run 16 every kind
+of car has a shaped body with the look on, and the Batam map has the look by default:
+[The look on the Batam map](#the-look-on-the-batam-map-run-16).
+
+![Before and after](docs/look-test-before-after.jpg)
 
 ## Tests
 

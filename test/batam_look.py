@@ -1,0 +1,257 @@
+"""The higher level of detail on the Batam map (on there; ?look=0#batam is without it), checked in real Chrome: python test/batam_look.py
+
+Gates K1 to K6. The built game runs at its own pace; the checks only seat the player in a car at the start
+(NEON.batam.carAt), turn the camera and set the clock. Pictures go to test/shots/batam/look-*.png.
+
+K1  with ?look=0 the island is as it was: no sky light on the materials, the car at the start is boxes; and a
+    phone (a finger for a pointer) gets it that way without asking
+K2  without anything in the address the island has the sky as a light source and nothing of the city's beach
+    strip (no wet road, no hotel fronts, no extra lamps)
+K3  each of the seven kinds of car has a shaped body there: thousands of triangles, the size of its kind,
+    four wheels, a shell that leans, paint that can be changed, a light bar on the patrol car
+K4  the shaped car rolls under the island's vehicle model, and a full day of the clock passes over it: the
+    glass of the buildings mirrors the sky by day and not at midnight
+K5  nothing logged as an error or warning with the look on, and nothing asked for outside the page
+K6  frame rate with the look on against off: same place, same view, traffic as it comes, in a browser with
+    the frame cap off (BATAM_LOOK_FPS_SHARE of off, default 0.5)
+
+Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+WINDOW = os.environ.get("NEON_WINDOW") == "1"
+EXTRA_ARGS = os.environ.get("NEON_CHROME_ARGS", "").split()
+PATIENCE = float(os.environ.get("NEON_PATIENCE", "1"))
+SHARE = float(os.environ.get("BATAM_LOOK_FPS_SHARE", "0.5"))
+BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+UNCAPPED = ["--disable-gpu-vsync", "--disable-frame-rate-limit"]
+ROOT = Path(__file__).resolve().parent.parent
+GAME = ROOT / "NeonCoast.html"
+SHOTS = ROOT / "test" / "shots" / "batam"
+WAIT = int(150_000 * PATIENCE)
+KINDS = ["sedan", "taxi", "police", "sports", "muscle", "pickup", "van"]
+
+rows = {}
+facts = {}
+
+
+def gate(number, name, ok, detail):
+    rows[number] = {"name": name, "state": "PASS" if ok else "FAIL", "detail": detail}
+    print(f"{'PASS' if ok else 'FAIL'} K{number} {name}: {detail}", flush=True)
+
+
+def open_batam(browser, look, phone=False):
+    if phone:
+        page = browser.new_page(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    else:
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+    page.problems = []
+    page.asked = []
+    page.on("console", lambda m: page.problems.append(f"console.{m.type}: {m.text}"[:300]) if m.type in ("error", "warning") else None)
+    page.on("pageerror", lambda e: page.problems.append(f"pageerror: {e}"[:300]))
+    page.on("request", lambda r: page.asked.append(r.url[:200]) if not r.url.startswith(("file:", "data:", "blob:")) else None)
+    page.goto(GAME.as_uri() + ("" if look or phone else "?look=0") + "#batam")
+    page.wait_for_function("window.NEON && NEON.batam && NEON.batam.phys && NEON.state === 'title'", timeout=WAIT)
+    if phone:
+        return page
+    page.click("#btn-new")
+    page.wait_for_function("NEON.state === 'play'", timeout=WAIT)
+    page.wait_for_timeout(4000)                # the squares of the island around the start come in
+    return page
+
+
+SEAT = """(kind) => {
+  const old = NEON.player.car;
+  const at = NEON.batam.carAt(NEON.player.x, NEON.player.z, kind);
+  if (old) NEON.removeVehicle(old);
+  NEON.batam.phys.clear();
+  return at;
+}"""
+
+# what the picture of the player's car is made of
+CAR = """() => {
+  const v = NEON.player.car;
+  if (!v) return null;
+  const u = v.mesh.userData;
+  let triangles = 0, meshes = 0, finite = true;
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  u.shell.updateWorldMatrix(true, true);
+  const inv = v.mesh.matrixWorld.clone().invert();
+  u.shell.traverse((o) => {
+    if (!o.isMesh) return;
+    meshes++;
+    const g = o.geometry;
+    triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const p = g.attributes.position;
+    const m = inv.clone().multiply(o.matrixWorld).elements;
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+      const q = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+      for (let a = 0; a < 3; a++) {
+        if (!Number.isFinite(q[a])) finite = false;
+        lo[a] = Math.min(lo[a], q[a]);
+        hi[a] = Math.max(hi[a], q[a]);
+      }
+    }
+  });
+  const r = NEON.batam.phys.read();
+  return { kind: v.type, look: !!u.look, triangles: Math.round(triangles), meshes, finite,
+    size: [hi[0] - lo[0], hi[1], hi[2] - lo[2]].map((n) => +n.toFixed(2)), len: v.t.len, wid: v.t.wid,
+    wheels: u.wheels.length, painted: u.painted.length, bar: u.bar ? u.bar.length : 0,
+    paint: u.painted[0].material.type, lean: r.lean, y: r.y, ground: r.ground };
+}"""
+
+# the camera a quarter of the way round the car, held there
+AIM = """(turn) => {
+  const v = NEON.player.car;
+  NEON.cam.yaw = v.h + turn;
+  NEON.cam.pitch = -0.16;
+  NEON.cam.lastMouse = performance.now() + 60000;
+}"""
+
+FPS = """(seconds) => new Promise((done) => {
+  let frames = 0;
+  const from = performance.now();
+  const tick = () => {
+    frames++;
+    if (performance.now() - from < seconds * 1000) requestAnimationFrame(tick);
+    else done({ fps: frames / ((performance.now() - from) / 1000), vehicles: NEON.vehicles.length });
+  };
+  requestAnimationFrame(tick);
+})"""
+
+
+def picture(page, name, turn):
+    page.evaluate(AIM, turn)
+    page.wait_for_timeout(700)
+    page.screenshot(path=str(SHOTS / name))
+
+
+def main():
+    print(f"Batam, the look, {GAME.stat().st_size / 1024:.0f} KB", flush=True)
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+
+        # ---- K1: the look off
+        page = open_batam(browser, look=False)
+        page.evaluate(SEAT, "sedan")
+        page.wait_for_timeout(1500)
+        off = page.evaluate("NEON.LOOK.read()")
+        car_off = page.evaluate(CAR)
+        picture(page, "look-off.png", 2.45)
+        logged = len(set(page.problems))
+        page.close()
+        page = open_batam(browser, look=True, phone=True)
+        phone = page.evaluate("NEON.LOOK.read()")
+        gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not off["glass"] and not off["grain"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
+             and not phone["on"] and not phone["sky"] and not phone["glass"] and not phone["grain"],
+             f"?look=0: on {off['on']}, sky light {off['sky']}, glass that mirrors {off['glass']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
+             f"{logged} lines logged; a phone, nothing in the address: on {phone['on']}, sky light {phone['sky']}")
+        facts["off"] = {"read": off, "car": car_off, "phone": phone}
+        page.close()
+
+        # ---- K2: the look on
+        page = open_batam(browser, look=True)
+        on = page.evaluate("NEON.LOOK.read()")
+        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and on["grain"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
+             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, grain in the ground {on['grain']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
+        facts["on"] = on
+
+        # ---- K3: the seven kinds
+        cars = {}
+        bad = []
+        for kind in KINDS:
+            page.evaluate(SEAT, kind)
+            page.wait_for_timeout(1200)
+            c = page.evaluate(CAR)
+            cars[kind] = c
+            fits = (c["look"] and c["finite"] and c["triangles"] > 5000 and c["wheels"] == 4 and c["painted"] >= 1
+                    and c["len"] - 0.1 <= c["size"][2] <= c["len"] + 0.25 and c["wid"] - 0.25 <= c["size"][0] <= c["wid"] + 0.5
+                    and 1.0 <= c["size"][1] <= 2.3 and c["paint"] == "MeshPhysicalMaterial" and abs(c["lean"]) < 0.2
+                    and (c["bar"] == 2) == (kind == "police"))
+            if not fits:
+                bad.append(kind)
+            picture(page, f"look-{kind}.png", 2.45)
+            if kind in ("sedan", "pickup"):
+                picture(page, f"look-{kind}-rear.png", -0.6)
+        facts["cars"] = cars
+        gate(3, "seven shaped kinds", not bad and listed(page) >= set(KINDS),
+             "; ".join(f"{k} {c['triangles']} tri, {c['size'][2]} x {c['size'][0]} x {c['size'][1]} m" for k, c in cars.items())
+             + (f"; wrong: {', '.join(bad)}" if bad else ""))
+
+        # ---- K4: it rolls, and a day passes
+        page.evaluate(SEAT, "sedan")
+        page.wait_for_timeout(800)
+        before = page.evaluate("NEON.batam.phys.read()")
+        page.evaluate("() => { const r = NEON.batam.phys.read(); NEON.batam.phys.put(r.x, r.z, r.h, 12, 0); }")
+        page.wait_for_timeout(2500)
+        after = page.evaluate("NEON.batam.phys.read()")
+        moved = ((after["x"] - before["x"]) ** 2 + (after["z"] - before["z"]) ** 2) ** 0.5
+        hours = []
+        mirror = {}
+        for hour in (6, 9, 12, 15, 18, 19.5, 21, 0, 3):
+            page.evaluate("(h) => NEON.setTime(h)", hour)
+            page.wait_for_timeout(450)
+            read = page.evaluate("NEON.LOOK.read()")
+            hours.append(read["sky"])
+            mirror[hour] = read["mirror_share"]
+            if hour == 12:
+                picture(page, "look-noon.png", 2.45)
+            if hour == 21:
+                picture(page, "look-night.png", 2.45)
+            if hour == 18:
+                picture(page, "look-dusk.png", 2.45)
+        page.evaluate("NEON.setTime(10)")
+        page.wait_for_timeout(600)
+        still = page.evaluate(CAR)
+        facts["mirror"] = mirror
+        gate(4, "rolls, and a day passes", moved > 5 and all(hours) and still["finite"] and all(isinstance(after[k], (int, float)) for k in ("x", "z", "h", "lean"))
+             and mirror[12] > 0.5 and mirror[0] < 0.05,
+             f"set off at 12 m/s: {moved:.1f} m in 2.5 s, lean {after['lean']:.3f}; sky light at {len(hours)} hours of the day: {sum(hours)} of {len(hours)}; "
+             f"how much of a pane is mirror: {mirror[12]} at noon, {mirror[18]} at six in the evening, {mirror[0]} at midnight")
+
+        # ---- K5: a clean console, nothing from outside
+        unique = sorted(set(page.problems))
+        gate(5, "clean console, nothing from outside", not unique and not page.asked,
+             f"{len(unique)} lines logged, {len(page.asked)} requests outside the page" + ("".join(f" | {p}" for p in unique[:4])) + ("".join(f" | {u}" for u in page.asked[:3])))
+        facts["console"] = unique[:8]
+        page.close()
+        browser.close()
+
+        # ---- K6: what it costs, with the frame cap off
+        fast = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + UNCAPPED)
+        rates = {}
+        for look in (False, True, False, True):
+            page = open_batam(fast, look)
+            page.evaluate("(kind) => NEON.batam.carAt(NEON.player.x, NEON.player.z, kind)", "sedan")
+            page.evaluate(AIM, 0)
+            page.wait_for_timeout(6000)        # traffic arrives
+            r = page.evaluate(FPS, 6)
+            rates.setdefault(look, []).append(r)
+            page.close()
+        fast.close()
+        fps_off = max(r["fps"] for r in rates[False])
+        fps_on = max(r["fps"] for r in rates[True])
+        facts["fps"] = {"off": rates[False], "on": rates[True], "share": SHARE}
+        gate(6, "frame rate on against off", fps_on >= SHARE * fps_off,
+             f"off {', '.join(format(r['fps'], '.0f') for r in rates[False])} fps, on {', '.join(format(r['fps'], '.0f') for r in rates[True])} fps "
+             f"(best against best {fps_on / fps_off:.2f}, the line is {SHARE}); vehicles in the scene {rates[True][-1]['vehicles']}")
+
+    passed = sum(1 for r in rows.values() if r["state"] == "PASS")
+    (ROOT / "test" / "batam-look-result.json").write_text(json.dumps({"gates": rows, "facts": facts}, indent=2), encoding="utf-8")
+    print(f"BATAM LOOK {passed}/{len(rows)}", flush=True)
+    return 0 if passed == 6 else 1
+
+
+def listed(page):
+    return set(page.evaluate("NEON.LOOK.kinds"))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

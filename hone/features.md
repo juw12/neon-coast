@@ -293,3 +293,10 @@
   the steering stick for two arrows, and CAR lights up when a car is in reach.
 - Own city, names and art. One line on the title screen says it is an original game and is not affiliated
   with the publisher or the series it is often compared to.
+- Batam map, the look (run 16, branch `agent/batam-look`): every kind of car has a shaped body with glass,
+  seams, lamps and bumpers (seven profiles in `LOOK_CARS`), paint and glass mirror the sky, a film grade over
+  the picture. On when the Batam map is opened on a computer, `?look=0` is without it, a phone does not get it.
+  In the city it stays behind `?look=1`. The glass of the island's buildings (windows, shop fronts) mirrors the
+  sky by day and shows the lit rooms after dark; the ground near the camera has grain. People, the motorbike,
+  walls, roofs, trees and the roads are as they were.
+

@@ -1815,3 +1815,64 @@ at the preview address. Nothing is merged into `main`; the released address serv
    held.
 7. `origin/agent/batam-look` and pull request 25 are another chat's; they need a rebase on `2def899` or
    later.
+
+---
+
+# Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
+
+One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at
+`89f8355`, so pull request 23 and whoever else pushes to it are left alone. No rubric was written and no judge
+scored anything in this run: it is an engineering step with gates, and it says so.
+
+## Run queue
+
+1. Bring the look test of the Mac (branch `agent/look-test`, `1137666`, pull request 25) onto the Batam map. Done: merged, `build.py` the only conflict.
+2. A shaped body for the other six kinds of car. Done: sedan, taxi, patrol car, sports, pickup, van.
+3. The look on the island: the sky as a light source, the paint, the grade. The beach fronts, the wet road and the extra lamps stay in the city. Done.
+4. A check and a job for it: `test/batam_look.py` K1 to K6, job `batam-look` (it runs the city's `test/look.py` as well). Done.
+5. On by default on the Batam map, `?look=0` without it, not on a phone. Done after the checks of step 4 were green with it behind `?look=1`.
+6. The glass of the island's buildings mirrors the sky by day. Done (`4178951`).
+7. Grain in the island's ground near the camera. Done (`1e26e97`, softened in `172c20e`).
+8. Not started: people, the motorbike, the island's walls, roofs and trees, a sharper ground picture, a mirror in a road that goes over hills, the frame rate on the ASUS, a rubric and a council.
+
+## Assumptions
+
+- "mengko" is Meng To, and "the one i said in mac" is the question of 8 December on the MacBook: why Neon Coast cannot look like his Tideworks (found in Cairn, not asked).
+- "the app" is the Batam map of this chat, not the city.
+- On by default on the Batam map because that map is not released, the cost measured on a GitHub Mac is 4 to 11 in a hundred frames, and five suites passed with it on. A phone is left out: nothing was measured on one.
+- "10/10" cannot be written down: no judge scored this run. What is written is what was built and which gates passed.
+- No question was asked, as the standing rule says.
+
+## Rounds (run 16)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | the Batam map at `89f8355`: cars of a dozen boxes, flat materials | K not applicable | none | - | baseline | picture `docs/batam-look-before-after.jpg`, left half |
+| 1 | `a320652` the look test merged; six more shaped kinds; sky light, paint and grade on the island behind `?look=1`; `test/batam_look.py`; the job | K1 to K6 6/6, city look L1 to L5 5/5, both on the first attempt (run 48203595996) | none | - | yes | frame rate on against off 122 against 137 (0.89), 33 vehicles |
+| 2 | `4e4e417` on by default on the Batam map, `?look=0`, not on a phone; K1 checks both | K 6/6, L 5/5 (run 48205839709); build 48205667802; Batam pass line 48205687392, physics 48205704151, place search 48205722159, paid runs 48205747148, resume 48205791502, all green with the look on | none | - | yes | 110 against 114 (0.96); the city suites for this commit: run 48205858197, every job for this build green but havoc and thrill on the slowed-down computer, the two checks that failed before this run at `9a9193d` (run 48063039901) |
+| 3 | `4178951` the glass of the island's buildings mirrors the sky by day: a mask and a 64 cube picture of the sky on the two shared materials, fading to the lit rooms after dark | K 6/6 and L 5/5 twice, first attempt (runs 48209287559, 48210426462); build 48209301495; Batam pass line 48211901004, physics 48211908967, place search 48211914628, resume 48211923343, paid runs 48211932612, all green | none | - | yes | frame rate 0.69 (28 vehicles) and 0.91 (32 vehicles): one build, two GitHub Macs; pictures looked at: blue panes at noon, orange at dusk, lit rooms at night unchanged; `docs/batam-look-glass.jpg` |
+| 4 | `1e26e97` grain in the island's ground near the camera: a 4 m sheet of grain and 32 m patches multiplied into the one-dot-a-metre picture | K 6/6, L 5/5, first attempt (run 48212370346); build 48212375400 | none | - | yes, changed in round 5 | frame rate 0.85 (31 vehicles); in the pictures the tarmac and grass gained a surface, the pale paving read as static |
+| 5 | `172c20e` the grain a quarter softer (0.78 to 1.22 became 0.84 to 1.16) | K 6/6, L 5/5, first attempt (run 48214335040); build 48214340388; physics 48214345504 | none | - | yes | frame rate 0.86 (31 vehicles); `docs/batam-look-ground.jpg`; the other four Batam suites and the city suites were not run again at this commit |
+
+stop: session limit (context / time / tokens), not finished. The cars, the glass of the buildings and the grain in the ground are done; walls, roofs, trees, roads, people and the motorbike are not started, and nothing was scored.
+
+## Handoff
+
+State: branch `agent/batam-look`, the game at `172c20e` (NeonCoast.html is the build of src/, run 48214340388).
+Nothing is merged. Pull request 23 (`agent/batam-map`) and 25 (`agent/look-test`) are untouched. Another session
+pushed five commits to `agent/batam-map` while this run went on (`89f8355` to `2d1a40f`, the account and its
+saves; it calls its run 16 as well) and to `main`. This branch still stands on `89f8355`. A trial merge
+(`git merge-tree`, nothing written) says two files need a hand: `.github/workflows/suites.yml` and
+`hone/refine_log.md`. `README.md`, `hone/features.md` and `NeonCoast.html` merge by themselves, and
+`NeonCoast.html` has to be built again from `src/` after the merge (`python build.py`), then every suite run.
+
+Next, in the order that buys most picture for the work:
+
+1. The island's walls, roofs and trees. A wall in shadow is one flat grey and a tree is a few flat faces: the glass is done (round 3), the surfaces around it are not. (An earlier draft of this list said the buildings had no lit windows at night. They had: `buildingMat` carries them. What was missing was the glass by day.)
+2. The ground and the roads. The grain (rounds 4 and 5) gives the ground a surface, but it is still painted at one dot a metre, so the edge between grass and paving is soft. Twice the dots is four times the memory and the painting time of a chunk: measure the hitch before keeping it. A road that mirrors needs a plane and the island has hills; sky light on wet patches of a standard material is possible without the mirror.
+3. People and the motorbike: still boxes. The person is the larger job; `tools/look_cars_sheet.py` shows how a shape can be judged without a browser.
+4. Measure the frame rate on the ASUS when its processor is free: open `NeonCoast.html#batam` and `NeonCoast.html?look=0#batam`, read the frame counter.
+5. A rubric and a council for the picture, with Tideworks stills as the reference, before any score is claimed.
+6. Run the pass line, place search, paid runs and resume suites at `172c20e` (last green at `4178951`), and the city suites (last run at `4e4e417`).
+7. The two checks that fail on the slowed-down computer with or without the look: havoc "bin hit at 15 m/s keeps more than 96% of speed" (0.95 to 0.96) and thrill "seen for only 4 s the getaway pays 40%" ($70 paid, $60 wanted).
+8. Smaller: the hint "City Cab: press T to pick up fares" stays on screen after changing into another car (seen in the pictures of run 48203595996, not caused by this run, not fixed).
