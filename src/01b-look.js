@@ -1566,6 +1566,10 @@ function lookCar(type, colorHex) {
 }
 
 // ---------- rounded shapes for people and the motorbike ----------
+// An outline (radius, height) turned round the upright axis: what a lathe makes.
+function lookTurned(outline, sides) {
+  return new T.LatheGeometry(outline.map((p) => new T.Vector2(p[0], p[1])), sides);
+}
 // Each fits the unit cube, as the box does that they stand in for, so a part keeps its width, height and depth.
 const lookShapes = {};
 function lookShape(name) {
@@ -1578,7 +1582,27 @@ function lookShape(name) {
   else if (name === 'limb') geo = new T.CylinderGeometry(0.5, 0.37, 1, 12);                              // narrower at the wrist, the ankle
   else if (name === 'barX') geo = new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateZ(Math.PI / 2);
   else if (name === 'barZ') geo = new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateX(Math.PI / 2);
-  else if (name === 'pillZ') geo = new T.CapsuleGeometry(0.5, 1, 6, 14).scale(1, 0.5, 1).rotateX(Math.PI / 2);   // round at both ends, lying along z
+  else if (name === 'body') {
+    // a chest, turned from a drawn outline: hips, waist, chest, shoulders that slope into the neck
+    geo = lookTurned([[0, -0.5], [0.39, -0.5], [0.4, -0.42], [0.37, -0.2], [0.42, 0], [0.47, 0.18], [0.5, 0.3], [0.47, 0.38],
+      [0.36, 0.44], [0.2, 0.48], [0.13, 0.5], [0, 0.5]], 16);
+  } else if (name === 'head') {
+    // an egg, the narrow end the chin
+    const outline = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      outline.push([0.5 * Math.sin(Math.PI * t) * (0.8 + 0.2 * Math.min(1, t * 1.7)), -0.5 * Math.cos(Math.PI * t)]);
+    }
+    geo = lookTurned(outline, 16);
+  } else if (name === 'arm') {
+    // wrist, forearm, elbow, upper arm, and a round end where it meets the shoulder
+    geo = lookTurned([[0, -0.5], [0.3, -0.5], [0.33, -0.3], [0.42, -0.12], [0.38, 0.02], [0.47, 0.2], [0.5, 0.36], [0.42, 0.45],
+      [0.25, 0.49], [0, 0.5]], 12);
+  } else if (name === 'leg') {
+    // ankle, calf, knee, thigh
+    geo = lookTurned([[0, -0.5], [0.27, -0.5], [0.27, -0.42], [0.37, -0.22], [0.34, -0.05], [0.44, 0.15], [0.5, 0.4], [0.47, 0.5],
+      [0, 0.5]], 12);
+  } else if (name === 'pillZ') geo = new T.CapsuleGeometry(0.5, 1, 6, 14).scale(1, 0.5, 1).rotateX(Math.PI / 2);   // round at both ends, lying along z
   else geo = boxGeo;
   return (lookShapes[name] = geo);
 }
