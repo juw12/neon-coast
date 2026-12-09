@@ -240,6 +240,37 @@ function bCopGap(v, want) {
 // after the player it is the best of B_COP_PICKS places: 200 m off as the crow flies can be 900 m of road on a
 // dual carriageway (measured at the start: one place in four over 490 m), and a car that far cannot be there
 // before the wait for a first sight is over.
+// A patrol car that is not after the player gives way to the player's car: it does not turn across its lane
+// or pull out of a side road in front of it. (The pass-line drive: a patrol car on a call turned across the
+// lane 10 m in front of the car at 15 m/s. The player "drove into a police car": 1.3 points, one star.)
+const B_YIELD = { time: 4, near: 6, clear: 3.5, brake: 12 };   // s it looks ahead, m from the player's line, m/s2 it plans with
+function bGiveWay(v) {
+  const car = player.car;
+  if (!car || car === v) return false;
+  const speed = Math.hypot(car.vx, car.vz);
+  if (speed < 3) return false;                                  // the player stands or creeps: nobody to wait for
+  const ux = car.vx / speed;
+  const uz = car.vz / speed;
+  // where it is steering to says a turn sooner than where it points
+  let hx = v.ai.cx - v.x;
+  let hz = v.ai.cz - v.z;
+  const aim = Math.hypot(hx, hz);
+  if (aim < 1) return false;
+  hx /= aim;
+  hz /= aim;
+  if (Math.abs(ux * hx + uz * hz) > 0.7) return false;          // the same way or the other way: each in its lane
+  const dx = v.x - car.x;
+  const dz = v.z - car.z;
+  const ahead = dx * ux + dz * uz;                              // m the player's car has to go until it is level
+  if (ahead < 0 || ahead > speed * B_YIELD.time + 10) return false;
+  const side = dx * uz - dz * ux;                               // m it is from the player's line now
+  const across = hx * uz - hz * ux;
+  const own = Math.hypot(v.vx, v.vz);
+  const then = side + across * Math.max(own, 4) * (ahead / speed);   // and when the car is level, if it drove on (standing: if it pulled away)
+  if (Math.abs(then) > B_YIELD.near && side * then > 0) return false;
+  // It waits when it can still stop short of the player's line. Already in it, it drives on and clears it.
+  return Math.abs(side) - ((own * own) / (2 * B_YIELD.brake) + 1) * Math.abs(across) > B_YIELD.clear;
+}
 const B_COP_PICKS = 6;
 const bCopHit = {};
 function bSpawnCop() {
@@ -407,6 +438,10 @@ if (BATAM) {
     if (chase) return bChaseFollow(v);
     bFollowTraffic(v);
     if (v.driver === 'cop' && v.call > 0 && !v.ai.lost) v.ai.want *= B_CALL_PACE;     // on a call: siren on, past the traffic's pace
+    if (v.driver === 'cop' && bGiveWay(v)) {
+      v.ai.want = 0;
+      bPolice.gaveWay = (bPolice.gaveWay || 0) + 1;                                   // steps, for the checks
+    }
   };
   const bUpdateJobs = update;
   update = function (dt, realDt, shown) {
