@@ -637,5 +637,14 @@ SOFTWARE.
 /*__GAME__*/
 })();
 </script>
+<script>
+/* The Pro pass (a Pro link beside Support) is loaded only where the game is released. Opened as a file, or
+   at any other address, the game asks the network for nothing. */
+if (location.protocol === 'https:' && location.hostname === 'juw12.github.io') {
+  var proPass = document.createElement('script');
+  proPass.src = 'https://juw12.github.io/pro/pro.js';
+  document.body.appendChild(proPass);
+}
+</script>
 </body>
 </html>

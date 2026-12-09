@@ -55,6 +55,12 @@ jobs:
           python build.py
           git diff --stat --exit-code -- NeonCoast.html
           if ($LASTEXITCODE -ne 0) { Write-Error "NeonCoast.html is not the build of src/"; exit 1 }
+      # the page fetches nothing by itself, and adds the Pro script at the released address only
+      - name: Where the game asks for the Pro pass
+        shell: pwsh
+        run: |
+          node test/pro_line.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error "test/pro_line.mjs failed"; exit 1 }
 
   # The second map has a pass line of its own (test/batam.py): roads and landmarks against raw OpenStreetMap
   # positions, a scripted drive from the ferry terminal to the Barelang bridge, the frame rate of an emulated
