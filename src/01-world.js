@@ -113,6 +113,20 @@ sun.shadow.normalBias = 0.4;
 const headlight = new T.SpotLight(0xfff2cf, 0, 70, 0.62, 0.55, 1.1);
 scene.add(hemi, sun, sun.target, headlight, headlight.target);
 
+// ---------- look test (part 1b): one district built at a higher level of detail ----------
+// Off unless the address ends in ?look=1. The beach blocks of the first job's drive hand their buildings
+// over to part 1b: the old walls and dressing of those buildings are taken out again after they are made,
+// so every random stream runs as before and the city (and what you can bump into) is the same either way.
+const LOOK = {
+  on: /[?&]look(=1)?(&|$)/.test(location.search),
+  zone: (i, j) => !BATAM && i >= N - 2 && j >= 4 && j <= 7,     // the island has no beach blocks
+  buildings: [],
+  ground: null,
+  under: [],                      // what lies on or under the ground plane: left out of the wet-road reflection
+  mirrorSize: 3,                  // the wet road's mirror is this many times smaller than the picture, each way
+  mirrorEvery: 2,                 // and is drawn again every so many frames
+};
+
 // ---------- materials and small builders ----------
 const boxGeo = new T.BoxGeometry(1, 1, 1);
 const lambertCache = {};
@@ -295,6 +309,8 @@ function buildGround() {
   water.rotation.x = -Math.PI / 2;
   water.position.y = -0.7;
   scene.add(sand, water);
+  LOOK.ground = city;
+  LOOK.under.push(city, sand, water);
 }
 
 // ---------- buildings ----------
@@ -615,6 +631,32 @@ function shapeBuilding(block, x0, x1, z0, z1, h, waist, step, top, col, mural) {
   }
 }
 
+// look test: remember how long every list is before a building is made, and cut them back afterwards
+function lookMark() {
+  const counts = {};
+  for (const text in signs) counts[text] = signs[text].length;
+  return {
+    lists: [neonBars, trimBoxes, trimWedges, trimDrums, roofBits, murals, hipRoofs].map((list) => list.length),
+    bufs: [bld, shopWalls].map((buf) => [buf.pos.length, buf.nor.length, buf.uv.length, buf.col.length, buf.idx.length]),
+    signs: counts,
+  };
+}
+function lookTake(mark, building) {
+  [neonBars, trimBoxes, trimWedges, trimDrums, roofBits, murals, hipRoofs].forEach((list, k) => {
+    list.length = mark.lists[k];
+  });
+  [bld, shopWalls].forEach((buf, k) => {
+    const [pos, nor, uv, col, idx] = mark.bufs[k];
+    buf.pos.length = pos;
+    buf.nor.length = nor;
+    buf.uv.length = uv;
+    buf.col.length = col;
+    buf.idx.length = idx;
+  });
+  for (const text in signs) signs[text].length = mark.signs[text] || 0;
+  LOOK.buildings.push(building);
+}
+
 function yardTexture() {
   const c = mkCanvas(256, 256);
   const g = c.getContext('2d');
@@ -918,6 +960,7 @@ function buildBlocks() {
         const tiered = block.type === 'downtown' && h > 42 && RT() < 0.7;
         const waist = tiered ? Math.round(h * (0.42 + RT() * 0.28)) : h;
         const step = tiered ? 2.2 + RT() * 1.6 : 0;
+        const lookMarks = LOOK.on && LOOK.zone(i, j) ? lookMark() : null;
         addBox(bx0, bx1, bz0, bz1, 0, waist, col, R, shops);
         if (tiered) addBox(bx0 + step, bx1 - step, bz0 + step, bz1 - step, waist, h, col, RT);
         block.boxes.push({ x0: bx0, x1: bx1, z0: bz0, z1: bz1, h });
@@ -934,6 +977,7 @@ function buildBlocks() {
         const chance = block.type === 'downtown' ? 0.5 : block.type === 'beach' ? 0.75 : block.type === 'suburb' ? 0.12 : 0;
         if (R() < chance) neonBand(bx0, bx1, bz0, bz1, waist - 0.7, pickR(NEON));
         if (R() < chance) neonBand(bx0, bx1, bz0, bz1, SHOP_H + 0.1, pickR(NEON));
+        if (lookMarks) lookTake(lookMarks, { block, i, j, x0: bx0, x1: bx1, z0: bz0, z1: bz1, h, col });
       }
       // street trees on the pavement of the inland districts (never mid-block or at the corners)
       if (block.type === 'suburb' || block.type === 'downtown') {
@@ -1882,6 +1926,7 @@ function updateSky(dt, fx, fz) {
   stars.position.copy(camera.position);
   sunDisc.visible = sy > -0.12;
   sunDisc.position.set(camera.position.x + sx * 1700, camera.position.y + sy * 1700, camera.position.z + 620);
+  if (LOOK.on) updateLook();
 }
 
 // ---------- collision queries ----------

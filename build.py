@@ -7,8 +7,9 @@ THREE_URL = "https://unpkg.com/three@0.149.0/build/three.min.js"
 THREE_FILE = ROOT / "vendor" / "three.min.js"
 # 00-batam-data.js is the second map as one packed string (tools/batam_import.py writes it); 3d reads it, 3e draws
 # the island, 3f stands the landmarks on it, 3g drives it, 3h is the vehicle model and 3i the paid runs.
+# 01b is the higher level of detail (materials, shaped cars, film grade); the city needs ?look=1 for it.
 # 05 and 06 come after the game has started: 05 puts you back where you stopped on Batam, 06 is the optional account
-PARTS = ["00-batam-data.js", "01-world.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js",
+PARTS = ["00-batam-data.js", "01-world.js", "01b-look.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js",
          "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "03h-batam-physics.js", "03i-batam-jobs.js", "04-main.js",
          "05-batam-resume.js", "06-account.js"]
 
