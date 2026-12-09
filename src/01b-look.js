@@ -1842,6 +1842,7 @@ LOOK.kinds = Object.keys(LOOK_CARS);
 LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length,
   glass: !!LOOK.glass && !!buildingMat.envMap, grain: !!LOOK.grain, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0,
   shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0,
-  shops: LOOK.islandShops || 0, doors: LOOK.doors || 0, sills: LOOK.sills || 0 });
+  shops: LOOK.islandShops || 0, doors: LOOK.doors || 0, sills: LOOK.sills || 0,
+  towers: LOOK.towers || 0, ground_dots: LOOK.groundDots || 1, road_grain: !!LOOK.roadGrain });
 
 if (LOOK.on) startLook();
