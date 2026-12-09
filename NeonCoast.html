@@ -244,6 +244,12 @@ SOFTWARE.
   #btn-account { position: fixed; top: 16px; right: 18px; max-width: 170px; padding: 9px 16px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 1240px) { #btn-account { position: static; } }
   body.touch #btn-account { position: static; }
+  /* A short window (1280 x 720): with a long road name on Continue the buttons of the title take two rows, and in
+     Segoe UI (Windows) that made the title 11 px taller than the panel may be, so it scrolled. Lower buttons there. */
+  @media (max-height: 760px) and (min-width: 1241px) {
+    #title .buttons { gap: 8px 12px; margin-bottom: 12px; }
+    #title .big:not(#btn-account) { padding: 11px 30px; }
+  }
   #account { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(4,5,14,.8); }
   #account .card { position: relative; width: min(540px, 100%); max-height: 100%; overflow: auto; background: rgba(8,10,24,.97); }
   #account p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; }
