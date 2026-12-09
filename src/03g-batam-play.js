@@ -208,13 +208,14 @@ function bLaneFollow(v) {
   const hz = here.dz;
   const far = bAhead(a, s, look + 12);
   const bend = 1 - (hx * far.dx + hz * far.dz);
+  a.bend = bend;                                             // who turns gives way to who drives on (03j)
   const p = bAhead(a, s, look);
   const off = bLaneOffset(v, p.e);
   a.cx = p.x + p.dz * off;
   a.cz = p.z - p.dx * off;
   a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)));
 }
-const bTraffic = { on: true, people: true };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
+const bTraffic = { on: true, people: true, gaveWay: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
 function bSpawnTraffic(minD, maxD, parked) {
   if (!bTraffic.on) return null;
   const m = BM;
