@@ -313,7 +313,7 @@ def live(pw, chrome, safari, built, account):
     WHERE[0] = "L3, a new game to start"
     start(pc, "#btn-new")
     marks = pc.evaluate(MARKS)
-    count = pc.evaluate("(s) => { NEON.batam.carAt(s.x, s.z, 'bike'); NEON.addMoney(321); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["welcome"])
+    count = pc.evaluate("(s) => { NEON.batam.carAt(s.x, s.z, 'bike'); NEON.addMoney(321); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["port"])
     WHERE[0] = "L3, the save to reach the live server after a pause"
     began = time.time()
     pc.wait_for_function(SYNCED, arg=count, timeout=60000)
@@ -327,15 +327,24 @@ def live(pw, chrome, safari, built, account):
     pc_drawn = frames(pc)
     shot(pc, "live-chrome-continue.png")
     pc.evaluate("NEON.pause()")
+    # the seconds of play above moved the note; what the account holds now is what the next device is put on
+    pc.wait_for_timeout(400)
+    WHERE[0] = "L3, the second pause to reach the live server"
+    pc.wait_for_function("() => { const a = NEON.account.state; return !a.busy && !a.pulling && !a.pushing && !a.dirty; }", timeout=60000)
+    pc_last = pc.evaluate(LOOK)
     cash = pc_stop["money"]
     off = apart(xz(pc_back), xz(pc_stop["note"] or {}))
+    from_start = apart(xz(pc_stop), pc_stop["home"])
+    rolled = apart(xz(pc_last["note"] or {}), xz(pc_stop["note"] or {}))
     numbers["chrome_continue"] = {"seconds_from_pause_to_saved": round(sent_in, 1), "button": pc_title["contText"], "metres_from_the_spot": round(off, 2),
-                                  "vehicle": pc_back["ride"], "cash": pc_back["money"], "frames_in_1.5_s": pc_drawn}
+                                  "metres_from_the_start": round(from_start), "vehicle": pc_back["ride"], "cash": pc_back["money"], "frames_in_1.5_s": pc_drawn,
+                                  "metres_the_note_moved_in_the_seconds_of_play_after": round(rolled, 2)}
     check(3, "Chrome: play, pause, open the page again: Continue puts the player back",
-          apart(xz(pc_stop), pc_stop["home"]) >= FAR and pc_title["cont"] and pc_title["contText"].startswith("Continue \u00b7 ") and pc_back["ride"] == "bike"
+          from_start >= FAR and pc_title["cont"] and pc_title["contText"].startswith("Continue \u00b7 ") and pc_back["ride"] == "bike"
           and off <= BACK_WITHIN and pc_back["money"] == pc_stop["money"] == 521 and pc_drawn >= FRAMES,
-          f"the save reached the server {sent_in:.1f} s after the pause; opened again the button says {pc_title['contText']!r}; Continue puts the player on a "
-          f"{pc_back['ride'] or 'NO VEHICLE'} {off:.2f} m from where he stopped (limit {BACK_WITHIN:.0f}) with ${pc_back['money']}; {pc_drawn} frames in 1.5 s")
+          f"stopped {from_start:.0f} m from the start (at least {FAR:.0f}); the save reached the server {sent_in:.1f} s after the pause; opened again the button says "
+          f"{pc_title['contText']!r}; Continue puts the player on a {pc_back['ride'] or 'NO VEHICLE'} {off:.2f} m from where he stopped (limit {BACK_WITHIN:.0f}) "
+          f"with ${pc_back['money']}; {pc_drawn} frames in 1.5 s")
 
     # ---------- L4: WebKit, as an iPhone ----------
     if safari is None:
@@ -365,20 +374,23 @@ def live(pw, chrome, safari, built, account):
         iphone_back = iphone.evaluate(LOOK)
         iphone_drawn = frames(iphone)
         shot(iphone, "live-webkit-continue.png")
-        off = apart(xz(iphone_back), xz(pc_stop["note"] or {}))
+        off = apart(xz(iphone_back), xz(pc_last["note"] or {}))
+        off_first = apart(xz(iphone_back), xz(pc_stop["note"] or {}))
         other = elsewhere(iphone_log)
         numbers["webkit_signs_in"] = {"engine": safari.version, "touch": fresh["touch"], "seconds_to_sign_in": round(in_after, 1), "button": iphone_title["contText"],
-                                      "cash": iphone_back["money"], "metres_from_the_pc_spot": round(off, 2), "vehicle": iphone_back["ride"],
+                                      "cash": iphone_back["money"], "metres_from_the_pc_spot": round(off, 2), "metres_from_the_pc_first_pause": round(off_first, 2),
+                                      "vehicle": iphone_back["ride"],
                                       "frames_in_1.5_s": iphone_drawn, "requests_to_other_addresses": other[:5], "status": iphone_title["status"]}
         check(4, "WebKit as an iPhone: signs in to the same account, Continue at the PC's spot with its cash, frames are drawn",
               fresh["touch"] and not fresh["cont"] and iphone_title["cont"] and iphone_title["money"] == pc_stop["money"] and iphone_title["accText"] == NAME + " \u2713"
               and iphone_back["ride"] == "bike" and off <= BACK_WITHIN and iphone_drawn >= FRAMES and not other,
               f"WebKit {safari.version}, touch {'on' if fresh['touch'] else 'OFF'}; before: Continue {'SHOWN' if fresh['cont'] else 'not shown'}; signed in {in_after:.1f} s later, the "
               f"button says {iphone_title['contText']!r}, cash ${iphone_title['money']} (the PC: ${pc_stop['money']}); Continue puts it on a {iphone_back['ride'] or 'NO VEHICLE'} "
-              f"{off:.2f} m from where the PC stopped (limit {BACK_WITHIN:.0f}); {iphone_drawn} frames in 1.5 s; {len(other)} requests went to another address")
+              f"{off:.2f} m from where the PC last stopped (limit {BACK_WITHIN:.0f}; the PC's note had moved {rolled:.2f} m in its seconds of play after Continue); "
+              f"{iphone_drawn} frames in 1.5 s; {len(other)} requests went to another address")
 
         # ---------- L5: WebKit plays on, Chrome goes on from there ----------
-        count = iphone.evaluate("(s) => { NEON.batam.carAt(s.x, s.z, 'sedan'); NEON.addMoney(50); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["port"])
+        count = iphone.evaluate("(s) => { NEON.batam.carAt(s.x, s.z, 'sedan'); NEON.addMoney(50); const n = NEON.account.state.pushes; NEON.pause(); return n; }", marks["welcome"])
         WHERE[0] = "L5, WebKit's save to reach the live server"
         iphone.wait_for_function(SYNCED, arg=count, timeout=60000)
         iphone_stop = iphone.evaluate(LOOK)
@@ -393,7 +405,7 @@ def live(pw, chrome, safari, built, account):
         numbers["chrome_after_webkit"] = {"button": pc_title["contText"], "cash": pc_back["money"], "vehicle": pc_back["ride"], "metres_from_the_webkit_spot": round(off, 2)}
         check(5, "WebKit plays on and pauses; Chrome, opened again, goes on from there",
               apart(xz(iphone_stop), xz(pc_stop)) >= FAR and pc_title["cont"] and pc_back["money"] == iphone_stop["money"] == 571 and pc_back["ride"] == "sedan" and off <= BACK_WITHIN,
-              f"WebKit drove a sedan to the port {apart(xz(iphone_stop), xz(pc_stop)):.0f} m away and earned $50; Chrome opened again says {pc_title['contText']!r}, has "
+              f"WebKit drove a sedan to the Welcome to Batam sign {apart(xz(iphone_stop), xz(pc_stop)):.0f} m away and earned $50; Chrome opened again says {pc_title['contText']!r}, has "
               f"${pc_back['money']} (WebKit: ${iphone_stop['money']}) and is put on a {pc_back['ride'] or 'NO VEHICLE'} {off:.2f} m from WebKit's spot (limit {BACK_WITHIN:.0f})")
 
     # ---------- L6 and L7: Chrome as an Android phone, not signed in ----------
