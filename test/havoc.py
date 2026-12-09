@@ -253,6 +253,36 @@ PROP_JS = """(setup) => new Promise(done => {""" + TOOLS + """
     const money0 = n.save.money, hp0 = c.hp, tank0 = n.nitro.tank, smashed0 = n.save.smashed || 0, jets0 = n.jets.length;
     const out = { kind: setup.kind, at: [target.x, target.z], way: dir, knocked: false, high: 0, bank: 0, count: 0, card: '', boom: 0, slowed: false, stars: 0, thrown: 0 };
     let phase = 0, hitAt = 0, stopAt = 0;
+    // What the hit itself leaves of the car's speed, read inside the game's own step: the speed as the thing is
+    // knocked over, and the speed after the game's next change to it, which is the cost of the hit. "kept" below is
+    // read a frame later and also holds what the car lost rolling through the rest of that frame without the
+    // throttle: one step of 1/60 s on a fast computer, up to six on a slow one (0.95 for a bin there, three times
+    // out of three in run 48229623954, where the hit alone costs 1%).
+    let standing = target.st, into = 0;
+    Object.defineProperty(target, 'st', {
+        configurable: true, enumerable: true,
+        get: () => standing,
+        set: (value) => {
+            if (standing === 0 && value !== 0 && !into) {
+                into = speedOf(c);
+                let vz = c.vz;
+                Object.defineProperty(c, 'vz', {
+                    configurable: true, enumerable: true,
+                    get: () => vz,
+                    set: (next) => {
+                        Object.defineProperty(c, 'vz', { configurable: true, enumerable: true, writable: true, value: next });
+                        out.keptAtHit = speedOf(c) / into;
+                    },
+                });
+            }
+            standing = value;
+        },
+    });
+    const plain = () => {
+        Object.defineProperty(target, 'st', { configurable: true, enumerable: true, writable: true, value: standing });
+        const vz = c.vz;
+        Object.defineProperty(c, 'vz', { configurable: true, enumerable: true, writable: true, value: vz });
+    };
     const tick = () => {
         step();
         empty([]); noPeople([]);
@@ -291,6 +321,7 @@ PROP_JS = """(setup) => new Promise(done => {""" + TOOLS + """
                     out.glow = n.lampMesh.glow.instanceMatrix.array[target.lamp * 16];
                     out.lean = target.a;
                 }
+                plain();
                 c.vx = c.vz = 0;
                 return done(out);
             }
@@ -860,8 +891,10 @@ def run(target):
         nudge = ask(page, PROP_JS, {"kind": "bin", "speed": 2})
         check("nudged at 2 m/s a bin tips over, for no pay", lambda: nudge["knocked"] and nudge["bank"] == 0 and nudge["smashed"] == 0, brief(nudge))
         binned = ask(page, PROP_JS, {"kind": "bin", "speed": 15})
+        # the hit's own cost (keptAtHit): a frame later (kept) the figure also holds a frame of rolling, see PROP_JS
         check("hit at 15 m/s it flies and pays $10, and the car keeps more than 96% of its speed",
-              lambda: binned["knocked"] and binned["high"] > 0.5 and binned["bank"] == 10 and binned["kept"] > 0.96 and binned["lost"] == 0, brief(binned))
+              lambda: binned["knocked"] and binned["high"] > 0.5 and binned["bank"] == 10 and 0.96 < binned.get("keptAtHit", 0) <= 1
+              and binned["lost"] == 0, brief(binned))
         hydrant = ask(page, PROP_JS, {"kind": "hydrant", "speed": 15})
         check("a hydrant is a trick (HYDRANT, $25, 23% nitro) and leaves a jet of water",
               lambda: hydrant["knocked"] and "HYDRANT" in hydrant["card"] and hydrant["bank"] == 25 and hydrant["jets"] == 1
