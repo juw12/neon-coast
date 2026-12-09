@@ -754,11 +754,14 @@ const headlight = new T.SpotLight(0xfff2cf, 0, 70, 0.62, 0.55, 1.1);
 scene.add(hemi, sun, sun.target, headlight, headlight.target);
 
 // ---------- look test (part 1b): one district built at a higher level of detail ----------
-// Off unless the address ends in ?look=1. The beach blocks of the first job's drive hand their buildings
+// In the city: off unless the address has ?look=1. On the Batam map (run 16): on, unless the address has
+// ?look=0 or the screen is a phone's (a finger for a pointer); there it is the sky as a light source, the
+// shaped cars, their paint and the grade. The beach blocks of the first job's drive hand their buildings
 // over to part 1b: the old walls and dressing of those buildings are taken out again after they are made,
 // so every random stream runs as before and the city (and what you can bump into) is the same either way.
 const LOOK = {
-  on: /[?&]look(=1)?(&|$)/.test(location.search),
+  on: /[?&]look(=1)?(&|$)/.test(location.search)
+    || (BATAM && !/[?&]look=0(&|$)/.test(location.search) && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)),
   zone: (i, j) => !BATAM && i >= N - 2 && j >= 4 && j <= 7,     // the island has no beach blocks
   buildings: [],
   ground: null,

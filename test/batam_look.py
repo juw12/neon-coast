@@ -1,11 +1,12 @@
-"""The higher level of detail on the Batam map (?look=1#batam), checked in real Chrome: python test/batam_look.py
+"""The higher level of detail on the Batam map (on there; ?look=0#batam is without it), checked in real Chrome: python test/batam_look.py
 
 Gates K1 to K6. The built game runs at its own pace; the checks only seat the player in a car at the start
 (NEON.batam.carAt), turn the camera and set the clock. Pictures go to test/shots/batam/look-*.png.
 
-K1  without ?look=1 the island is as it was: no sky light on the materials, the car at the start is boxes
-K2  with ?look=1 the island has the sky as a light source and nothing of the city's beach strip (no wet road,
-    no hotel fronts, no extra lamps)
+K1  with ?look=0 the island is as it was: no sky light on the materials, the car at the start is boxes; and a
+    phone (a finger for a pointer) gets it that way without asking
+K2  without anything in the address the island has the sky as a light source and nothing of the city's beach
+    strip (no wet road, no hotel fronts, no extra lamps)
 K3  each of the seven kinds of car has a shaped body there: thousands of triangles, the size of its kind,
     four wheels, a shell that leans, paint that can be changed, a light bar on the patrol car
 K4  the shaped car rolls under the island's vehicle model, and a full day of the clock passes over it
@@ -43,15 +44,20 @@ def gate(number, name, ok, detail):
     print(f"{'PASS' if ok else 'FAIL'} K{number} {name}: {detail}", flush=True)
 
 
-def open_batam(browser, look):
-    page = browser.new_page(viewport={"width": 1280, "height": 720})
+def open_batam(browser, look, phone=False):
+    if phone:
+        page = browser.new_page(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    else:
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
     page.problems = []
     page.asked = []
     page.on("console", lambda m: page.problems.append(f"console.{m.type}: {m.text}"[:300]) if m.type in ("error", "warning") else None)
     page.on("pageerror", lambda e: page.problems.append(f"pageerror: {e}"[:300]))
     page.on("request", lambda r: page.asked.append(r.url[:200]) if not r.url.startswith(("file:", "data:", "blob:")) else None)
-    page.goto(GAME.as_uri() + ("?look=1" if look else "") + "#batam")
+    page.goto(GAME.as_uri() + ("" if look or phone else "?look=0") + "#batam")
     page.wait_for_function("window.NEON && NEON.batam && NEON.batam.phys && NEON.state === 'title'", timeout=WAIT)
+    if phone:
+        return page
     page.click("#btn-new")
     page.wait_for_function("NEON.state === 'play'", timeout=WAIT)
     page.wait_for_timeout(4000)                # the squares of the island around the start come in
@@ -138,16 +144,21 @@ def main():
         off = page.evaluate("NEON.LOOK.read()")
         car_off = page.evaluate(CAR)
         picture(page, "look-off.png", 2.45)
-        gate(1, "off unless asked for", not off["on"] and not off["sky"] and not car_off["look"] and car_off["triangles"] < 1000 and not page.problems,
-             f"on {off['on']}, sky light {off['sky']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
-             f"{len(set(page.problems))} lines logged")
-        facts["off"] = {"read": off, "car": car_off}
+        logged = len(set(page.problems))
+        page.close()
+        page = open_batam(browser, look=True, phone=True)
+        phone = page.evaluate("NEON.LOOK.read()")
+        gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
+             and not phone["on"] and not phone["sky"],
+             f"?look=0: on {off['on']}, sky light {off['sky']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
+             f"{logged} lines logged; a phone, nothing in the address: on {phone['on']}, sky light {phone['sky']}")
+        facts["off"] = {"read": off, "car": car_off, "phone": phone}
         page.close()
 
         # ---- K2: the look on
         page = open_batam(browser, look=True)
         on = page.evaluate("NEON.LOOK.read()")
-        gate(2, "on with ?look=1", on["on"] and on["island"] and on["sky"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
+        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
              f"on {on['on']}, island {on['island']}, sky light {on['sky']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
         facts["on"] = on
 

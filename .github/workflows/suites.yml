@@ -404,7 +404,7 @@ jobs:
             test/shots/batam/jobs-*.png
           if-no-files-found: ignore
 
-  # The higher level of detail (?look=1): on the Batam map (test/batam_look.py, K1 to K6: off unless asked for,
+  # The higher level of detail: on the Batam map (test/batam_look.py, K1 to K6: off with ?look=0 and on a phone,
   # seven shaped kinds of car, a day of the clock, a clean console, the frame rate on against off) and in the
   # city (test/look.py, L1 to L5, as the look test of the Mac was checked). The pictures are kept.
   batam-look:
