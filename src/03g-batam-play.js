@@ -76,56 +76,23 @@ function bBuildBike(colorHex) {
   const rider = new T.Group();
   const jacket = mat(pick(B_JACKETS));
   const trousers = mat('#2a2c33');
+  add(0.38, 0.52, 0.24, jacket, 0, 1.2, -0.14, rider, 'torso').rotation.x = 0.18;
+  add(0.25, 0.26, 0.27, mat(pick(B_HELMETS)), 0, 1.6, -0.06, rider, 'ball');
+  for (const side of [-1, 1]) {
+    add(0.09, 0.09, 0.5, jacket, side * 0.23, 1.2, 0.2, rider, 'barZ').rotation.x = 0.35;
+    add(0.13, 0.13, 0.44, trousers, side * 0.18, 0.84, 0.06, rider, 'barZ');
+    add(0.11, 0.4, 0.11, trousers, side * 0.18, 0.6, 0.24, rider, 'limb');
+  }
   if (round) {
-    // The look's rider sits the bike as a person does: leaning to the bar, elbows bent, hands on the grips,
-    // knees forward and the feet by the foot board. Every limb is a bone between two joints.
-    const skin = mat('#c99873');
-    const glove = mat('#16171b');
-    const UP = new T.Vector3(0, 1, 0);
-    const bone = (from, to, wide, material, shape) => {
-      const mesh = add(wide, from.distanceTo(to), wide, material, 0, 0, 0, rider, shape);
-      mesh.position.copy(from).add(to).multiplyScalar(0.5);
-      mesh.quaternion.setFromUnitVectors(UP, from.clone().sub(to).normalize());   // the thick end at the first joint
-      return mesh;
-    };
-    const joint = (at, wide, material) => add(wide, wide, wide, material, at.x, at.y, at.z, rider, 'ball');
-    add(0.4, 0.58, 0.23, jacket, 0, 1.205, -0.082, rider, 'body').rotation.x = 0.42;
-    add(0.34, 0.2, 0.3, trousers, 0, 0.94, -0.2, rider, 'ball');                  // seat of the trousers
-    add(0.105, 0.12, 0.11, skin, 0, 1.5, 0.04, rider, 'tube').rotation.x = 0.25;  // neck
-    add(0.27, 0.28, 0.3, mat(pick(B_HELMETS)), 0, 1.63, 0.07, rider, 'ball');     // a helmet is bigger than a head
-    add(0.225, 0.1, 0.1, lookCarMats.glass, 0, 1.64, 0.178, rider, 'ball');       // visor
+    const lid = rider.children[1];
+    lid.scale.set(0.29, 0.3, 0.31);                                            // a helmet is bigger than a head
+    add(0.24, 0.11, 0.1, lookCarMats.glass, 0, 1.61, 0.065, rider, 'ball');     // visor
+    add(0.44, 0.17, 0.27, jacket, 0, 1.42, -0.1, rider, 'ball');                // shoulders
+    add(0.12, 0.1, 0.12, mat('#c99873'), 0, 1.47, -0.08, rider, 'tube');        // neck
+    add(0.34, 0.16, 0.3, trousers, 0, 0.92, -0.2, rider, 'ball');               // seat of the trousers
     for (const side of [-1, 1]) {
-      const shoulder = new T.Vector3(side * 0.19, 1.39, 0);
-      const grip = new T.Vector3(side * 0.3, 1.06, 0.5);
-      const upper = 0.33;
-      const fore = 0.31;
-      const reach = grip.clone().sub(shoulder);
-      const far = reach.length();
-      reach.normalize();
-      const along = (upper * upper - fore * fore + far * far) / (2 * far);
-      const drop = new T.Vector3(side * 0.6, -1, 0);
-      drop.addScaledVector(reach, -drop.dot(reach)).normalize();                  // the elbow hangs down and out
-      const elbow = shoulder.clone().addScaledVector(reach, along)
-        .addScaledVector(drop, Math.sqrt(Math.max(0, upper * upper - along * along)));
-      bone(shoulder, elbow, 0.115, jacket, 'arm');
-      joint(elbow, 0.095, jacket);
-      bone(elbow, grip, 0.095, jacket, 'limb');
-      add(0.085, 0.085, 0.11, glove, grip.x, grip.y + 0.01, grip.z, rider, 'ball');   // gloves on the grips
-      const hip = new T.Vector3(side * 0.1, 0.94, -0.16);
-      const knee = new T.Vector3(side * 0.17, 0.87, 0.23);
-      const ankle = new T.Vector3(side * 0.15, 0.46, 0.13);
-      bone(hip, knee, 0.16, trousers, 'limb');
-      joint(knee, 0.125, trousers);
-      bone(knee, ankle, 0.12, trousers, 'limb');
-      add(0.1, 0.085, 0.25, mat('#1a1a1e'), side * 0.15, 0.42, 0.18, rider, 'ball');  // shoes
-    }
-  } else {
-    add(0.38, 0.52, 0.24, jacket, 0, 1.2, -0.14, rider, 'torso').rotation.x = 0.18;
-    add(0.25, 0.26, 0.27, mat(pick(B_HELMETS)), 0, 1.6, -0.06, rider, 'ball');
-    for (const side of [-1, 1]) {
-      add(0.09, 0.09, 0.5, jacket, side * 0.23, 1.2, 0.2, rider, 'barZ').rotation.x = 0.35;
-      add(0.13, 0.13, 0.44, trousers, side * 0.18, 0.84, 0.06, rider, 'barZ');
-      add(0.11, 0.4, 0.11, trousers, side * 0.18, 0.6, 0.24, rider, 'limb');
+      add(0.08, 0.08, 0.1, mat('#c99873'), side * 0.25, 1.06, 0.45, rider, 'ball');   // hands on the grips
+      add(0.11, 0.09, 0.26, mat('#1a1a1e'), side * 0.18, 0.4, 0.29, rider, 'ball');   // shoes
     }
   }
   shell.add(rider);

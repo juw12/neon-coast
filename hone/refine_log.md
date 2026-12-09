@@ -2101,3 +2101,75 @@ What would move the score, in the order the judges ask for it:
 stop: plateau. Shipped on the pull request: round 6 with the merge, 6.2 to 6.3 of 10 on every reading. Queue
 of this run: empty, except the frame rate on the ASUS (blocked: its processor) and the getaway check (unsteady,
 not touched).
+| 2026-12-09 17:39 | council score | 6.25 | split: - | Pega-Vision=6.2, Pega-Thinking=5.55, GLM-5.3-Flash=6.5 |
+| 2026-12-09 17:42 | council score | 6.2 | split: C2,C3 | Pega-Vision=7.0, Pega-Thinking=4.7, GLM-5.3-Flash=6.2 |
+| 2026-12-09 17:45 | council score | 6.38 | split: C1,C2,C3,C5 | Pega-Vision=7.0, Pega-Thinking=3.7, GLM-5.3-Flash=6.48 |
+
+The three rows above (17:39, 17:42, 17:45) are the three scorings of round 9, see the next section.
+
+# Run 19, the judged look carried on (2026-12-09)
+
+Same rubric (BL1, frozen), same council, same pictures, same keep rule as run 18. One round: the person and
+the rider, the criterion the judges scored lowest.
+
+## Run queue
+
+| # | Item | State |
+|---|---|---|
+| 1 | A person and a rider drawn as a person (C5) | done as round 9: judged, not kept, on `try/batam-look-r9` |
+| 2 | Buildings: depth behind the glass, doors (C2) | not started: rounds 7 and 8 were both about the buildings and neither moved C2; a third try needs views that show the fronts closer, and the views are frozen |
+| 3 | A steadier judge | half done: every version now gets three scorings in one command (the mean decides); one judge still swings 3.7 to 6.75 on the same kind of picture |
+| 4 | Frame rate on the ASUS | blocked: its processor is at 100 percent, nothing can be measured there |
+
+## Assumptions
+
+- Assumed: "continue" means the Next list of the last report, first the people, since C5 was the lowest.
+- Assumed: the keep rule of run 18 stands unchanged (gates pass AND mean score at least best + 0.3 AND the
+  pair is won). It was not rewritten after the result.
+- Assumed: a person's build and long hair may be decided by the colours of the clothes (no new random draw,
+  so the world of every test stays the same).
+- Only where the look is on. With `?look=0` and on phones a person and a rider are the boxes they were.
+
+## Round 9
+
+What changed (commits `db1cf59`, `6bc7e43`, judged at `f864f44`):
+
+- Four new turned shapes in `lookShape`: `body` (hips, waist, chest, shoulders sloping into the neck, one
+  piece), `head` (an egg, the narrow end the chin), `arm` (wrist, forearm, elbow, upper arm, round at the
+  shoulder), `leg` (ankle, calf, knee, thigh).
+- The person: about seven heads tall instead of five and a half, arms at the sides of the chest instead of
+  0.35 m out, hands, ears, eyes, a nose and a mouth, a neck, shoes; short sleeves, or the whole arm for the
+  jacket; the open jacket shows the shirt as a narrower chest a finger further forward. The pivots the
+  walking and standing animations turn are where they were.
+- The rider: every limb is a bone between two joints. Chest leaning to the bar, elbows bent (the elbow is
+  worked out from the lengths of the upper arm and the forearm), gloves on the grips, knees forward, feet by
+  the foot board, helmet with a visor.
+- First pass had two faults seen in the picture before any judge: the sleeves stood up like pauldrons and
+  the shirt was a floating oval. Both repaired in the second pass; the judge saw only the second pass.
+
+| Version | Scorings | Mean | C5 medians | Pair | Gates | Kept |
+|---|---|---|---|---|---|---|
+| round 6 (best) | 6.65, 6.15, 6.05 | 6.28 | 6, 6, 5 | won against v0, 7-0-8 | 20 of 20 | yes |
+| merged (pull request head) | 6.65, 5.80 | 6.23 | -, 5 | 15 ties with round 6 | 20 of 20 | yes |
+| round 9 | 6.25, 6.20, 6.38 | 6.28 | 7, 6.5, 7 | won against merged, 2-0-13 | see below | no |
+
+- The people criterion moved: 5.7 to 6.8 on the mean of the medians. No judge on any sheet preferred the old
+  picture.
+- The score did not move: 6.28 against 6.28. C5 weighs 0.1, so one point there is 0.1 on the total; the
+  rule needs 0.3. The rule was set before the result and is applied as written: not kept.
+- Said plainly for the next run: with this rule no round about people alone can be kept (it would need three
+  points on C5). A rule per criterion has to be written before the next result, not after this one.
+- Gates at `6bc7e43` (the game of round 9): build, batam, batam look 7 of 7 (frame rate with the look
+  against without 0.92 and 0.77 on two runs, the line is 0.5), batam physics, batam map, batam resume,
+  batam jobs: all green. City suites: every job of this build green in run 48283202161 (19 green); the only red ones are the four of the old v2.1.0 release (gates, touch, chase, smoke), as in every run before.
+
+## Handoff
+
+- The pull request (26) is where it was: round 6 with the merge. Its game files are those of `f5ea16a`,
+  byte for byte, so its 20 of 20 gates stand.
+- Round 9 is on the pushed branch `try/batam-look-r9` (`f864f44`), with its sheets, pairs and scorings in
+  `hone/judge/bl-r9-*`. To take it: `git checkout try/batam-look-r9 -- src NeonCoast.html`.
+- Nothing is merged. Nobody has played it. The frame rate on the ASUS is still unmeasured.
+
+stop: plateau. Three rounds in a row (7, 8, 9) without a gain of 0.3; the best stays 6.28 of 10, DONE_SCORE
+8.5 not reached.

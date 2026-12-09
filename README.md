@@ -520,6 +520,14 @@ anything. The frame rate on the ASUS (Arc 140V) is not measured: its processor w
 run on it. Nobody has played it. The car shapes were drawn before any browser saw them with
 `python tools/look_cars_sheet.py` (node, numpy, matplotlib).
 
+#### Round 9, the person and the rider (run 19): judged, not kept
+
+A person about seven heads tall with arms at the sides, hands, a face and a neck, and a rider who sits the
+bike with bent elbows and knees, both made of four new turned shapes. The council scored it three times:
+6.25, 6.20, 6.38, mean 6.28, the same as round 6. The people criterion went from 5.7 to 6.8 and no judge
+preferred the old picture (2 for, 0 against, 13 ties), but the rule set before the result asks for 0.3 on
+the whole score, so it is not on this pull request. It is on the branch `try/batam-look-r9`.
+
 ### The street on the Batam map, and a score against GTA (run 18)
 
 With the look on (a computer; not a phone, not `?look=0`) the island's roads of two lanes and more have
