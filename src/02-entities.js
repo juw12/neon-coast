@@ -60,7 +60,8 @@ function buildPerson(shirt, pants, skin, hair, jacket) {
     for (const side of [-0.075, 0.075]) part(0.05, 0.04, 0.02, '#15151a', side, 1.66 - HIP, 0.151, body);   // eyes
   }
   if (jacket && round) {
-    part(0.12, 0.44, 0.05, jacket, 0, 1.17 - HIP, 0.082 * build, body, 'ball');   // open jacket over a light shirt
+    // an open jacket over a light shirt: the shirt is the same chest, narrower and a finger further forward
+    part(0.22, 0.66, 0.235 * build, jacket, 0, 1.15 - HIP, 0.01, body, 'body');
     part(0.24, 0.22, 0.265, '#20242e', 0, 1.715 - HIP, 0, body, 'cap');           // cap
     part(0.17, 0.02, 0.13, '#20242e', 0, 1.705 - HIP, 0.17, body);                // its peak
   } else if (jacket) {
@@ -69,12 +70,12 @@ function buildPerson(shirt, pants, skin, hair, jacket) {
     part(0.26, 0.03, 0.14, '#20242e', 0, 1.85 - HIP, 0.22, body);
   }
   const legAt = 0.097 * build;
-  const armAt = SHOULDERS / 2 + 0.02;
+  const armAt = SHOULDERS / 2 - 0.005;        // the arm starts in the shoulder, not beside it
   const legs = round
     ? [limb(-legAt, 0.86, 0.17 * build, 0.8, pants, null, 'leg'), limb(legAt, 0.86, 0.17 * build, 0.8, pants, null, 'leg')]
     : [limb(-0.13, 0.82, 0.2, 0.82, pants), limb(0.13, 0.82, 0.2, 0.82, pants)];
   const arms = round
-    ? [limb(-armAt, 1.43 - HIP, 0.095, 0.6, skin, body, 'arm'), limb(armAt, 1.43 - HIP, 0.095, 0.6, skin, body, 'arm')]
+    ? [limb(-armAt, 1.4 - HIP, 0.095, 0.6, skin, body, 'arm'), limb(armAt, 1.4 - HIP, 0.095, 0.6, skin, body, 'arm')]
     : [limb(-0.35, 1.44 - HIP, 0.14, 0.6, skin, body), limb(0.35, 1.44 - HIP, 0.14, 0.6, skin, body)];
   if (round) {
     for (const leg of legs) part(0.105, 0.09, 0.27, '#1a1a1e', 0, -0.815, 0.05, leg, 'ball');   // shoes

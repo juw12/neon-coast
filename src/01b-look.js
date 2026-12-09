@@ -1584,8 +1584,8 @@ function lookShape(name) {
   else if (name === 'barZ') geo = new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateX(Math.PI / 2);
   else if (name === 'body') {
     // a chest, turned from a drawn outline: hips, waist, chest, shoulders that slope into the neck
-    geo = lookTurned([[0, -0.5], [0.39, -0.5], [0.4, -0.42], [0.37, -0.2], [0.42, 0], [0.47, 0.18], [0.5, 0.3], [0.47, 0.38],
-      [0.36, 0.44], [0.2, 0.48], [0.13, 0.5], [0, 0.5]], 16);
+    geo = lookTurned([[0, -0.5], [0.39, -0.5], [0.4, -0.42], [0.37, -0.2], [0.42, 0], [0.47, 0.18], [0.5, 0.3], [0.49, 0.38],
+      [0.42, 0.44], [0.24, 0.48], [0.13, 0.5], [0, 0.5]], 16);
   } else if (name === 'head') {
     // an egg, the narrow end the chin
     const outline = [];
