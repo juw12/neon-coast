@@ -8,6 +8,11 @@
 // - Progress is one opaque text blob per account with a version number (optimistic concurrency):
 //   a write must name the version it was based on, otherwise it gets 409 with the newer copy to merge.
 // - Every sign-in path is rate limited per name and per network address (address stored hashed).
+// - Since run 16 the app locks the saves before it sends them (enc "e2e1": AES-256-GCM with a key made on the
+//   device). The server keeps that key only wrapped: once under a second key derived from the password, which
+//   is never sent, and once under a key derived from the recovery code, which the app now makes itself and of
+//   which the server only gets a verifier. So nothing stored here opens a save, and the recovery code still
+//   does. Accounts from before (no wraps, the code made here) keep working until the app upgrades them.
 
 // Who may call from a browser. Nothing here rests on it: there are no cookies, a request is only as good as
 // the token it carries. "null" is what a browser sends for the game opened as a file, which is how the
@@ -42,7 +47,8 @@ const LIMITS = {
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._@+-]{2,63}$/;
 const AUTH_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const ENCODINGS = new Set(["json", "gzip-b64"]);
+const WRAP_PATTERN = /^[A-Za-z0-9_-]{80}$/;      // 12 bytes of nonce + 32 of key + 16 of tag, base64url
+const ENCODINGS = new Set(["json", "gzip-b64", "e2e1"]);
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
@@ -160,6 +166,18 @@ function cleanAuthKey(value) {
   return value;
 }
 
+function cleanWrap(value) {
+  if (typeof value !== "string" || !WRAP_PATTERN.test(value)) {
+    throw new HttpError(400, "bad_request");
+  }
+  return value;
+}
+
+// What the server keeps of a recovery code the app made: a hash of the verifier the app derived from it.
+async function hashRecoveryKey(recoveryKey) {
+  return sha256Hex("neon-coast-rk:" + cleanAuthKey(recoveryKey));
+}
+
 function cleanDevice(value) {
   return String(value || "").replace(/[^\w .,()\-]/g, "").slice(0, 60);
 }
@@ -227,7 +245,7 @@ async function requireSession(db, request, now) {
   const tokenHash = await sha256Hex(token);
   const session = db.first(
     "SELECT s.user_id AS userId, s.last_seen AS lastSeen, u.username AS username, u.salt AS salt, u.hash AS hash, " +
-      "u.created_at AS createdAt FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+      "u.wrap_pw AS wrapPw, u.created_at AS createdAt FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
     tokenHash, now
   );
   if (!session) {
@@ -252,13 +270,18 @@ async function signup(db, request, now) {
   assertUnderLimit(db, address, LIMITS.signupPerAddress, now);
   assertUnderLimit(db, "signup:all", LIMITS.signupEveryone, now);
 
+  // An app that locks its saves brings the wrapped key and the verifier of a recovery code it made itself.
+  const locked = body.recoveryKey !== undefined || body.wrapPw !== undefined || body.wrapRc !== undefined;
+  const wrapPw = locked ? cleanWrap(body.wrapPw) : "";
+  const wrapRc = locked ? cleanWrap(body.wrapRc) : "";
   const salt = toBase64Url(randomBytes(16));
-  const recoveryCode = newRecoveryCode();
+  const recoveryCode = locked ? "" : newRecoveryCode();
   const hash = await hashAuthKey(authKey, salt);
-  const recoveryHash = await sha256Hex(normalizeRecoveryCode(recoveryCode));
+  const recoveryHash = locked ? await hashRecoveryKey(body.recoveryKey) : await sha256Hex(normalizeRecoveryCode(recoveryCode));
   const created = db.run(
-    "INSERT INTO users (username, salt, hash, recovery_hash, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (username) DO NOTHING RETURNING id",
-    username, salt, hash, recoveryHash, now
+    "INSERT INTO users (username, salt, hash, recovery_hash, created_at, wrap_pw, wrap_rc) VALUES (?, ?, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT (username) DO NOTHING RETURNING id",
+    username, salt, hash, recoveryHash, now, wrapPw, wrapRc
   );
   if (!created.length) {
     throw new HttpError(409, "name_taken");
@@ -266,7 +289,7 @@ async function signup(db, request, now) {
   countAttempt(db, address, now);
   countAttempt(db, "signup:all", now);
   const token = await openSession(db, created[0].id, body.device, now);
-  return { status: 201, body: { username, token, recoveryCode, version: 0 } };
+  return { status: 201, body: locked ? { username, token, version: 0 } : { username, token, recoveryCode, version: 0 } };
 }
 
 async function login(db, request, now) {
@@ -278,7 +301,7 @@ async function login(db, request, now) {
   assertUnderLimit(db, nameKey, LIMITS.loginPerName, now);
   assertUnderLimit(db, address, LIMITS.loginPerAddress, now);
 
-  const user = db.first("SELECT id, salt, hash FROM users WHERE username = ?", username);
+  const user = db.first("SELECT id, salt, hash, wrap_pw AS wrapPw FROM users WHERE username = ?", username);
   // An unknown name does the same work as a wrong password, so the two answers look the same.
   const matches = await checkAuthKey(user || { salt: "none", hash: "" }, authKey);
   if (!user || !matches) {
@@ -287,30 +310,72 @@ async function login(db, request, now) {
     throw new HttpError(401, "invalid_login");
   }
   const token = await openSession(db, user.id, body.device, now);
-  return { status: 200, body: { username, token } };
+  // The wrapped key of the saves goes only to who proved the password; "" for an account from before run 16.
+  return { status: 200, body: { username, token, wrapPw: user.wrapPw } };
+}
+
+// The first half of a recovery with a code the app made: who proves the code gets the key of the saves as it
+// was wrapped under that code. Nothing is changed yet, so a recovery that stops here loses nothing.
+async function openRecovery(db, request, now) {
+  const body = await readJson(request);
+  const username = cleanUsername(body.username);
+  const offered = await hashRecoveryKey(body.recoveryKey);
+  const nameKey = "recover:n:" + username;
+  const address = "recover:a:" + (await addressKey(request));
+  assertUnderLimit(db, nameKey, LIMITS.recoverPerName, now);
+  assertUnderLimit(db, address, LIMITS.recoverPerAddress, now);
+
+  const user = db.first("SELECT recovery_hash AS recoveryHash, wrap_rc AS wrapRc FROM users WHERE username = ?", username);
+  if (user && !user.wrapRc) {
+    // An account from before run 16: its code was made here and is sent as it is (see recover below).
+    throw new HttpError(409, "legacy_account");
+  }
+  if (!user || !sameText(offered, user.recoveryHash)) {
+    countAttempt(db, nameKey, now);
+    countAttempt(db, address, now);
+    throw new HttpError(401, "invalid_recovery");
+  }
+  return { status: 200, body: { wrapRc: user.wrapRc } };
 }
 
 async function recover(db, request, now) {
   const body = await readJson(request);
   const username = cleanUsername(body.username);
   const newAuthKey = cleanAuthKey(body.newAuthKey);
-  const code = normalizeRecoveryCode(body.recoveryCode);
+  const locked = body.recoveryKey !== undefined;
   const nameKey = "recover:n:" + username;
   const address = "recover:a:" + (await addressKey(request));
   assertUnderLimit(db, nameKey, LIMITS.recoverPerName, now);
   assertUnderLimit(db, address, LIMITS.recoverPerAddress, now);
 
-  const user = db.first("SELECT id, recovery_hash AS recoveryHash FROM users WHERE username = ?", username);
+  const user = db.first("SELECT id, recovery_hash AS recoveryHash, wrap_rc AS wrapRc FROM users WHERE username = ?", username);
+  const salt = toBase64Url(randomBytes(16));
+  const hash = await hashAuthKey(newAuthKey, salt);
+  if (locked) {
+    // The second half: the new password, the key wrapped again under it and under a new code, all in one step.
+    const offered = await hashRecoveryKey(body.recoveryKey);
+    const wrapPw = cleanWrap(body.wrapPw);
+    const wrapRc = cleanWrap(body.wrapRc);
+    const nextHash = await hashRecoveryKey(body.newRecoveryKey);
+    if (!user || !user.wrapRc || !sameText(offered, user.recoveryHash)) {
+      countAttempt(db, nameKey, now);
+      countAttempt(db, address, now);
+      throw new HttpError(401, "invalid_recovery");
+    }
+    db.run("UPDATE users SET salt = ?, hash = ?, recovery_hash = ?, wrap_pw = ?, wrap_rc = ? WHERE id = ?", salt, hash, nextHash, wrapPw, wrapRc, user.id);
+    db.run("DELETE FROM sessions WHERE user_id = ?", user.id);
+    const token = await openSession(db, user.id, body.device, now);
+    return { status: 200, body: { username, token } };
+  }
+  const code = normalizeRecoveryCode(body.recoveryCode);
   const codeHash = await sha256Hex(code);
-  if (!user || code.length !== 16 || !sameText(codeHash, user.recoveryHash)) {
+  if (!user || user.wrapRc || code.length !== 16 || !sameText(codeHash, user.recoveryHash)) {
     countAttempt(db, nameKey, now);
     countAttempt(db, address, now);
     throw new HttpError(401, "invalid_recovery");
   }
   // A used code is replaced, and every device is signed out.
-  const salt = toBase64Url(randomBytes(16));
   const recoveryCode = newRecoveryCode();
-  const hash = await hashAuthKey(newAuthKey, salt);
   const recoveryHash = await sha256Hex(normalizeRecoveryCode(recoveryCode));
   db.run("UPDATE users SET salt = ?, hash = ?, recovery_hash = ? WHERE id = ?", salt, hash, recoveryHash, user.id);
   db.run("DELETE FROM sessions WHERE user_id = ?", user.id);
@@ -331,12 +396,31 @@ async function confirmPassword(db, session, authKey, now) {
 async function changePassword(db, request, session, now) {
   const body = await readJson(request);
   const newAuthKey = cleanAuthKey(body.newAuthKey);
+  // An account with locked saves must bring their key wrapped under the new password, or the next sign-in
+  // could not open them.
+  const wrapPw = session.wrapPw || body.wrapPw !== undefined ? cleanWrap(body.wrapPw) : "";
+  if (wrapPw && !session.wrapPw) {
+    throw new HttpError(400, "bad_request");
+  }
   await confirmPassword(db, session, body.authKey, now);
   const salt = toBase64Url(randomBytes(16));
   const hash = await hashAuthKey(newAuthKey, salt);
-  db.run("UPDATE users SET salt = ?, hash = ? WHERE id = ?", salt, hash, session.userId);
+  db.run("UPDATE users SET salt = ?, hash = ?, wrap_pw = ? WHERE id = ?", salt, hash, wrapPw, session.userId);
   // Other devices are signed out; this one stays.
   db.run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", session.userId, session.tokenHash);
+  return { status: 200, body: { ok: true } };
+}
+
+// The key of the saves, wrapped anew, and the verifier of a new recovery code: how an account from before
+// run 16 gets locked saves, and how a new code is made. It asks for the password again, as a stolen session
+// could otherwise set a recovery code of its own and take the account with it.
+async function setKeys(db, request, session, now) {
+  const body = await readJson(request);
+  const wrapPw = cleanWrap(body.wrapPw);
+  const wrapRc = cleanWrap(body.wrapRc);
+  const recoveryHash = await hashRecoveryKey(body.recoveryKey);
+  await confirmPassword(db, session, body.authKey, now);
+  db.run("UPDATE users SET recovery_hash = ?, wrap_pw = ?, wrap_rc = ? WHERE id = ?", recoveryHash, wrapPw, wrapRc, session.userId);
   return { status: 200, body: { ok: true } };
 }
 
@@ -396,6 +480,7 @@ function describeAccount(db, session) {
       devices: sessions.n,
       version: saved ? saved.version : 0,
       updatedAt: saved ? saved.updatedAt : 0,
+      locked: Boolean(session.wrapPw),
     },
   };
 }
@@ -417,9 +502,12 @@ async function handle(request, db) {
   if (route === "POST /v1/recover") {
     return recover(db, request, now);
   }
+  if (route === "POST /v1/recover/open") {
+    return openRecovery(db, request, now);
+  }
 
   const signedIn = new Set([
-    "GET /v1/me", "GET /v1/state", "PUT /v1/state", "POST /v1/logout", "POST /v1/logout-all", "POST /v1/password", "DELETE /v1/account",
+    "GET /v1/me", "GET /v1/state", "PUT /v1/state", "POST /v1/logout", "POST /v1/logout-all", "POST /v1/password", "POST /v1/keys", "DELETE /v1/account",
   ]);
   if (!signedIn.has(route)) {
     throw new HttpError(404, "not_found");
@@ -440,6 +528,8 @@ async function handle(request, db) {
       return { status: 200, body: { ok: true } };
     case "POST /v1/password":
       return changePassword(db, request, session, now);
+    case "POST /v1/keys":
+      return setKeys(db, request, session, now);
     default:
       return deleteAccount(db, request, session, now);
   }
@@ -463,6 +553,13 @@ export class NeonCoastStore {
   constructor(ctx) {
     this.db = new Database(ctx.storage.sql);
     ctx.storage.sql.exec(SCHEMA);
+    // A store from before run 16 gets the two columns of the wrapped key; one that has them is left alone.
+    try {
+      ctx.storage.sql.exec("SELECT wrap_pw, wrap_rc FROM users LIMIT 1").toArray();
+    } catch (error) {
+      ctx.storage.sql.exec("ALTER TABLE users ADD COLUMN wrap_pw TEXT NOT NULL DEFAULT ''");
+      ctx.storage.sql.exec("ALTER TABLE users ADD COLUMN wrap_rc TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   async fetch(request) {

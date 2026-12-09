@@ -15,8 +15,11 @@ function authKey(letter) {
   return letter.repeat(43);
 }
 
-async function call(method, path, { token, body, origin } = {}) {
+async function call(method, path, { token, body, origin, address } = {}) {
   const headers = {};
+  if (address) {
+    headers["CF-Connecting-IP"] = address;       // the local server takes it as Cloudflare would set it
+  }
   if (token) {
     headers.Authorization = "Bearer " + token;
   }
@@ -155,6 +158,98 @@ for (let index = 0; index < 3; index += 1) {
   extra.push((await call("POST", "/v1/signup", { body: { username: `extra${index}-${RUN}`, authKey: authKey("a") } })).status);
 }
 check("the sixth sign-up from one address within an hour is refused", extra.join(",") === "201,201,429", extra.join(","));
+
+// ---------- run 16: saves the server cannot read ----------
+// These accounts come from a second address, so the count of case 12 above stays what it was.
+{
+  const ELSEWHERE = "203.0.113.7";
+  const wrap = (letter) => letter.repeat(80);
+  const from = (options) => ({ address: ELSEWHERE, ...options });
+  const erin = `erin-${RUN}`;
+  const dave = `dave-${RUN}`;
+
+  // 13. an account that locks its saves
+  const signupErin = await call("POST", "/v1/signup", from({ body: { username: erin, authKey: authKey("a"), recoveryKey: authKey("r"), wrapPw: wrap("p"), wrapRc: wrap("c") } }));
+  const loginErin = await call("POST", "/v1/login", from({ body: { username: erin, authKey: authKey("a") } }));
+  const meErin = await call("GET", "/v1/me", { token: signupErin.data.token });
+  check("a sign-up with a wrapped key: no recovery code is made here, and signing in gives the wrapped key back",
+    signupErin.status === 201 && signupErin.data.recoveryCode === undefined && loginErin.status === 200 && loginErin.data.wrapPw === wrap("p") && meErin.data.locked === true,
+    `${signupErin.status}, code ${signupErin.data.recoveryCode}, wrap ${String(loginErin.data.wrapPw).slice(0, 4)}`);
+
+  // 14. half a set of keys, or a wrapped key of the wrong length
+  const halfKeys = await call("POST", "/v1/signup", from({ body: { username: `half-${RUN}`, authKey: authKey("a"), wrapPw: wrap("p") } }));
+  const shortWrap = await call("POST", "/v1/signup", from({ body: { username: `half-${RUN}`, authKey: authKey("a"), recoveryKey: authKey("r"), wrapPw: "p".repeat(79), wrapRc: wrap("c") } }));
+  const nobody = await call("POST", "/v1/login", from({ body: { username: `half-${RUN}`, authKey: authKey("a") } }));
+  check("a sign-up with half a set of keys or a wrapped key of the wrong length is refused and makes no account",
+    halfKeys.status === 400 && shortWrap.status === 400 && nobody.status === 401, `${halfKeys.status}, ${shortWrap.status}, ${nobody.status}`);
+
+  // 15. a locked save is kept as it comes
+  const sealed = "AAECAwQFBgcICQoL" + "x".repeat(64);
+  const putSealed = await call("PUT", "/v1/state", { token: signupErin.data.token, body: { baseVersion: 0, enc: "e2e1", blob: sealed } });
+  const getSealed = await call("GET", "/v1/state", { token: loginErin.data.token });
+  const putOdd = await call("PUT", "/v1/state", { token: signupErin.data.token, body: { baseVersion: 1, enc: "rot13", blob: sealed } });
+  check("a locked save (enc e2e1) is kept and given back as it came; an unknown kind is refused",
+    putSealed.status === 200 && getSealed.data.enc === "e2e1" && getSealed.data.blob === sealed && putOdd.status === 400, `${putSealed.status}, ${getSealed.data.enc}, ${putOdd.status}`);
+
+  // 16. the first half of a recovery changes nothing
+  const openWrong = await call("POST", "/v1/recover/open", from({ body: { username: erin, recoveryKey: authKey("x") } }));
+  const openRight = await call("POST", "/v1/recover/open", from({ body: { username: erin, recoveryKey: authKey("r") } }));
+  const stillIn = await call("GET", "/v1/state", { token: signupErin.data.token });
+  check("proving the recovery code gives the key as wrapped under it and changes nothing; a wrong code gets nothing",
+    openWrong.status === 401 && openWrong.data.wrapRc === undefined && openRight.status === 200 && openRight.data.wrapRc === wrap("c") && stillIn.status === 200,
+    `${openWrong.status}, ${openRight.status}, ${stillIn.status}`);
+
+  // 17. the second half: new password, new wraps, new code, in one step
+  const recoverBad = await call("POST", "/v1/recover", from({ body: { username: erin, recoveryKey: authKey("x"), newAuthKey: authKey("b"), wrapPw: wrap("q"), wrapRc: wrap("d"), newRecoveryKey: authKey("s") } }));
+  const recoverNoWrap = await call("POST", "/v1/recover", from({ body: { username: erin, recoveryKey: authKey("r"), newAuthKey: authKey("b"), newRecoveryKey: authKey("s") } }));
+  const stillOld = await call("POST", "/v1/login", from({ body: { username: erin, authKey: authKey("a") } }));
+  const recoverGood = await call("POST", "/v1/recover", from({ body: { username: erin, recoveryKey: authKey("r"), newAuthKey: authKey("b"), wrapPw: wrap("q"), wrapRc: wrap("d"), newRecoveryKey: authKey("s") } }));
+  const oldSession = await call("GET", "/v1/state", { token: signupErin.data.token });
+  const oldPassword = await call("POST", "/v1/login", from({ body: { username: erin, authKey: authKey("a") } }));
+  const newPassword = await call("POST", "/v1/login", from({ body: { username: erin, authKey: authKey("b") } }));
+  const usedCode = await call("POST", "/v1/recover/open", from({ body: { username: erin, recoveryKey: authKey("r") } }));
+  const newCode = await call("POST", "/v1/recover/open", from({ body: { username: erin, recoveryKey: authKey("s") } }));
+  const keptSave = await call("GET", "/v1/state", { token: recoverGood.data.token });
+  check("a recovery sets the password, both wraps and the code in one step; without the wraps or with a wrong code nothing changes",
+    recoverBad.status === 401 && recoverNoWrap.status === 400 && stillOld.status === 200 && stillOld.data.wrapPw === wrap("p") && recoverGood.status === 200
+    && oldSession.status === 401 && oldPassword.status === 401 && newPassword.data.wrapPw === wrap("q") && usedCode.status === 401 && newCode.data.wrapRc === wrap("d")
+    && keptSave.data.version === 1 && keptSave.data.blob === sealed,
+    `${recoverBad.status}, ${recoverNoWrap.status}, ${stillOld.status}, ${recoverGood.status}, ${oldSession.status}, ${oldPassword.status}, ${newPassword.status}, ${usedCode.status}, ${newCode.status}, v${keptSave.data.version}`);
+
+  // 18. the two kinds of recovery code do not open each other's accounts
+  const signupDave = await call("POST", "/v1/signup", from({ body: { username: dave, authKey: authKey("a") } }));
+  const plainOnLocked = await call("POST", "/v1/recover", from({ body: { username: erin, recoveryCode: "AAAA-AAAA-AAAA-AAAA", newAuthKey: authKey("z") } }));
+  const openOnPlain = await call("POST", "/v1/recover/open", from({ body: { username: dave, recoveryKey: authKey("r") } }));
+  const keyOnPlain = await call("POST", "/v1/recover", from({ body: { username: dave, recoveryKey: authKey("r"), newAuthKey: authKey("z"), wrapPw: wrap("q"), wrapRc: wrap("d"), newRecoveryKey: authKey("s") } }));
+  const daveStill = await call("POST", "/v1/login", from({ body: { username: dave, authKey: authKey("a") } }));
+  check("an account from before keeps its own kind of code: the app is told so, and neither kind opens the other",
+    signupDave.status === 201 && /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(signupDave.data.recoveryCode) && plainOnLocked.status === 401 && openOnPlain.status === 409
+    && openOnPlain.data.error === "legacy_account" && keyOnPlain.status === 401 && daveStill.status === 200 && daveStill.data.wrapPw === "",
+    `${plainOnLocked.status}, ${openOnPlain.status} ${openOnPlain.data.error}, ${keyOnPlain.status}, wrap '${daveStill.data.wrapPw}'`);
+
+  // 19. a new password must bring the key wrapped under it
+  const passNoWrap = await call("POST", "/v1/password", { token: newPassword.data.token, body: { authKey: authKey("b"), newAuthKey: authKey("e") } });
+  const passWrong = await call("POST", "/v1/password", { token: newPassword.data.token, body: { authKey: authKey("x"), newAuthKey: authKey("e"), wrapPw: wrap("t") } });
+  const passRight = await call("POST", "/v1/password", { token: newPassword.data.token, body: { authKey: authKey("b"), newAuthKey: authKey("e"), wrapPw: wrap("t") } });
+  const otherDevice = await call("GET", "/v1/state", { token: recoverGood.data.token });
+  const withNew = await call("POST", "/v1/login", from({ body: { username: erin, authKey: authKey("e") } }));
+  const withOld = await call("POST", "/v1/login", from({ body: { username: erin, authKey: authKey("b") } }));
+  check("changing the password of a locked account needs the key wrapped anew; the other device is signed out, the save stays",
+    passNoWrap.status === 400 && passWrong.status === 401 && passRight.status === 200 && otherDevice.status === 401 && withNew.data.wrapPw === wrap("t") && withOld.status === 401,
+    `${passNoWrap.status}, ${passWrong.status}, ${passRight.status}, ${otherDevice.status}, ${withNew.status}, ${withOld.status}`);
+
+  // 20. an account from before gets locked saves, with the password asked again
+  const keysWrong = await call("POST", "/v1/keys", { token: daveStill.data.token, body: { authKey: authKey("x"), wrapPw: wrap("u"), wrapRc: wrap("v"), recoveryKey: authKey("k") } });
+  const keysNoSession = await call("POST", "/v1/keys", { body: { authKey: authKey("a"), wrapPw: wrap("u"), wrapRc: wrap("v"), recoveryKey: authKey("k") } });
+  const keysRight = await call("POST", "/v1/keys", { token: daveStill.data.token, body: { authKey: authKey("a"), wrapPw: wrap("u"), wrapRc: wrap("v"), recoveryKey: authKey("k") } });
+  const daveNow = await call("POST", "/v1/login", from({ body: { username: dave, authKey: authKey("a") } }));
+  const daveOldCode = await call("POST", "/v1/recover", from({ body: { username: dave, recoveryCode: signupDave.data.recoveryCode, newAuthKey: authKey("z") } }));
+  const daveNewCode = await call("POST", "/v1/recover/open", from({ body: { username: dave, recoveryKey: authKey("k") } }));
+  check("an account from before is given locked saves only with its password; its old code then stops and the new one opens",
+    keysWrong.status === 401 && keysNoSession.status === 401 && keysRight.status === 200 && daveNow.data.wrapPw === wrap("u") && daveOldCode.status === 401
+    && daveNewCode.status === 200 && daveNewCode.data.wrapRc === wrap("v"),
+    `${keysWrong.status}, ${keysNoSession.status}, ${keysRight.status}, ${daveOldCode.status}, ${daveNewCode.status}`);
+}
 
 const failed = results.filter((result) => !result.pass).length;
 console.log(failed ? `SERVER TESTS FAIL ${failed}/${results.length}` : `SERVER TESTS PASS ${results.length}/${results.length}`);
