@@ -202,9 +202,10 @@ def main():
         phone = page.evaluate("NEON.LOOK.read()")
         gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not off["glass"] and not off["grain"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
              and not off["shapes"] and not off["trees"] and not off["parapets"] and not off["awnings"]
+             and not off["shops"] and not off["doors"] and not off["sills"]
              and not phone["on"] and not phone["sky"] and not phone["glass"] and not phone["grain"],
              f"?look=0: on {off['on']}, sky light {off['sky']}, glass that mirrors {off['glass']}, rounded shapes {off['shapes']}, trees with a crown {off['trees']}, "
-             f"parapets {off['parapets']}, awnings {off['awnings']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
+             f"parapets {off['parapets']}, awnings {off['awnings']}, shop fronts of the look {off['shops']}, house doors {off['doors']}, house windows {off['sills']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
              f"{logged} lines logged; a phone, nothing in the address: on {phone['on']}, sky light {phone['sky']}")
         facts["off"] = {"read": off, "car": car_off, "phone": phone}
         page.close()
@@ -213,7 +214,7 @@ def main():
         page = open_batam(browser, look=True)
         on = page.evaluate("NEON.LOOK.read()")
         gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and on["grain"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0
-             and on["shapes"] >= 4 and on["trees"] + on["parapets"] + on["awnings"] > 0,
+             and on["shapes"] >= 4 and on["trees"] + on["parapets"] + on["awnings"] > 0 and on["shops"] == 8,
              f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, grain in the ground {on['grain']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}, "
              f"rounded shapes a person is made of {on['shapes']}, round the start: trees with a crown {on['trees']}, roofs with a parapet {on['parapets']}, awnings {on['awnings']}")
         facts["on"] = on
@@ -297,7 +298,8 @@ def main():
         facts["built"] = page.evaluate("NEON.LOOK.read()")
         print(f"pictures for the judge: on foot and on a motorbike at the start, at {facts['judge_green']} and at {facts['judge_wood']}; "
               f"built so far: {facts['built'].get('trees', 0)} trees with a crown, {facts['built'].get('parapets', 0)} roofs with a parapet, "
-              f"{facts['built'].get('awnings', 0)} awnings, {facts['built'].get('shapes', 0)} rounded shapes", flush=True)
+              f"{facts['built'].get('awnings', 0)} awnings, {facts['built'].get('doors', 0)} house doors, {facts['built'].get('sills', 0)} house windows, "
+              f"{facts['built'].get('shops', 0)} shop fronts on the sheet, {facts['built'].get('shapes', 0)} rounded shapes", flush=True)
 
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))

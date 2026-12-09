@@ -908,6 +908,88 @@ function bGreenAt(x, z) {
   const lz = z - (m.Z0 + cj * B_CHUNK);
   return d.veg[(8 + Math.floor(lz / 4)) * B_MASK + 8 + Math.floor(lx / 4)] || 0;
 }
+// ---------- a house wall with the look on ----------
+// The window picture is one window to a square of 3.5 m by a storey, which suits a block of flats. Stretched over
+// the wall of a house it gave a pane 2 m wide and 3 m tall from the ground up. Here a storey is three bands: plain
+// wall to the sill, a band 1.7 m tall that holds one row of the window picture (a pane 1.5 m by 1.3 m in its frame),
+// and plain wall above. One wall of the house has a door in a frame at its near end, with a step.
+const B_DOORS = ['#5a3d2b', '#2f4a5c', '#7a2f2a', '#3d5a40', '#e9e4d8', '#4a4f57'].map(bRGB);
+const B_FRAME = bRGB('#f1efe9');
+const B_STEP = bRGB('#9c9c9c');
+function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len;
+  const uz = dz / len;
+  const nx = -uz;
+  const nz = ux;
+  const foot = low || col;
+  // the colour of the wall at a height: the foot colour at the base, the wall's own at the top
+  const at = (y) => {
+    const t = clamp((y - base) / Math.max(0.1, top - base), 0, 1);
+    return [foot[0] + (col[0] - foot[0]) * t, foot[1] + (col[1] - foot[1]) * t, foot[2] + (col[2] - foot[2]) * t];
+  };
+  // a piece of the wall from s0 to s1 metres along it, between two heights
+  const piece = (s0, s1, y0, y1, u0, u1, v0, v1) => {
+    bWall(b, ax + ux * s0, az + uz * s0, ax + ux * s1, az + uz * s1, y0, y1, u0, u1, v0, v1, at(y1), at(y0));
+  };
+  // a flat board standing `out` metres in front of the wall
+  const board = (s0, s1, y0, y1, out, colour, shade) => {
+    bWall(b, ax + ux * s0 + nx * out, az + uz * s0 + nz * out, ax + ux * s1 + nx * out, az + uz * s1 + nz * out, y0, y1, 0.01, 0.01, 0.01, 0.01, colour, shade || colour);
+  };
+  const storey = (top - ground) / floors;
+  const hasDoor = door && len >= 3.2 && storey >= 2.5;
+  const from = hasDoor ? 1.7 : 0;                  // the windows begin past the door
+  const bays = len - from >= 2.2 ? Math.max(1, Math.round((len - from) / 2.9)) : 0;
+  const u0 = (hash % 8) / 8;
+  if (!bays || storey < 2.3) {
+    piece(0, len, base, top, 0.01, 0.01, 0.01, 0.01);
+  } else {
+    if (from) piece(0, from, base, top, 0.01, 0.01, 0.01, 0.01);
+    let y = base;
+    for (let f = 0; f < floors; f++) {
+      const sill = ground + f * storey + 0.85;
+      const head = sill + Math.min(1.7, storey - 1.25);
+      const row = ((hash >>> 3) + f * 5) % 8;
+      piece(from, len, y, sill, 0.01, 0.01, 0.01, 0.01);
+      // one row of the window picture without the floor line at its edges
+      piece(from, len, sill, head, u0, u0 + bays / 8, (row + 0.07) / 8, (row + 0.9) / 8);
+      y = head;
+    }
+    piece(from, len, y, top, 0.01, 0.01, 0.01, 0.01);
+    LOOK.sills = (LOOK.sills || 0) + bays * floors;
+  }
+  if (hasDoor) {
+    const colour = B_DOORS[(hash >>> 6) % B_DOORS.length];
+    const mid = 0.85;
+    board(mid - 0.6, mid + 0.6, ground, ground + 2.2, 0.04, B_FRAME, bTint(B_FRAME, 0.85));
+    board(mid - 0.47, mid + 0.47, ground + 0.02, ground + 2.07, 0.08, colour, bTint(colour, 0.7));
+    // two panels pressed into the leaf and a handle
+    board(mid - 0.33, mid + 0.33, ground + 1.15, ground + 1.9, 0.09, bTint(colour, 0.82));
+    board(mid - 0.33, mid + 0.33, ground + 0.22, ground + 0.98, 0.09, bTint(colour, 0.82));
+    board(mid + 0.3, mid + 0.38, ground + 1.0, ground + 1.1, 0.11, B_FRAME);
+    // the step: a slab 0.5 m deep
+    const sx = ax + ux * mid + nx * 0.25;
+    const sz = az + uz * mid + nz * 0.25;
+    const hx = ux * 0.7;
+    const hz = uz * 0.7;
+    const ox = nx * 0.25;
+    const oz = nz * 0.25;
+    const sy = ground + 0.16;
+    const v = bVert(b, sx - hx - ox, sy, sz - hz - oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    bVert(b, sx - hx + ox, sy, sz - hz + oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    bVert(b, sx + hx + ox, sy, sz + hz + oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    bVert(b, sx + hx - ox, sy, sz + hz - oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    b.i.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    const riser = bTint(B_STEP, 0.75);
+    board(mid - 0.7, mid + 0.7, base, sy, 0.5, riser);
+    // its two ends, from the wall out
+    bWall(b, sx - hx - ox, sz - hz - oz, sx - hx + ox, sz - hz + oz, base, sy, 0.01, 0.01, 0.01, 0.01, riser);
+    bWall(b, sx + hx + ox, sz + hz + oz, sx + hx - ox, sz + hz - oz, base, sy, 0.01, 0.01, 0.01, 0.01, riser);
+    LOOK.doors = (LOOK.doors || 0) + 1;
+  }
+}
 function bBuildingMeshes(ci, cj, x0, z0) {
   const m = BM;
   const walls = bBuf();
@@ -952,10 +1034,14 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       const u0 = ((hash + q * 3) % 8) / 8;
       const v0 = ((hash >>> 5) % 8) / 8;
       if (shopFront && len >= 4) {
-        const s0 = ((hash + q) % 4) / 4;
-        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
+        // four shop fronts to a sheet, 8 m each; eight with the look on, and a front begins at the corner of the wall
+        const sheet = LOOK.on ? 8 : 4;
+        const s0 = ((hash + q) % sheet) / sheet;
+        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / (sheet * 8), 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
         bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col, low && bTint(col, 0.8));
         if (LOOK.on && len >= 5 && (hash + q * 7) % 3 !== 0) bAwning(walls, ax, az, bx, bz, g1 + SHOP_H - 1.4, B_AWNING[(hash + q) % B_AWNING.length]);
+      } else if (LOOK.on && floors <= 2 && height <= 9) {
+        bHouseWall(walls, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n);
       } else {
         bWall(walls, ax, az, bx, bz, wallBase, top, u0, u0 + bays / 8, v0, v0 + floors / 8, col, low);
       }

@@ -1,0 +1,133 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": null,
+        "C2": null,
+        "C3": null,
+        "C4": null,
+        "C5": null
+      },
+      "fixes": [],
+      "salvaged": true,
+      "total": 6.2,
+      "seconds": 44.8
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 4.0,
+        "C3": 4.0,
+        "C4": 6.0,
+        "C5": 3.0
+      },
+      "evidence": {
+        "C1": "Cars have basic body shapes and some differentiation (sedan, pickup, van, police with light bar), but lack visible rims/tyres detail, glass reflecting sky, interiors, or any detail that reads as a shipped racing game vehicle.",
+        "C2": "Buildings are large boxes in flat blue/grey tones with repeating window patterns; at night some windows glow but there are no signs, awnings, doors, or authored fronts — all neighbors look identical.",
+        "C3": "Road reads as tarmac with white dashed lane markings, but trees are simple single cones, grass is a flat green smear, and there are no kerbs, verges, wet patches, or foliage with light/dark variation.",
+        "C4": "Noon is bright, dusk shows warm orange/pink sky tones, night has dark sky with lit building windows and visible car headlights; shadows hold vehicles to ground. However, distance does not fade into sky and the overall grade is not postcard-level.",
+        "C5": "The on-foot player is a pink/magenta block stacked on a dark block; the motorbike rider is similarly primitive. No rounded head, no human proportions, no arms or legs visible — clearly a stack of boxes."
+      },
+      "fixes": [
+        "Author the building fronts: add signs, awnings, doors, varied window patterns and colors so no two neighbors look identical",
+        "Replace cone trees with modeled foliage: visible trunks, crowns with light and dark interior, varied shapes and sizes",
+        "Rebuild the player and any pedestrians with human proportions: rounded head, torso, arms and legs, readable clothing"
+      ],
+      "total": 4.5,
+      "seconds": 11.4
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 5.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van and Patrol Cruiser read as their kinds with glass, lamps and sky in the paint, but the motorbike is a red slab on plain black disc wheels, the rider is a box, and no interior shows anywhere.",
+        "C2": "Housing street has varied colours and pitched roofs and night shows lit rooms, but day windows are flat dark panels, the city blocks are repeating-window boxes, and shop fronts have no depth, signs or awnings.",
+        "C3": "Road has markings and an edge and grass is mottled, but the trees are bare bright-green cones with no trunk or crown, and the noon start spot under the four cars is a washed pale grey smear.",
+        "C4": "Noon, dusk and night each get their own sky and grade; night has lit windows and a headlight pool, shadows hold cars and trees down, distant towers fade into haze — but the noon frames read flat and blown out.",
+        "C5": "The player's shirt and trousers read as clothes at human proportions, but the head is a box, arms barely read, and there are no hands or a real face."
+      },
+      "fixes": [
+        "Replace the cone trees with trunk-and-crown foliage (clustered masses with light and dark in them) — C3 carries weight 0.25 and the trees sit at the 4 anchor.",
+        "Make glass read as glass by day (recessed frames, sky reflection) and author the shop fronts with signs, awnings, doors and depth behind the glass; break the repeating window grids on the large blocks.",
+        "Rebuild the motorbike (tank, seat, handlebars, fenders, rims on the wheels) and pose the rider with arms to the bars; round people's heads and add readable arms."
+      ],
+      "total": 5.6,
+      "seconds": 80.9
+    }
+  },
+  "quorum": 3,
+  "council_score": 5.5,
+  "criterion_median": {
+    "C1": 6.0,
+    "C2": 5.0,
+    "C3": 5.0,
+    "C4": 7.0,
+    "C5": 4.0
+  },
+  "criterion_spread": {
+    "C1": 2.0,
+    "C2": 3.0,
+    "C3": 1.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C2"
+  ],
+  "judge_total_range": [
+    4.5,
+    6.2
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Author the building fronts: add signs, awnings, doors, varied window patterns and colors so no two neighbors look identical"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace cone trees with modeled foliage: visible trunks, crowns with light and dark interior, varied shapes and sizes"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Rebuild the player and any pedestrians with human proportions: rounded head, torso, arms and legs, readable clothing"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Replace the cone trees with trunk-and-crown foliage (clustered masses with light and dark in them) — C3 carries weight 0.25 and the trees sit at the 4 anchor."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Make glass read as glass by day (recessed frames, sky reflection) and author the shop fronts with signs, awnings, doors and depth behind the glass; break the repeating window grids on the large blocks."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rebuild the motorbike (tank, seat, handlebars, fenders, rims on the wheels) and pose the rider with arms to the bars; round people's heads and add readable arms."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

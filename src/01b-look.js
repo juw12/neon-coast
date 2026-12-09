@@ -824,6 +824,235 @@ function lookGlassMasks() {
   shopMask.anisotropy = 4;
   return [windowMask, shopMask];
 }
+// ---------- the island's shop fronts ----------
+// Eight shop fronts side by side, 8 m each, drawn at twice the dots of the four the game began with: a sign board
+// with the trade on it, panes in frames with the shelves seen through them, a door with a handle, a roller
+// shutter on the one that is shut, and a pier between neighbours. Three sheets: the paint, what is lit after
+// dark, and where the glass is (the top of a pane mirrors the sky, lower down the room behind shows through).
+const LOOK_ISLAND_SHOPS = [
+  { name: 'COFFEE', board: '#5b3a29', ink: '#f6e7c8', glow: '#ffdc9a', plan: 'door-left' },
+  { name: 'MINI MART', board: '#c8372d', ink: '#ffffff', glow: '#eaf6ff', plan: 'door-mid' },
+  { name: 'LAUNDRY', board: '#2f7f9f', ink: '#ffffff', glow: '#aee6ff', plan: 'door-right' },
+  { name: 'PHONE', board: '#f2c230', ink: '#1d2430', glow: '#ffe9b8', plan: 'door-mid' },
+  { name: 'BAKERY', board: '#e8d9bf', ink: '#6b3f24', glow: '#ffd08a', plan: 'door-left' },
+  { name: 'MOTOR PARTS', board: '#22303f', ink: '#ffd23e', glow: '#d9ecff', plan: 'shut' },
+  { name: 'PHARMACY', board: '#2f8f5b', ink: '#ffffff', glow: '#e3fff0', plan: 'door-right' },
+  { name: 'FRUIT', board: '#e9772c', ink: '#ffffff', glow: '#ffe2a6', plan: 'open' },
+];
+const LOOK_ISLAND_SHOP_PX = 512;                          // dots across one shop front
+function lookIslandShopFronts() {
+  const W = LOOK_ISLAND_SHOP_PX * LOOK_ISLAND_SHOPS.length;
+  const H = 256;
+  const paint = mkCanvas(W, H);
+  const lit = mkCanvas(W, H);
+  const mask = mkCanvas(W, H);
+  const gp = paint.getContext('2d');
+  const gl = lit.getContext('2d');
+  const gm = mask.getContext('2d');
+  gp.fillStyle = '#e4e4e4';
+  gp.fillRect(0, 0, W, H);
+  gl.fillStyle = '#000';
+  gl.fillRect(0, 0, W, H);
+  gm.fillStyle = '#000';
+  gm.fillRect(0, 0, W, H);
+  const rnd = seeded(77);
+  const goods = ['#d9534f', '#f0ad4e', '#5bc0de', '#5cb85c', '#f7f1e3', '#b07cc6', '#e8e8e8', '#ff8a5c'];
+  const TOP = 80;                                  // the head of the panes
+  const FOOT = 210;                                // the stall riser begins here; the wall goes on below the ground
+  // a pane of glass with the room behind it
+  const pane = (x, w, shop, shelves) => {
+    const glass = gp.createLinearGradient(0, TOP, 0, FOOT);
+    glass.addColorStop(0, '#4d5d70');
+    glass.addColorStop(0.45, '#2a3542');
+    glass.addColorStop(1, '#1c242e');
+    gp.fillStyle = glass;
+    gp.fillRect(x, TOP, w, FOOT - TOP);
+    const warm = gl.createLinearGradient(0, TOP, 0, FOOT);
+    warm.addColorStop(0, shop.glow);
+    warm.addColorStop(1, '#7a5c40');
+    gl.fillStyle = warm;
+    gl.fillRect(x + 3, TOP + 3, w - 6, FOOT - TOP - 6);
+    if (shelves) {
+      // three shelves of goods and a counter, darker than the glass by day and against the light at night
+      for (let row = 0; row < 3; row++) {
+        const y = TOP + 34 + row * 30;
+        gp.fillStyle = '#10161d';
+        gp.fillRect(x + 8, y + 16, w - 16, 3);
+        gl.fillStyle = 'rgba(40,28,18,0.9)';
+        gl.fillRect(x + 8, y + 16, w - 16, 3);
+        for (let px = x + 12; px < x + w - 22; px += 9 + Math.floor(rnd() * 8)) {
+          const tall = 7 + Math.floor(rnd() * 9);
+          const colour = goods[Math.floor(rnd() * goods.length)];
+          gp.globalAlpha = 0.5;
+          gp.fillStyle = colour;
+          gp.fillRect(px, y + 16 - tall, 7, tall);
+          gp.globalAlpha = 1;
+          gl.globalAlpha = 0.55;
+          gl.fillStyle = colour;
+          gl.fillRect(px, y + 16 - tall, 7, tall);
+          gl.globalAlpha = 1;
+        }
+      }
+      gp.fillStyle = '#141b23';
+      gp.fillRect(x + 6, FOOT - 22, w - 12, 22);
+      gl.fillStyle = 'rgba(30,20,12,0.85)';
+      gl.fillRect(x + 6, FOOT - 22, w - 12, 20);
+    }
+    // the mirror: all of it at the head of the pane, a third of it at the foot
+    const mirror = gm.createLinearGradient(0, TOP, 0, FOOT);
+    mirror.addColorStop(0, '#ffffff');
+    mirror.addColorStop(0.35, '#b0b0b0');
+    mirror.addColorStop(1, '#4a4a4a');
+    gm.fillStyle = mirror;
+    gm.fillRect(x + 3, TOP + 3, w - 6, FOOT - TOP - 6);
+    // a streak of light across the glass
+    gp.save();
+    gp.beginPath();
+    gp.rect(x, TOP, w, FOOT - TOP);
+    gp.clip();
+    gp.fillStyle = 'rgba(255,255,255,0.07)';
+    gp.beginPath();
+    gp.moveTo(x + w * 0.15, FOOT);
+    gp.lineTo(x + w * 0.55, TOP);
+    gp.lineTo(x + w * 0.75, TOP);
+    gp.lineTo(x + w * 0.35, FOOT);
+    gp.fill();
+    gp.restore();
+    // the frame
+    gp.strokeStyle = '#f4f4f4';
+    gp.lineWidth = 5;
+    gp.strokeRect(x + 1, TOP + 1, w - 2, FOOT - TOP - 2);
+    gp.strokeStyle = 'rgba(0,0,0,0.35)';
+    gp.lineWidth = 1;
+    gp.strokeRect(x + 4.5, TOP + 4.5, w - 9, FOOT - TOP - 9);
+  };
+  // a glass door: a leaf in a frame, a push bar, a kick plate, and a step in front of it
+  const door = (x, shop) => {
+    const w = 62;
+    pane(x, w, shop, false);
+    gp.fillStyle = '#f4f4f4';
+    gp.fillRect(x, TOP, w, 12);                    // the head of the door frame
+    gp.fillStyle = '#c9ccd1';
+    gp.fillRect(x + 8, FOOT - 16, w - 16, 12);     // kick plate
+    gm.fillStyle = '#000';
+    gm.fillRect(x, TOP, w, 12);
+    gm.fillRect(x + 8, FOOT - 16, w - 16, 12);
+    gl.fillStyle = '#000';
+    gl.fillRect(x, TOP, w, 12);
+    gp.fillStyle = '#e9e9e9';
+    gp.fillRect(x + w - 16, TOP + 58, 5, 34);      // push bar
+    gp.fillStyle = 'rgba(0,0,0,0.4)';
+    gp.fillRect(x + w - 11, TOP + 58, 1, 34);
+    gm.fillStyle = '#000';
+    gm.fillRect(x + w - 16, TOP + 58, 5, 34);
+    gp.fillStyle = '#9a9a9a';
+    gp.fillRect(x - 4, FOOT, w + 8, 8);            // the step
+    return w;
+  };
+  LOOK_ISLAND_SHOPS.forEach((shop, k) => {
+    const x = k * LOOK_ISLAND_SHOP_PX;
+    const L = x + 18;                              // inside the piers
+    const R = x + LOOK_ISLAND_SHOP_PX - 18;
+    // the stall riser and the pavement line
+    gp.fillStyle = '#8a8a8a';
+    gp.fillRect(x, FOOT, LOOK_ISLAND_SHOP_PX, H - FOOT);
+    gp.fillStyle = 'rgba(0,0,0,0.25)';
+    gp.fillRect(x, FOOT, LOOK_ISLAND_SHOP_PX, 2);
+    // the sign board: a coloured board with a rim, the trade in letters, a shadow under it
+    gp.fillStyle = shop.board;
+    gp.fillRect(L - 6, 8, R - L + 12, 50);
+    gp.strokeStyle = 'rgba(255,255,255,0.55)';
+    gp.lineWidth = 2;
+    gp.strokeRect(L - 2, 12, R - L + 4, 42);
+    gp.fillStyle = shop.ink;
+    gp.font = '900 30px Arial, Helvetica, sans-serif';
+    gp.textAlign = 'center';
+    gp.textBaseline = 'middle';
+    gp.fillText(shop.name, x + LOOK_ISLAND_SHOP_PX / 2, 34, R - L - 24);
+    gp.fillStyle = 'rgba(0,0,0,0.3)';
+    gp.fillRect(L - 6, 58, R - L + 12, 5);
+    // the board is lit after dark: its own colours at two thirds
+    gl.globalAlpha = 0.66;
+    gl.drawImage(paint, L - 6, 8, R - L + 12, 50, L - 6, 8, R - L + 12, 50);
+    gl.globalAlpha = 1;
+    if (shop.plan === 'shut') {
+      // a roller shutter from pier to pier, slat by slat, with a lock box
+      gp.fillStyle = '#9aa0a8';
+      gp.fillRect(L, TOP, R - L, FOOT - TOP);
+      for (let y = TOP + 4; y < FOOT - 2; y += 7) {
+        gp.fillStyle = 'rgba(0,0,0,0.22)';
+        gp.fillRect(L + 2, y, R - L - 4, 2);
+        gp.fillStyle = 'rgba(255,255,255,0.18)';
+        gp.fillRect(L + 2, y + 2, R - L - 4, 1);
+      }
+      gp.fillStyle = '#5d646d';
+      gp.fillRect(L, TOP, R - L, 9);
+      gp.fillRect(x + LOOK_ISLAND_SHOP_PX / 2 - 10, FOOT - 14, 20, 10);
+      gp.strokeStyle = '#6f7680';
+      gp.lineWidth = 3;
+      gp.strokeRect(L + 1, TOP + 1, R - L - 2, FOOT - TOP - 2);
+    } else if (shop.plan === 'open') {
+      // an open front: a dark room, crates of goods on a stand at the front, a lamp line overhead
+      gp.fillStyle = '#1a1f26';
+      gp.fillRect(L, TOP, R - L, FOOT - TOP);
+      const room = gl.createLinearGradient(0, TOP, 0, FOOT);
+      room.addColorStop(0, shop.glow);
+      room.addColorStop(1, '#6b5238');
+      gl.fillStyle = room;
+      gl.fillRect(L, TOP, R - L, FOOT - TOP);
+      gp.fillStyle = '#fff3c4';
+      gp.fillRect(L + 20, TOP + 10, R - L - 40, 3);
+      for (let row = 0; row < 2; row++) {
+        for (let px = L + 10; px < R - 44; px += 46) {
+          const y = FOOT - 34 - row * 30;
+          const colour = goods[Math.floor(rnd() * goods.length)];
+          gp.fillStyle = '#7a5a3a';
+          gp.fillRect(px, y + 8, 40, 22);
+          gp.fillStyle = colour;
+          gp.fillRect(px + 3, y, 34, 12);
+          gp.fillStyle = 'rgba(0,0,0,0.3)';
+          gp.fillRect(px, y + 28, 40, 2);
+          gl.fillStyle = 'rgba(30,20,12,0.8)';
+          gl.fillRect(px, y + 8, 40, 22);
+          gl.globalAlpha = 0.7;
+          gl.fillStyle = colour;
+          gl.fillRect(px + 3, y, 34, 12);
+          gl.globalAlpha = 1;
+        }
+      }
+    } else {
+      const doorAt = shop.plan === 'door-left' ? L : shop.plan === 'door-right' ? R - 62 : x + LOOK_ISLAND_SHOP_PX / 2 - 31;
+      const doorWide = door(doorAt, shop);
+      // the panes fill what the door leaves, split where a pane would be wider than 3 m
+      const runs = [];
+      if (doorAt - L > 30) runs.push([L, doorAt - 8]);
+      if (R - (doorAt + doorWide) > 30) runs.push([doorAt + doorWide + 8, R]);
+      for (const [from, to] of runs) {
+        const parts = Math.max(1, Math.round((to - from) / 150));
+        const each = (to - from - (parts - 1) * 6) / parts;
+        for (let part = 0; part < parts; part++) pane(from + part * (each + 6), each, shop, true);
+      }
+    }
+    // the piers between neighbours, with a shadow line down the inside
+    for (const px of [x, x + LOOK_ISLAND_SHOP_PX - 12]) {
+      gp.fillStyle = '#cfcfcf';
+      gp.fillRect(px, 0, 12, H);
+      gp.fillStyle = 'rgba(0,0,0,0.18)';
+      gp.fillRect(px === x ? px + 12 : px - 2, 62, 2, H - 62);
+      gl.fillStyle = '#000';
+      gl.fillRect(px, 0, 12, H);
+      gm.fillStyle = '#000';
+      gm.fillRect(px, 0, 12, H);
+    }
+  });
+  const make = (canvas) => {
+    const tex = new T.CanvasTexture(canvas);
+    tex.wrapS = T.RepeatWrapping;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  };
+  return [make(paint), make(lit), make(mask)];
+}
 const LOOK_GLASS = 0.72;                          // how much of a pane is mirror at noon
 function buildLookIsland() {
   lookEnv.cubeTarget = new T.WebGLCubeRenderTarget(64);
@@ -836,6 +1065,13 @@ function buildLookIsland() {
     material.reflectivity = LOOK_GLASS;
     material.needsUpdate = true;
   }
+  // the shop fronts: the eight drawn for the look in place of the four the game began with
+  const [shopPaint, shopLit, shopGlass] = lookIslandShopFronts();
+  shopMat.map = shopPaint;
+  shopMat.emissiveMap = shopLit;
+  shopMat.specularMap = shopGlass;
+  shopMat.needsUpdate = true;
+  LOOK.islandShops = LOOK_ISLAND_SHOPS.length;
   LOOK.glass = true;
 }
 // ---------- the island's ground ----------
@@ -1605,6 +1841,7 @@ function startLook() {
 LOOK.kinds = Object.keys(LOOK_CARS);
 LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length,
   glass: !!LOOK.glass && !!buildingMat.envMap, grain: !!LOOK.grain, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0,
-  shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0 });
+  shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0,
+  shops: LOOK.islandShops || 0, doors: LOOK.doors || 0, sills: LOOK.sills || 0 });
 
 if (LOOK.on) startLook();

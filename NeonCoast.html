@@ -3531,6 +3531,235 @@ function lookGlassMasks() {
   shopMask.anisotropy = 4;
   return [windowMask, shopMask];
 }
+// ---------- the island's shop fronts ----------
+// Eight shop fronts side by side, 8 m each, drawn at twice the dots of the four the game began with: a sign board
+// with the trade on it, panes in frames with the shelves seen through them, a door with a handle, a roller
+// shutter on the one that is shut, and a pier between neighbours. Three sheets: the paint, what is lit after
+// dark, and where the glass is (the top of a pane mirrors the sky, lower down the room behind shows through).
+const LOOK_ISLAND_SHOPS = [
+  { name: 'COFFEE', board: '#5b3a29', ink: '#f6e7c8', glow: '#ffdc9a', plan: 'door-left' },
+  { name: 'MINI MART', board: '#c8372d', ink: '#ffffff', glow: '#eaf6ff', plan: 'door-mid' },
+  { name: 'LAUNDRY', board: '#2f7f9f', ink: '#ffffff', glow: '#aee6ff', plan: 'door-right' },
+  { name: 'PHONE', board: '#f2c230', ink: '#1d2430', glow: '#ffe9b8', plan: 'door-mid' },
+  { name: 'BAKERY', board: '#e8d9bf', ink: '#6b3f24', glow: '#ffd08a', plan: 'door-left' },
+  { name: 'MOTOR PARTS', board: '#22303f', ink: '#ffd23e', glow: '#d9ecff', plan: 'shut' },
+  { name: 'PHARMACY', board: '#2f8f5b', ink: '#ffffff', glow: '#e3fff0', plan: 'door-right' },
+  { name: 'FRUIT', board: '#e9772c', ink: '#ffffff', glow: '#ffe2a6', plan: 'open' },
+];
+const LOOK_ISLAND_SHOP_PX = 512;                          // dots across one shop front
+function lookIslandShopFronts() {
+  const W = LOOK_ISLAND_SHOP_PX * LOOK_ISLAND_SHOPS.length;
+  const H = 256;
+  const paint = mkCanvas(W, H);
+  const lit = mkCanvas(W, H);
+  const mask = mkCanvas(W, H);
+  const gp = paint.getContext('2d');
+  const gl = lit.getContext('2d');
+  const gm = mask.getContext('2d');
+  gp.fillStyle = '#e4e4e4';
+  gp.fillRect(0, 0, W, H);
+  gl.fillStyle = '#000';
+  gl.fillRect(0, 0, W, H);
+  gm.fillStyle = '#000';
+  gm.fillRect(0, 0, W, H);
+  const rnd = seeded(77);
+  const goods = ['#d9534f', '#f0ad4e', '#5bc0de', '#5cb85c', '#f7f1e3', '#b07cc6', '#e8e8e8', '#ff8a5c'];
+  const TOP = 80;                                  // the head of the panes
+  const FOOT = 210;                                // the stall riser begins here; the wall goes on below the ground
+  // a pane of glass with the room behind it
+  const pane = (x, w, shop, shelves) => {
+    const glass = gp.createLinearGradient(0, TOP, 0, FOOT);
+    glass.addColorStop(0, '#4d5d70');
+    glass.addColorStop(0.45, '#2a3542');
+    glass.addColorStop(1, '#1c242e');
+    gp.fillStyle = glass;
+    gp.fillRect(x, TOP, w, FOOT - TOP);
+    const warm = gl.createLinearGradient(0, TOP, 0, FOOT);
+    warm.addColorStop(0, shop.glow);
+    warm.addColorStop(1, '#7a5c40');
+    gl.fillStyle = warm;
+    gl.fillRect(x + 3, TOP + 3, w - 6, FOOT - TOP - 6);
+    if (shelves) {
+      // three shelves of goods and a counter, darker than the glass by day and against the light at night
+      for (let row = 0; row < 3; row++) {
+        const y = TOP + 34 + row * 30;
+        gp.fillStyle = '#10161d';
+        gp.fillRect(x + 8, y + 16, w - 16, 3);
+        gl.fillStyle = 'rgba(40,28,18,0.9)';
+        gl.fillRect(x + 8, y + 16, w - 16, 3);
+        for (let px = x + 12; px < x + w - 22; px += 9 + Math.floor(rnd() * 8)) {
+          const tall = 7 + Math.floor(rnd() * 9);
+          const colour = goods[Math.floor(rnd() * goods.length)];
+          gp.globalAlpha = 0.5;
+          gp.fillStyle = colour;
+          gp.fillRect(px, y + 16 - tall, 7, tall);
+          gp.globalAlpha = 1;
+          gl.globalAlpha = 0.55;
+          gl.fillStyle = colour;
+          gl.fillRect(px, y + 16 - tall, 7, tall);
+          gl.globalAlpha = 1;
+        }
+      }
+      gp.fillStyle = '#141b23';
+      gp.fillRect(x + 6, FOOT - 22, w - 12, 22);
+      gl.fillStyle = 'rgba(30,20,12,0.85)';
+      gl.fillRect(x + 6, FOOT - 22, w - 12, 20);
+    }
+    // the mirror: all of it at the head of the pane, a third of it at the foot
+    const mirror = gm.createLinearGradient(0, TOP, 0, FOOT);
+    mirror.addColorStop(0, '#ffffff');
+    mirror.addColorStop(0.35, '#b0b0b0');
+    mirror.addColorStop(1, '#4a4a4a');
+    gm.fillStyle = mirror;
+    gm.fillRect(x + 3, TOP + 3, w - 6, FOOT - TOP - 6);
+    // a streak of light across the glass
+    gp.save();
+    gp.beginPath();
+    gp.rect(x, TOP, w, FOOT - TOP);
+    gp.clip();
+    gp.fillStyle = 'rgba(255,255,255,0.07)';
+    gp.beginPath();
+    gp.moveTo(x + w * 0.15, FOOT);
+    gp.lineTo(x + w * 0.55, TOP);
+    gp.lineTo(x + w * 0.75, TOP);
+    gp.lineTo(x + w * 0.35, FOOT);
+    gp.fill();
+    gp.restore();
+    // the frame
+    gp.strokeStyle = '#f4f4f4';
+    gp.lineWidth = 5;
+    gp.strokeRect(x + 1, TOP + 1, w - 2, FOOT - TOP - 2);
+    gp.strokeStyle = 'rgba(0,0,0,0.35)';
+    gp.lineWidth = 1;
+    gp.strokeRect(x + 4.5, TOP + 4.5, w - 9, FOOT - TOP - 9);
+  };
+  // a glass door: a leaf in a frame, a push bar, a kick plate, and a step in front of it
+  const door = (x, shop) => {
+    const w = 62;
+    pane(x, w, shop, false);
+    gp.fillStyle = '#f4f4f4';
+    gp.fillRect(x, TOP, w, 12);                    // the head of the door frame
+    gp.fillStyle = '#c9ccd1';
+    gp.fillRect(x + 8, FOOT - 16, w - 16, 12);     // kick plate
+    gm.fillStyle = '#000';
+    gm.fillRect(x, TOP, w, 12);
+    gm.fillRect(x + 8, FOOT - 16, w - 16, 12);
+    gl.fillStyle = '#000';
+    gl.fillRect(x, TOP, w, 12);
+    gp.fillStyle = '#e9e9e9';
+    gp.fillRect(x + w - 16, TOP + 58, 5, 34);      // push bar
+    gp.fillStyle = 'rgba(0,0,0,0.4)';
+    gp.fillRect(x + w - 11, TOP + 58, 1, 34);
+    gm.fillStyle = '#000';
+    gm.fillRect(x + w - 16, TOP + 58, 5, 34);
+    gp.fillStyle = '#9a9a9a';
+    gp.fillRect(x - 4, FOOT, w + 8, 8);            // the step
+    return w;
+  };
+  LOOK_ISLAND_SHOPS.forEach((shop, k) => {
+    const x = k * LOOK_ISLAND_SHOP_PX;
+    const L = x + 18;                              // inside the piers
+    const R = x + LOOK_ISLAND_SHOP_PX - 18;
+    // the stall riser and the pavement line
+    gp.fillStyle = '#8a8a8a';
+    gp.fillRect(x, FOOT, LOOK_ISLAND_SHOP_PX, H - FOOT);
+    gp.fillStyle = 'rgba(0,0,0,0.25)';
+    gp.fillRect(x, FOOT, LOOK_ISLAND_SHOP_PX, 2);
+    // the sign board: a coloured board with a rim, the trade in letters, a shadow under it
+    gp.fillStyle = shop.board;
+    gp.fillRect(L - 6, 8, R - L + 12, 50);
+    gp.strokeStyle = 'rgba(255,255,255,0.55)';
+    gp.lineWidth = 2;
+    gp.strokeRect(L - 2, 12, R - L + 4, 42);
+    gp.fillStyle = shop.ink;
+    gp.font = '900 30px Arial, Helvetica, sans-serif';
+    gp.textAlign = 'center';
+    gp.textBaseline = 'middle';
+    gp.fillText(shop.name, x + LOOK_ISLAND_SHOP_PX / 2, 34, R - L - 24);
+    gp.fillStyle = 'rgba(0,0,0,0.3)';
+    gp.fillRect(L - 6, 58, R - L + 12, 5);
+    // the board is lit after dark: its own colours at two thirds
+    gl.globalAlpha = 0.66;
+    gl.drawImage(paint, L - 6, 8, R - L + 12, 50, L - 6, 8, R - L + 12, 50);
+    gl.globalAlpha = 1;
+    if (shop.plan === 'shut') {
+      // a roller shutter from pier to pier, slat by slat, with a lock box
+      gp.fillStyle = '#9aa0a8';
+      gp.fillRect(L, TOP, R - L, FOOT - TOP);
+      for (let y = TOP + 4; y < FOOT - 2; y += 7) {
+        gp.fillStyle = 'rgba(0,0,0,0.22)';
+        gp.fillRect(L + 2, y, R - L - 4, 2);
+        gp.fillStyle = 'rgba(255,255,255,0.18)';
+        gp.fillRect(L + 2, y + 2, R - L - 4, 1);
+      }
+      gp.fillStyle = '#5d646d';
+      gp.fillRect(L, TOP, R - L, 9);
+      gp.fillRect(x + LOOK_ISLAND_SHOP_PX / 2 - 10, FOOT - 14, 20, 10);
+      gp.strokeStyle = '#6f7680';
+      gp.lineWidth = 3;
+      gp.strokeRect(L + 1, TOP + 1, R - L - 2, FOOT - TOP - 2);
+    } else if (shop.plan === 'open') {
+      // an open front: a dark room, crates of goods on a stand at the front, a lamp line overhead
+      gp.fillStyle = '#1a1f26';
+      gp.fillRect(L, TOP, R - L, FOOT - TOP);
+      const room = gl.createLinearGradient(0, TOP, 0, FOOT);
+      room.addColorStop(0, shop.glow);
+      room.addColorStop(1, '#6b5238');
+      gl.fillStyle = room;
+      gl.fillRect(L, TOP, R - L, FOOT - TOP);
+      gp.fillStyle = '#fff3c4';
+      gp.fillRect(L + 20, TOP + 10, R - L - 40, 3);
+      for (let row = 0; row < 2; row++) {
+        for (let px = L + 10; px < R - 44; px += 46) {
+          const y = FOOT - 34 - row * 30;
+          const colour = goods[Math.floor(rnd() * goods.length)];
+          gp.fillStyle = '#7a5a3a';
+          gp.fillRect(px, y + 8, 40, 22);
+          gp.fillStyle = colour;
+          gp.fillRect(px + 3, y, 34, 12);
+          gp.fillStyle = 'rgba(0,0,0,0.3)';
+          gp.fillRect(px, y + 28, 40, 2);
+          gl.fillStyle = 'rgba(30,20,12,0.8)';
+          gl.fillRect(px, y + 8, 40, 22);
+          gl.globalAlpha = 0.7;
+          gl.fillStyle = colour;
+          gl.fillRect(px + 3, y, 34, 12);
+          gl.globalAlpha = 1;
+        }
+      }
+    } else {
+      const doorAt = shop.plan === 'door-left' ? L : shop.plan === 'door-right' ? R - 62 : x + LOOK_ISLAND_SHOP_PX / 2 - 31;
+      const doorWide = door(doorAt, shop);
+      // the panes fill what the door leaves, split where a pane would be wider than 3 m
+      const runs = [];
+      if (doorAt - L > 30) runs.push([L, doorAt - 8]);
+      if (R - (doorAt + doorWide) > 30) runs.push([doorAt + doorWide + 8, R]);
+      for (const [from, to] of runs) {
+        const parts = Math.max(1, Math.round((to - from) / 150));
+        const each = (to - from - (parts - 1) * 6) / parts;
+        for (let part = 0; part < parts; part++) pane(from + part * (each + 6), each, shop, true);
+      }
+    }
+    // the piers between neighbours, with a shadow line down the inside
+    for (const px of [x, x + LOOK_ISLAND_SHOP_PX - 12]) {
+      gp.fillStyle = '#cfcfcf';
+      gp.fillRect(px, 0, 12, H);
+      gp.fillStyle = 'rgba(0,0,0,0.18)';
+      gp.fillRect(px === x ? px + 12 : px - 2, 62, 2, H - 62);
+      gl.fillStyle = '#000';
+      gl.fillRect(px, 0, 12, H);
+      gm.fillStyle = '#000';
+      gm.fillRect(px, 0, 12, H);
+    }
+  });
+  const make = (canvas) => {
+    const tex = new T.CanvasTexture(canvas);
+    tex.wrapS = T.RepeatWrapping;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  };
+  return [make(paint), make(lit), make(mask)];
+}
 const LOOK_GLASS = 0.72;                          // how much of a pane is mirror at noon
 function buildLookIsland() {
   lookEnv.cubeTarget = new T.WebGLCubeRenderTarget(64);
@@ -3543,6 +3772,13 @@ function buildLookIsland() {
     material.reflectivity = LOOK_GLASS;
     material.needsUpdate = true;
   }
+  // the shop fronts: the eight drawn for the look in place of the four the game began with
+  const [shopPaint, shopLit, shopGlass] = lookIslandShopFronts();
+  shopMat.map = shopPaint;
+  shopMat.emissiveMap = shopLit;
+  shopMat.specularMap = shopGlass;
+  shopMat.needsUpdate = true;
+  LOOK.islandShops = LOOK_ISLAND_SHOPS.length;
   LOOK.glass = true;
 }
 // ---------- the island's ground ----------
@@ -4312,7 +4548,8 @@ function startLook() {
 LOOK.kinds = Object.keys(LOOK_CARS);
 LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirror: !!lookRefl.on, lights: lookLights.length, fronts: LOOK.buildings.length,
   glass: !!LOOK.glass && !!buildingMat.envMap, grain: !!LOOK.grain, mirror_share: LOOK.glass ? +buildingMat.reflectivity.toFixed(3) : 0,
-  shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0 });
+  shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0,
+  shops: LOOK.islandShops || 0, doors: LOOK.doors || 0, sills: LOOK.sills || 0 });
 
 if (LOOK.on) startLook();
 
@@ -10443,6 +10680,88 @@ function bGreenAt(x, z) {
   const lz = z - (m.Z0 + cj * B_CHUNK);
   return d.veg[(8 + Math.floor(lz / 4)) * B_MASK + 8 + Math.floor(lx / 4)] || 0;
 }
+// ---------- a house wall with the look on ----------
+// The window picture is one window to a square of 3.5 m by a storey, which suits a block of flats. Stretched over
+// the wall of a house it gave a pane 2 m wide and 3 m tall from the ground up. Here a storey is three bands: plain
+// wall to the sill, a band 1.7 m tall that holds one row of the window picture (a pane 1.5 m by 1.3 m in its frame),
+// and plain wall above. One wall of the house has a door in a frame at its near end, with a step.
+const B_DOORS = ['#5a3d2b', '#2f4a5c', '#7a2f2a', '#3d5a40', '#e9e4d8', '#4a4f57'].map(bRGB);
+const B_FRAME = bRGB('#f1efe9');
+const B_STEP = bRGB('#9c9c9c');
+function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len;
+  const uz = dz / len;
+  const nx = -uz;
+  const nz = ux;
+  const foot = low || col;
+  // the colour of the wall at a height: the foot colour at the base, the wall's own at the top
+  const at = (y) => {
+    const t = clamp((y - base) / Math.max(0.1, top - base), 0, 1);
+    return [foot[0] + (col[0] - foot[0]) * t, foot[1] + (col[1] - foot[1]) * t, foot[2] + (col[2] - foot[2]) * t];
+  };
+  // a piece of the wall from s0 to s1 metres along it, between two heights
+  const piece = (s0, s1, y0, y1, u0, u1, v0, v1) => {
+    bWall(b, ax + ux * s0, az + uz * s0, ax + ux * s1, az + uz * s1, y0, y1, u0, u1, v0, v1, at(y1), at(y0));
+  };
+  // a flat board standing `out` metres in front of the wall
+  const board = (s0, s1, y0, y1, out, colour, shade) => {
+    bWall(b, ax + ux * s0 + nx * out, az + uz * s0 + nz * out, ax + ux * s1 + nx * out, az + uz * s1 + nz * out, y0, y1, 0.01, 0.01, 0.01, 0.01, colour, shade || colour);
+  };
+  const storey = (top - ground) / floors;
+  const hasDoor = door && len >= 3.2 && storey >= 2.5;
+  const from = hasDoor ? 1.7 : 0;                  // the windows begin past the door
+  const bays = len - from >= 2.2 ? Math.max(1, Math.round((len - from) / 2.9)) : 0;
+  const u0 = (hash % 8) / 8;
+  if (!bays || storey < 2.3) {
+    piece(0, len, base, top, 0.01, 0.01, 0.01, 0.01);
+  } else {
+    if (from) piece(0, from, base, top, 0.01, 0.01, 0.01, 0.01);
+    let y = base;
+    for (let f = 0; f < floors; f++) {
+      const sill = ground + f * storey + 0.85;
+      const head = sill + Math.min(1.7, storey - 1.25);
+      const row = ((hash >>> 3) + f * 5) % 8;
+      piece(from, len, y, sill, 0.01, 0.01, 0.01, 0.01);
+      // one row of the window picture without the floor line at its edges
+      piece(from, len, sill, head, u0, u0 + bays / 8, (row + 0.07) / 8, (row + 0.9) / 8);
+      y = head;
+    }
+    piece(from, len, y, top, 0.01, 0.01, 0.01, 0.01);
+    LOOK.sills = (LOOK.sills || 0) + bays * floors;
+  }
+  if (hasDoor) {
+    const colour = B_DOORS[(hash >>> 6) % B_DOORS.length];
+    const mid = 0.85;
+    board(mid - 0.6, mid + 0.6, ground, ground + 2.2, 0.04, B_FRAME, bTint(B_FRAME, 0.85));
+    board(mid - 0.47, mid + 0.47, ground + 0.02, ground + 2.07, 0.08, colour, bTint(colour, 0.7));
+    // two panels pressed into the leaf and a handle
+    board(mid - 0.33, mid + 0.33, ground + 1.15, ground + 1.9, 0.09, bTint(colour, 0.82));
+    board(mid - 0.33, mid + 0.33, ground + 0.22, ground + 0.98, 0.09, bTint(colour, 0.82));
+    board(mid + 0.3, mid + 0.38, ground + 1.0, ground + 1.1, 0.11, B_FRAME);
+    // the step: a slab 0.5 m deep
+    const sx = ax + ux * mid + nx * 0.25;
+    const sz = az + uz * mid + nz * 0.25;
+    const hx = ux * 0.7;
+    const hz = uz * 0.7;
+    const ox = nx * 0.25;
+    const oz = nz * 0.25;
+    const sy = ground + 0.16;
+    const v = bVert(b, sx - hx - ox, sy, sz - hz - oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    bVert(b, sx - hx + ox, sy, sz - hz + oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    bVert(b, sx + hx + ox, sy, sz + hz + oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    bVert(b, sx + hx - ox, sy, sz + hz - oz, 0, 1, 0, 0.01, 0.01, B_STEP);
+    b.i.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    const riser = bTint(B_STEP, 0.75);
+    board(mid - 0.7, mid + 0.7, base, sy, 0.5, riser);
+    // its two ends, from the wall out
+    bWall(b, sx - hx - ox, sz - hz - oz, sx - hx + ox, sz - hz + oz, base, sy, 0.01, 0.01, 0.01, 0.01, riser);
+    bWall(b, sx + hx + ox, sz + hz + oz, sx + hx - ox, sz + hz - oz, base, sy, 0.01, 0.01, 0.01, 0.01, riser);
+    LOOK.doors = (LOOK.doors || 0) + 1;
+  }
+}
 function bBuildingMeshes(ci, cj, x0, z0) {
   const m = BM;
   const walls = bBuf();
@@ -10487,10 +10806,14 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       const u0 = ((hash + q * 3) % 8) / 8;
       const v0 = ((hash >>> 5) % 8) / 8;
       if (shopFront && len >= 4) {
-        const s0 = ((hash + q) % 4) / 4;
-        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
+        // four shop fronts to a sheet, 8 m each; eight with the look on, and a front begins at the corner of the wall
+        const sheet = LOOK.on ? 8 : 4;
+        const s0 = ((hash + q) % sheet) / sheet;
+        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / (sheet * 8), 0, 1, B_UP, LOOK.on ? B_SHOP_LOW : null);
         bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col, low && bTint(col, 0.8));
         if (LOOK.on && len >= 5 && (hash + q * 7) % 3 !== 0) bAwning(walls, ax, az, bx, bz, g1 + SHOP_H - 1.4, B_AWNING[(hash + q) % B_AWNING.length]);
+      } else if (LOOK.on && floors <= 2 && height <= 9) {
+        bHouseWall(walls, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n);
       } else {
         bWall(walls, ax, az, bx, bz, wallBase, top, u0, u0 + bays / 8, v0, v0 + floors / 8, col, low);
       }
