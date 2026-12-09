@@ -243,6 +243,18 @@ function bTrafficType(v) {
   }
   return t;
 }
+// a patrol car (part 3j) pulls away as its real counterpart does in first gear, where the city's cruiser has 20 m/s2.
+// Its brakes stay the city's 30 m/s2: the rules that keep a cruiser from ramming at one and two stars and from
+// running the player down on foot (PURSUIT_BRAKE, FOOT_GAP in 02-entities.js) are worked out on them.
+function bCopType(v) {
+  let t = bTrafficT.cop;
+  if (!t) {
+    const c = B_SPECS[v.type];
+    const first = (c.tq * c.gears[0] * c.fd * 0.9) / c.rw / c.m / (1.04 + (c.spin || 0) * c.gears[0] * c.fd * c.gears[0] * c.fd);
+    t = bTrafficT.cop = Object.assign(Object.create(v.t), { acc: Math.min(v.t.acc, first) });
+  }
+  return t;
+}
 // the car went into the water: it is gone, its driver is back on the nearest road
 function bSunk(v) {
   const mine = player.car === v;
@@ -260,9 +272,9 @@ function bUpdateVehicle(v, dt) {
   if (!B_PHYS.on || !B_SPECS[v.type]) return bUpdateVehicleCity(v, dt);
   if (v.driver !== 'player' || v.dead || dt <= 0) {
     v.p = null;
-    if (v.driver !== 'ai') return bUpdateVehicleCity(v, dt);
+    if (v.driver !== 'ai' && v.driver !== 'cop') return bUpdateVehicleCity(v, dt);
     const t = v.t;
-    v.t = bTrafficType(v);
+    v.t = v.driver === 'cop' ? bCopType(v) : bTrafficType(v);
     bUpdateVehicleCity(v, dt);
     v.t = t;
     return;
@@ -482,9 +494,12 @@ if (BATAM) {
   // what the checks read and do
   BT.phys = {
     cfg: B_PHYS, specs: B_SPECS, tyre: B_TYRE, g: B_G, core: bPhysCore, fresh: bPhysNew, steerMax: bSteerMax,
-    // take every other vehicle and everybody on foot off the map
+    // take every other vehicle and everybody on foot off the map, and keep it so. (Until the police came to this map
+    // walkers kept joining near houses; a car under test ran one down, which now brings a star and a patrol car
+    // onto the ground the car is measured on.)
     clear() {
       bTraffic.on = false;
+      bTraffic.people = false;
       for (const v of vehicles.slice()) {
         if (v !== player.car) removeVehicle(v);
       }

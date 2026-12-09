@@ -868,6 +868,9 @@ AREA_WORDS = {"Nagoya": ["nagoya"], "Jodoh": ["jodoh"], "Batam Centre": ["batam 
               "Batu Aji": ["batu aji"], "Muka Kuning": ["muka kuning", "mukakuning"], "Nongsa": ["nongsa"]}
 
 
+POLICE_NAME = re.compile(r"(polsek|polres|polresta|polda|kepolisian)\b", re.I)
+
+
 def element_centre(element):
     if element["type"] == "node":
         return element["lat"], element["lon"]
@@ -1039,11 +1042,33 @@ def build_places(road_ways, land_shapes, district_polygons, coast_lines):
             add("sight", name, x, z, element, *centre)
         elif tags.get("place") == "locality":
             add("area", name, x, z, element, *centre)   # housing estates and kampungs: where people say they live
-    return landmarks, labels, pois, mall_centres, notes, mall_index, place_refs
+    # police stations (part 7 of the game: where an arrest ends). The download of places asks for none, the
+    # one of buildings has them: every building tagged amenity=police, and one whose name begins with Polsek,
+    # Polres, Polda or Kepolisian (Polsek Sagulung carries the name and no tag). The military police is left
+    # out with the unnamed buildings of its compound: it does not arrest drivers. A station without a name in
+    # OpenStreetMap gets none here either: the game calls it "Police station" and says which district it is in.
+    police_refs, stations, military = [], [], []
+    for element in sorted(load("buildings"), key=lambda e: e["id"]):
+        tags = element.get("tags", {})
+        name = tags.get("name", "").strip()
+        if tags.get("amenity") != "police" and not POLICE_NAME.match(name):
+            continue
+        centre = element_centre(element)
+        if not centre or not in_box(*centre):
+            continue
+        (military if "militer" in name.lower() else stations).append((element, name, centre, game(*centre)))
+    for element, name, centre, (x, z) in stations:
+        if any(math.hypot(x - mx, z - mz) < 100 for _, _, _, (mx, mz) in military):
+            continue
+        pois.append(["police", name, int(x), int(z)])
+        police_refs.append({"name": name, "osm": osm_ref(element), "lat": centre[0], "lon": centre[1]})
+    notes.append(f"police stations: {len(police_refs)} ({sum(1 for r in police_refs if not r['name'])} without a name in OpenStreetMap), "
+                 f"{len(military)} military police building(s) and what stands within 100 m of them left out")
+    return landmarks, labels, pois, mall_centres, notes, mall_index, place_refs, police_refs
 
 
 # ---------------------------------------------------------------- the reference for test/batam.py
-def write_reference(road_ways, landmarks, place_refs):
+def write_reference(road_ways, landmarks, place_refs, police_refs):
     ways = []
     for way_id, cls, _, _, _, _, geometry in road_ways:
         flat = []
@@ -1061,6 +1086,7 @@ def write_reference(road_ways, landmarks, place_refs):
         "ways": ways,
         "landmarks": [{k: mark[k] for k in ("key", "name", "osm", "lat", "lon", "derived", "note")} for mark in landmarks],
         "places": place_refs,
+        "police": police_refs,
     }
     payload = json.dumps(reference, separators=(",", ":")).encode()
     # mtime 0: the same bytes on every run
@@ -1087,7 +1113,7 @@ def build():
     district_sections, district_info, district_names, district_polygons = build_districts()
     say(f"  {district_info}")
     say("places")
-    landmarks, labels, pois, mall_centres, notes, mall_count, place_refs = build_places(road_ways, land_shapes, district_polygons, coast_lines)
+    landmarks, labels, pois, mall_centres, notes, mall_count, place_refs, police_refs = build_places(road_ways, land_shapes, district_polygons, coast_lines)
     for mark in landmarks:
         say(f"  {mark['key']:9s} {mark['osm']:20s} {mark['lat']:.6f}, {mark['lon']:.6f}  {'derived' if mark['derived'] else ''}")
     say(f"  {len(labels)} labels, {len(pois)} public places, {mall_count} malls with invented names")
@@ -1125,7 +1151,7 @@ def build():
         "// Batam, packed by tools/batam_import.py. Map data (c) OpenStreetMap contributors, ODbL. Heights: SRTM.\n"
         "// Do not edit: run the importer again.\n"
         f"const BATAM_PACK = {{ size: {len(blob)}, data: '{text}' }};\n", encoding="ascii", newline="\n")
-    ref_raw, ref_packed = write_reference(road_ways, landmarks, place_refs)
+    ref_raw, ref_packed = write_reference(road_ways, landmarks, place_refs, police_refs)
 
     raw_sizes = {name: (CACHE / f"{name}.json").stat().st_size for name in LAYERS}
     raw_sizes["heights"] = sum((CACHE / "dem" / f"{tile}.hgt.gz").stat().st_size for tile in DEM_TILES)
@@ -1156,7 +1182,7 @@ def rebuild_places():
     _, _, _, coast_lines = build_coast()
     _, _, land_shapes = build_land()
     _, _, _, district_polygons = build_districts()
-    landmarks, labels, pois, _, notes, mall_count, place_refs = build_places(road_ways, land_shapes, district_polygons, coast_lines)
+    landmarks, labels, pois, _, notes, mall_count, place_refs, police_refs = build_places(road_ways, land_shapes, district_polygons, coast_lines)
     text = OUT_JS.read_text(encoding="ascii")
     old_packed = base64.b64decode(re.search(r"data: '([^']+)'", text).group(1))
     blob = zlib.decompress(old_packed)
@@ -1179,10 +1205,10 @@ def rebuild_places():
         "// Batam, packed by tools/batam_import.py. Map data (c) OpenStreetMap contributors, ODbL. Heights: SRTM.\n"
         "// Do not edit: run the importer again.\n"
         f"const BATAM_PACK = {{ size: {len(new_blob)}, data: '{data}' }};\n", encoding="ascii", newline="\n")
-    ref_raw, ref_packed = write_reference(road_ways, landmarks, place_refs)
+    ref_raw, ref_packed = write_reference(road_ways, landmarks, place_refs, police_refs)
     say(f"  places {before} -> {len(pois)}: {dict(sorted(kinds.items()))}, {mall_count} malls with invented names")
     say(f"  names and places {head_size / 1e3:.0f} -> {len(head) / 1e3:.0f} KB; in the HTML (base64) {len(text) / 1e3:.0f} -> {len(data) / 1e3:.0f} KB")
-    say(f"  test reference {ref_raw / 1e6:.2f} MB -> {ref_packed / 1e6:.2f} MB gzip, {len(place_refs)} sights with their OpenStreetMap positions")
+    say(f"  test reference {ref_raw / 1e6:.2f} MB -> {ref_packed / 1e6:.2f} MB gzip, {len(place_refs)} sights and {len(police_refs)} police stations with their OpenStreetMap positions")
 
 
 if __name__ == "__main__":

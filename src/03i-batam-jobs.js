@@ -7,7 +7,7 @@
 // from the length of the planned way, so a long run is worth more and no run asks for more than 40 km/h
 // on average. A destination the player has set (a click on the map, a place found by name) is never taken
 // away: while one is set no run starts, and during a run the arrows go back to the job only once the
-// player's own destination is reached. The city's jobs, police and pickups stay switched off on this map.
+// player's own destination is reached. The city's jobs and pickups stay switched off on this map.
 
 const B_JOB_SPEED = 11;       // m/s the clock allows for (40 km/h; the scripted driver of test/batam.py does 45 to 47 with traffic on)
 const B_JOB_SLACK = 30;       // s on top of that
