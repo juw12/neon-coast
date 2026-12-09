@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions display identical visual fidelity, geometry, and lighting across all rubric categories, with the only discernible difference being the color of the sedan (teal vs. white), which does not impact the quality scores.",
+        "Both versions demonstrate identical visual fidelity, geometry, and lighting models, differing only in cosmetic asset colors (car paint and helmet) which do not affect the rubric criteria for vehicle shape, building detail, or environmental quality."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions show essentially the same scene captured moments apart (clock times differ by 1-2 minutes). The visual differences are negligible—a very slight variation in car paint saturation—and the text descriptions are identical. Both versions score similarly across all rubric criteria (vehicles, buildings, ground/roads/trees, light/air, people).",
+        "The images and descriptions for both versions are essentially identical, with only minor differences in the in-game clock times (about one minute apart). The visual quality of vehicles, buildings, ground/roads/trees, lighting, and people is the same in both versions, so neither has an advantage against any rubric criterion."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are pixel-for-pixel the same scene except for trivial colour swaps (teal vs white car paint, red/blue vs white/purple rider outfit); building, ground, tree, lighting and figure quality are identical, so neither scores differently on any rubric criterion.",
+        "The scenes, geometry, buildings, ground, trees and lighting are identical between the two versions; the only differences are paint colours. Version 2's red-helmeted rider on a lighter motorbike reads more clearly in the riding shots, better satisfying C1's 'reads at a glance' and C5's 'clothes that read', while the car repaint (white to teal) is roughly a wash on 'paint that shows the sky'."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

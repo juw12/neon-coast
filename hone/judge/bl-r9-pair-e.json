@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 demonstrates a clear improvement in character modeling (C5), moving from the primitive 'stack of boxes' geometry in Version 1 to figures with better human proportions and rounded features, while also showing more natural rider integration on vehicles (C1).",
+        "Version 1 demonstrates superior character modeling (C5) with more natural proportions compared to Version 2's primitive sphere-jointed avatars, and features better ground texturing (C3) that avoids the flat appearance seen in Version 2."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "B"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The visible differences between the two versions are negligible: both show similarly shaped vehicles, similarly proportioned people, and comparable ground/road surfaces. Version 2 has a tree visible in one frame and different rider colors, but these are minor variations that don't meaningfully shift scores across the weighted criteria.",
+        "The text descriptions are identical, but the visible images show VERSION 1's standing person has more natural human proportions (rounded head, shaped torso, arms and legs in human proportions) while VERSION 2's person reads more as stacked boxes with a very blocky torso, placing V1 closer to the C5=7 anchor and V2 closer to C5=4. Vehicles, ground, and lighting appear comparable between the two."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "B"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two sheets are near-identical in modelling and read: both show shaped cars and motorbikes with round tyred wheels, glass, lamps and grounded shadows, and riders and pedestrians with rounded heads and human proportions. The visible differences are essentially palette swaps (teal vs white car, red vs white helmet, blue vs purple jacket, white vs dark bike) that no rubric criterion favours in either direction.",
+        "The two versions show nearly identical scenes (same scooter, road, markings, buildings, and noon light), but V2's standing figure has blocky arms sticking out from the shoulders like a scarecrow while V1's arms hang naturally with readable sleeves, giving V1 a clear edge on C5; vehicle and ground differences (car and bike colours) are negligible."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

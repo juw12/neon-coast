@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the visual differences are limited to vehicle paint colors without any improvement in geometric fidelity, lighting, or environmental detail required by the rubric.",
+        "The text descriptions are identical, and the provided images show the same scene geometry, lighting, and asset fidelity, differing only in the paint color of two vehicles. Neither version demonstrates a qualitative advantage in vehicles, buildings, ground, light, or people as defined by the rubric."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are visually nearly identical across all rubric criteria (vehicles, buildings, ground/roads/trees, light and air). The only discernible differences are minor color changes on the sedan and pickup, which do not meaningfully affect scoring against any of the rubric categories.",
+        "The two versions are nearly identical in the visible content. Both show the same boxy vehicles, flat-colored buildings with repeating windows, flat grey roads, and similar lighting. The only discernible difference is a slightly darker sedan color in VERSION 2, which is negligible against the rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "A",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The sheets are pixel-for-pixel the same set of views except for two paint jobs: version 1's darker, glossier sedan and pickup visibly carry the sky in their paint and keep the four cars distinct from one another, while version 2's flat pastel sedan and white pickup read flatter and blur toward the already-white van and police car, slightly weakening C1 ('paint that shows the sky'). Buildings, ground, light and everything else in the captured views are unchanged, so the edge is small but real.",
+        "Both versions present the same scenes with identical vehicle geometry, buildings, roads, ground and noon lighting, sitting at the same rubric tier on every criterion; the only differences are the sedan's and pickup's paint colours and incidental pedestrian/clock drift, which do not move any scored level."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions for both versions are identical, and the provided screenshots show the same environmental geometry, textures, and lighting with only negligible differences in vehicle color, resulting in equal quality against the rubric criteria.",
+        "Both versions submit identical text descriptions and images that demonstrate the same level of graphical fidelity, asset detail, and lighting quality, with no discernible difference in performance against the rubric criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same level of quality across all rubric criteria: cars are basic boxy shapes without detailed wheels/glass/lamps, buildings are flat-colored boxes with repeating window patterns, ground is a flat grey surface, trees are simple cones, and lighting is fairly uniform. The minor differences in car color and slight shading variations are negligible.",
+        "Both versions have identical text descriptions and the images show essentially the same scene with only minor differences in car color (cream/white vs. blue). Against the rubric criteria, both versions score similarly low—buildings are flat colored boxes with repeating windows, vehicles are basic shapes, and neither shows the authored detail or shipped-game quality described at higher rubric levels."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions show pixel-identical scenes, buildings, roads, sky, lighting and HUD; the only visible difference is the player car's paint hue (dark blue versus pale white-green), and both paints still read as car paint with glass, lamps and wheels, so no rubric criterion shifts meaningfully.",
+        "The two sets of pictures are identical in buildings, road, sky, lighting and framing; the only visible difference is the cars' paint (pale green/white in Version 1 versus blue in Version 2), and both read equally clearly as car paint at a glance. With C2, C3, C4 and C5 pixel-identical and the C1 difference a mere hue swap, the gap is negligible under the rubric."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}
