@@ -124,6 +124,7 @@ def clear(page, traffic):
       NEON.setWanted(0);
       B.phys.clear();
       B.traffic.on = traffic;
+      B.traffic.people = true;      // people walk the kerbs in every gate here, as in the game (phys.clear keeps them off for the driving checks)
     }""", traffic)
 
 
@@ -142,7 +143,8 @@ def drive_chase(page, home, mosque):
     """
     clear(page, False)
     page.evaluate("([x, z]) => NEON.batam.carAt(x, z, 'sedan')", home)
-    page.evaluate("NEON.batam.phys.clear()")      # the car of the chase before stands where that one ended: away with it
+    # the car of the chase before stands where that one ended: away with it (and the walkers stay, as in the game)
+    page.evaluate("() => { NEON.batam.phys.clear(); NEON.batam.traffic.people = true; }")
     route = page.evaluate("([x, z]) => NEON.batam.setRoute(x, z)", mosque)
     page.evaluate("NEON.setWanted(2)")
     took0 = police(page)["took"]

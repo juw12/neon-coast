@@ -210,11 +210,13 @@ SIT = """([type, x, z, h, speed, on, pad, y]) => {
   const B = NEON.batam, P = B.phys;
   P.cfg.on = on; P.cfg.pad = pad;
   if (NEON.state !== 'play') return null;
+  // what the step before left on the ground: a star or a patrol car there means its numbers are not the car's alone
+  const ground = { stars: B.police ? B.police.state().stars : 0, cops: NEON.vehicles.filter((v) => v.driver === 'cop' && !v.dead).length };
   const at = B.carAt(x, z, type);
   if (!at) return null;
   P.clear();
   P.put(x, z, h, speed, y || 0);
-  return P.read();
+  return Object.assign(P.read(), { ground });
 }"""
 RUN = "([steps, held, every]) => NEON.batam.phys.run(steps, held, every)"
 READ = "() => NEON.batam.phys.read()"
@@ -228,6 +230,10 @@ def sit(page, kind, x, z, h, speed, on, pad=False, y=0):
     got = page.evaluate(SIT, [kind, x, z, h, speed, on, pad, y])
     if not got or not got.get("car"):
         raise RuntimeError(f"no {kind} at {x:.0f}, {z:.0f} (state {page.evaluate('NEON.state')})")
+    ground = got.get("ground") or {}
+    if ground.get("stars") or ground.get("cops"):
+        raise RuntimeError(f"the ground was not clear in the step before this {kind}: {ground.get('stars')} star(s), {ground.get('cops')} patrol car(s) "
+                           "(the police of the Batam map were on it; what was measured there is not the car's alone)")
     return got
 
 
