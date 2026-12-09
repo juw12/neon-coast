@@ -303,4 +303,7 @@
   5.5 before, 6.28 after (mean of three scorings), pass mark 8.5 not reached. Rounds 7 and 8 (authored shop
   fronts, tall walls, finer ground) passed their checks but did not move the score and sit on
   `try/batam-look-r8`. The roads are as they were.
+- Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
+  (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
+  a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.
 

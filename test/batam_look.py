@@ -1,6 +1,6 @@
 """The higher level of detail on the Batam map (on there; ?look=0#batam is without it), checked in real Chrome: python test/batam_look.py
 
-Gates K1 to K6. The built game runs at its own pace; the checks only seat the player in a car at the start
+Gates K1 to K7. The built game runs at its own pace; the checks only seat the player in a car at the start
 (NEON.batam.carAt), turn the camera and set the clock. Pictures go to test/shots/batam/look-*.png.
 
 K1  with ?look=0 the island is as it was: no sky light on the materials, the car at the start is boxes; and a
@@ -14,6 +14,8 @@ K4  the shaped car rolls under the island's vehicle model, and a full day of the
 K5  nothing logged as an error or warning with the look on, and nothing asked for outside the page
 K6  frame rate with the look on against off: same place, same view, traffic as it comes, in a browser with
     the frame cap off (BATAM_LOOK_FPS_SHARE of off, default 0.5)
+K7  the street is dressed with the look on and not without it: lamps along the roads around the start, trees
+    with a round crown, coconut palms; the lamps throw light after dark (nine in the evening) and none at noon
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
 """
@@ -196,6 +198,7 @@ def main():
         off = page.evaluate("NEON.LOOK.read()")
         car_off = page.evaluate(CAR)
         picture(page, "look-off.png", 2.45)
+        dress_off = page.evaluate("NEON.batam.view.dress")
         logged = len(set(page.problems))
         page.close()
         page = open_batam(browser, look=True, phone=True)
@@ -212,6 +215,7 @@ def main():
         # ---- K2: the look on
         page = open_batam(browser, look=True)
         on = page.evaluate("NEON.LOOK.read()")
+        dress_on = page.evaluate("NEON.batam.view.dress")
         gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and on["grain"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0
              and on["shapes"] >= 4 and on["trees"] + on["parapets"] + on["awnings"] > 0,
              f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, grain in the ground {on['grain']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}, "
@@ -250,12 +254,14 @@ def main():
         moved = ((after["x"] - before["x"]) ** 2 + (after["z"] - before["z"]) ** 2) ** 0.5
         hours = []
         mirror = {}
+        lamp_light = {}
         for hour in (6, 9, 12, 15, 18, 19.5, 21, 0, 3):
             page.evaluate("(h) => NEON.setTime(h)", hour)
             page.wait_for_timeout(450)
             read = page.evaluate("NEON.LOOK.read()")
             hours.append(read["sky"])
             mirror[hour] = read["mirror_share"]
+            lamp_light[hour] = page.evaluate("NEON.batam.view.glow")
             if hour == 12:
                 picture(page, "look-noon.png", 2.45)
             if hour == 21:
@@ -298,6 +304,12 @@ def main():
         print(f"pictures for the judge: on foot and on a motorbike at the start, at {facts['judge_green']} and at {facts['judge_wood']}; "
               f"built so far: {facts['built'].get('trees', 0)} trees with a crown, {facts['built'].get('parapets', 0)} roofs with a parapet, "
               f"{facts['built'].get('awnings', 0)} awnings, {facts['built'].get('shapes', 0)} rounded shapes", flush=True)
+        # ---- K7: lamps, round trees and palms; light after dark
+        facts["dress"] = {"off": dress_off, "on": dress_on, "lamp_light": lamp_light}
+        gate(7, "the street is dressed", dress_on["lamps"] > 0 and dress_on["crowns"] > 0 and dress_on["palms"] > 0
+             and not any(dress_off.values()) and lamp_light[21] > 0.3 and lamp_light[12] == 0,
+             f"around the start with the look on: {dress_on['lamps']} street lamps, {dress_on['crowns']} trees with a round crown, {dress_on['palms']} palms; "
+             f"with ?look=0: {dress_off['lamps']}, {dress_off['crowns']}, {dress_off['palms']}; lamp light {lamp_light[12]} at noon, {lamp_light[18]} at six in the evening, {lamp_light[21]} at nine")
 
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))
@@ -329,7 +341,7 @@ def main():
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-look-result.json").write_text(json.dumps({"gates": rows, "facts": facts}, indent=2), encoding="utf-8")
     print(f"BATAM LOOK {passed}/{len(rows)}", flush=True)
-    return 0 if passed == 6 else 1
+    return 0 if passed == 7 else 1
 
 
 def listed(page):
