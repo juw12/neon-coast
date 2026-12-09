@@ -1892,6 +1892,138 @@ The order that would move it most towards GTA, largest first:
 
 ---
 
+# Run 19 (2026-12-09, "continue")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23). "continue" is taken as the top of
+run 18's handoff: police and a wanted level on the Batam map.
+
+## Assumptions
+
+- Assumed: "continue" means the first item of run 18's handoff, and one item done properly rather than five begun.
+- Assumed: the rules are the city's, unchanged (five stars, patrol cars per star, who shoots when, the
+  helicopter at four, arrest, getaway pay), so both maps play the same game. Only how a patrol car gets to
+  the player is new: over the island's road graph.
+- Assumed: an arrest ends at the nearest police station of OpenStreetMap and a fall at the nearest hospital
+  of the map. The extract has six stations, three without a name; those are called "Police station, <ward>".
+  No name is made up.
+- Assumed: the clock that loses the police starts at their first sight of the player, after 25 s at most
+  (on an island a patrol car can be minutes of road away; in the city it is never far).
+- Assumed, Batam only: a bump with the traffic counts when the player drove into it; a walker waits at the
+  kerb for a gap; cruisers keep 7 m behind each other and plan for the full brakes of the one in front. The
+  city is left as it was.
+- Assumed: a map cleared for the driving checks has no walkers and no patrol car on a call.
+- Assumed: the traffic gives way among itself by this order: the player's car, a siren, the bigger road,
+  who turns waits; nobody waits more than 7 s; one already in another's lane clears it.
+- Assumed: the title line says "The police are out too." (a longer sentence broke the "fits 720p" gates of
+  `test/batam_resume.py`).
+
+## Rounds (run 19)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | run 18's head `9c23740`: no police on Batam | run 48234957018 green | builder's own: police on Batam 0% | - | baseline | - |
+| 1 | `83a7e81` the importer keeps `amenity=police` of the extract: six stations, three unnamed; places 1041 -> 1047 | map suite 12 of 12; furthest station 1.2 m from its OpenStreetMap position | - | - | kept | the raw positions go into the reference, so the test does not compare the game with itself |
+| 2 | `480b225` `src/03j-batam-police.js`: the city's wanted rules on the island's road graph; a patrol car follows the shortest way over the roads, on the left; star row, blips and bar on Batam's panel; two hooks in `02-entities.js` that return what the city did | first form of `test/batam_police.py` | - | - | kept | the city's cruisers drive a grid; on Batam they would have gone through houses and the sea |
+| 3 | a patrol car joins at the nearest of six places by road, 85 to 215 m off (before: by the crow, which put one across a channel with kilometres of road to drive) | P3: 370 m of road for 157 m by the crow; P4: at a standing player in 9.0 s | - | - | kept | - |
+| 4 | Batam only: a bump with the traffic counts when the player drove into it; a walker looks before it crosses, waits at the kerb, turns back after 14 s | P10: hit from behind at 9, 12, 14 m/s: 0.00 points each; P11: the walker stays within 0.40 m of the kerb | - | - | kept | before, standing in traffic gave stars for being hit |
+| 5 | cruisers keep 7 m behind the cruiser in front (before: the second rolled into the first and both into the player: 3 chases of 12 with 3.1 to 9.9 damage from ramming at two stars) | P7 | - | - | kept, reworked in round 9 | - |
+| 6 | the test drives a chase in one call into the page (between calls the page's clock ran on with nobody at the wheel: 5 calls took 25 s of the game on a busy computer); P8 takes its getaway from a chase that ended free; the shorter title line | `police_g.log` 13 of 13 | - | - | kept | no gate was loosened: what a gate measures is stated in its line |
+| 7 | with the traffic off no patrol car sets out on a call in a quiet town (the city's call every 35 to 70 s worked on Batam at once and put a patrol car into the top-speed runs of `test/batam_physics.py`: 8 of 11) | physics 11 of 11 (seed 809240); new gate P13 | - | - | kept | found by running the older suite, not the new one |
+| 8 | `3cc8442`, `d9fcc42` a cleared map keeps its walkers off too (seed 812854: a test car ran a walker down, 1.6 points, one star, a patrol car on the straight: taxi top 154.4 km/h, van top -19.9; 10 of 11); the physics suite now stops with "the ground was not clear" if a star or a patrol car was there | physics 11 of 11 on three seeds (default, 812854, 809240) | - | - | kept | the police suite puts its walkers back on |
+| 9 | `3cc8442` a cruiser's speed is no more than it can stop from behind the full-brake stop of the one in front (the first rule took the other's pace as it was: 1 chase of 30 with 5.1 damage, a shove at 15 m/s) | 30 chases: 0 damage from ramming in 30, all 30 free at two stars; police 13 of 13 twice | - | - | kept | `v <= sqrt(u^2 * 15/30 + 2 * 15 * (d - 7))`, u the other's pace, d the distance |
+| 10 | the title's buttons are lower in a short, wide window (padding 11 px, row gap 8 px below 760 px of height). With Segoe UI on this Windows computer the signed-in title with a long road name on Continue wrapped its buttons to two rows and was 688 px in a 677 px panel; the same on the builds of `240b8d6` and `9c23740`, so it is older than run 19 and GitHub's fonts never showed it | measured: 688 of 677 -> 666 of 666; R9 and R10 pass here again | - | - | kept | found by running the resume suite here; before blaming the police line, the old builds were measured in the same state |
+| 11 | `test/batam.py`: the call to the judge is stopped with its whole process tree after 900 s. `subprocess.run(shell=True, timeout=900)` waited for ever on Windows because the judge's child kept the pipes open | a 3 s trial of the same code ended in 5.2 s | - | - | kept | this was the suite that "hung" in earlier runs |
+| 12 | `e94610e` `sw.js`: the stored copy is shown when the network has not answered in 4 s, not only when it fails. R11 of the resume suite failed here twice ("Page.goto: Timeout 30000ms" with the network off): the test's server had stopped answering but its socket still took connections, and this computer's Chrome 158 did not hold the service worker's own request back in its offline mode, so the app waited for ever. A phone on a weak signal is in the same place | the same set-up, measured: before never (12 s limit), after 5.7 s; with the socket closed 1.5 s; resume 14 of 14 here after it (13 of 14 before, R11 timing out) | - | - | kept | the game was changed, not the test; GitHub's browsers never showed it |
+| 13 | `dbe9822` a kerb walk keeps 12 m from both ends of its road. A walk ran to the end of its edge, which is the middle of the road that crosses it, and the walker looked only before it crossed its own street | the old trip script (5 s a call): before 1 trip of 7 ended early (a star after 180 s, the car gone at 1069 s); after, 2 trips of 6 with a star. P11 still passes | - | - | kept, not the cure | the first guess, made before anything had recorded the fault. It removed one real way to be knocked down and left the fault where it was |
+| 14 | `test/batam_trips.py`: the trip many times with a recorder (a look every quarter of a game second, the last 10 s printed for a crime of a point or more, a knock of 20 health, or an early end; every vehicle and walker around the car in it) | 14 trips, traffic on, the build of round 13: 2 with a star, 1 of them ended in an arrest after 10.8 game min, 16 bumps that counted (0.3 points), 8 knocks of 5 health or more, 27.0 game min a trip | - | - | kept as a tool, not a gate | what it showed: (a) at 27.5 s on Jalan Engku Putri Utara a walker set off while the car was still coming round the corner 23 m away at 5 m/s, its line 20 m off the crossing, and the driver saw the walker only 2.7 m ahead: 1.6 points; (b) at 290 s a patrol car on a call turned across the lane 10 m ahead of the car at 14.8 m/s: 1.3 points and 14 health; (c) "car health -1" was never a wreck: with one star the patrol car stays behind, and the first time the car stood in traffic (646 s, Jalan Markisa) it was arrested |
+| 15 | `dbe9822` three more changes, Batam only: the walker's look counts a car under 9 m/s that is near (12 m plus half the way it goes in the crossing time, 45 m at most) and not driving away; the driver of the checks looks where walkers and crossing cars are going (`bDriverSees`: where each will be when the car is level with it), not only at a box in front of the bonnet; a patrol car that is not after the player gives way to the player's car when it can still stop 3.5 m short of its line (`bGiveWay`) | the same 14 trips: 0 with a star, 0 arrests, 14 arrived, 3 bumps that counted, 1 knock, 27.3 game min a trip. Pass line `test/batam.py` (seed 832383): 5 of 6 and one not run, health 100, "wanted stars on the way: none". Police 13 of 13, physics 11 of 11, jobs 7 of 7, look 7 of 7, map 12 of 12, each run alone | - | - | kept | 0 of 14 after 2 of 14 is a real difference and not a proof: with a true rate of 1 in 14 a run of 14 clean trips still happens about one time in three. No gate of its own for the three rules: the evidence is the recorder |
+| 16 | `44fa093` `test/batam.py`: the line of check 3 ends with the wanted stars on the way (none, or up to N and the game minute of the first) | compiles, read in the run above | - | - | kept | the gate is unchanged. A drive that failed with "car health -1" had been arrested and the line did not say so |
+| 17 | `test/batam_trips.py` records more: how long the car stood, a block for a trip that ran out of time, "traffic:" notes for a knock between two of the traffic within 150 m (who, how far, crossing or the same way), knocks a trip. The trip limit 30 -> 45 game min | 59 trips in all on the build of `44fa093` (14 + 18 + 15 + 12): 0 stars, 0 arrests. 2 of the 18 ran past the old 30 min limit (30.2 min); with 45 min the 51 later trips took 26.4 to 29.2 min, none out of time | - | - | kept as a tool | the two long trips are probably just slow ones; that is not proven, their cause was not recorded |
+| 18 | the 55-health blast of round 14 explained by the new notes: a taxi of the traffic hit a motorbike crossing 27 m ahead of the car, the bike (45 health) burned 3.6 s and blew up 2.6 m beside the passing car | read in the recorder's log | - | - | no change of its own | the cause is the traffic running into itself: rounds 19 and 20 |
+| 19 | baseline for the traffic, 12 trips on `44fa093`: within 150 m of the car 7.08 knocks a trip among the traffic (85), 42 of them from crossing (3.5 a trip), 23 the same way, 16 with nothing on wheels near, 29 hard ones (15 health or more), 3 wrecks (rider down, fire, blast), 91.6 health lost a trip, 27.39 game min a trip, longest stand 8.3 s. Then the first give-way rule (`bYield` in `src/03j-batam-police.js`: margin 0.8 m, a driver braked for a third one while it stood across the player's lane) | 10 trips: knocks 2.9 a trip, from crossing 1, hard 0, wrecks 0; but 5 bumps that counted and 4 times the car ran into a driver standing across its lane (3 in one trip, car health 86) | - | - | not kept as it was | it cured the traffic and made it worse for the player |
+| 20 | the rule as it is: about to cross another's line and able to stop short -> wait 2 m from its side; already in the player's line -> no cap, clear it; order: your car, a siren, the bigger road, who turns waits, a tie by the road side; after 7 s of standing it goes for 4 s (never against the player's car). `bLaneFollow` notes the bend of the lane ahead (`a.bend`) | 14 trips: 14 arrived, 0 stars, knocks 2.71 a trip (38), from crossing 3 (0.21 a trip), same way 16, other way 5, nothing near 12, hard 3, wrecks 0, health lost 23.5 a trip, 27.04 game min a trip (longest 27.7), longest stand 17 s (one queue), 3 bumps that counted, 2 knocks against the car itself, lowest car health 91 | - | - | kept | 12 against 14 trips: the drop in crossing knocks (42 -> 3) is large, the rest is within what so few trips can show. Counted bumps are unchanged (about 0.2 a trip before and after) |
+| 21 | gate P14 in `test/batam_police.py`: a staged T junction (node 18931, Jalan Sanggam Bertuah, class 3, with a class 7 side road, 719 m from the start); a rider at 14 m/s from 55 m on the main road, a van at 8 m/s from 14 to 38 m on the side road, 20 crossings. The line: 0 hits, all through in 25 s, the rider held up no more than 0.5 s, the van slows in at least 4 | the build of `44fa093`: 0 hits, the van went first in 6, the rider was held up in 5 (7.55 to 10.45 s against 6.85 s alone), the van slowed 0 times: FAIL. The new build: 0 hits, rider held up in 0 of 20, the van slowed in 8 and stood 2.4 s at most, nearest 3.8 m: PASS. Police 14 of 14 | - | - | kept | the gate was tried on the old build first, so it is known to fail where the rule is missing. It is one junction and one pair of vehicles |
+| 22 | `cad868b` `test/batam_resume.py`: stdout and stderr replace what they cannot encode. Run alone and piped through PowerShell (cp1252), the suite said 11 of 14: the line of R7 holds the account button's text ("name" and a tick), the print raised UnicodeEncodeError and R7 to R10 were counted as stopped | the same command again: 14 of 14 | - | - | kept | the game was right and the harness was wrong; no gate is changed. Earlier 14 of 14 runs had gone to a UTF-8 console |
+| 23 | what the rule costs, measured after GitHub's pass-line job failed check 4 twice: `NEON.batam.police.run` steps the game with no drawing; 600 steps, the best of four, five rounds, this build and the one of `44fa093` in turn (26 driven vehicles of 35) | a game step takes 0.197 ms with the rule and 0.147 ms without: 0.05 ms more (a third of the step, under 1% of a 7 ms frame at 140 frames a second). Frames a second here, cap off, eight pairs: 110 to 260 against 18 to 225, which says nothing: this computer was busy | - | - | kept, cost stated | 0.05 ms cannot make 129 against 146; it is still a cost, each driver looks at every other within 90 m every step, and a slow phone pays more of it |
+
+Local on the last build (2,983,570 bytes, with the traffic's rule), each suite alone: police 14 of 14, physics 11 of 11, jobs 7 of 7, look 7 of 7, map 12 of 12, resume 14 of 14, and the pass line of `test/batam.py` (seed 842811): 5 of 6 and one not run. 1) 200 of 200 road points within 15 m, the worst 0.93 m; 2) every landmark within 14.8 m; 3) ferry terminal to the Barelang bridge 20.7 km in 27.6 minutes of the game, arrived 21 m from the bridge, car health 100, wanted stars on the way: none; 4) 143 frames a second on the emulated phone against 138 for `main` (f8a45b5), on a busy computer; 6) network off: 0 requests, 0 errors; 5) not run (the judge was not called in this run; when it was tried earlier it gave no answer in 15 minutes).
+GitHub: run 48302755384 on `e94610e` ended in success: 26 jobs green and the 5 comparison jobs against v2.1.0 red, as they are meant to be; police 13 of 13 there; the batam job's first attempt was 3 of 6 (seed 819904, an arrest on the way, before round 15), its second 5 of 6 with 256 against 245 frames a second. Live-app run 48303464081 success. Run 48347193913 on `44fa093` was not finished by GitHub in two attempts: its hosted runners were "not acquired", and the jobs batam (this commit), batam police, batam map, batam resume, city, gates and touch were cancelled before they started; build, batam jobs, batam look, batam physics and the slow-computer jobs were green. Live-app run 48347899892 success. Run 48388566620 on `cad868b` (this run's code), first attempt, 66 minutes because GitHub handed its runners out a few at a time: all seven Batam jobs green. Batam police 14 of 14 on its first try (P14 as here: 20 crossings, 0 hits, the rider held up in 0, the van slowed in 8); map, resume, jobs, look and physics green. The pass-line job passed on its third try: check 4 (frame rate) failed twice, 129 against 146 and 132 against 139 frames a second (single runs from 109 to 170, `main`'s from 92 to 148), then passed with 149 against 99; checks 1, 2, 3 and 6 passed all three times (the drive: 26.4, 26.9 and 30.2 game minutes, health 100). GitHub cancelled seven city jobs before they started ("not acquired by Runner of type hosted": havoc, gates, touch, radio, harbor, thrill, city) and the live-app job. Those seven suites were therefore run here on this build, each alone: gates 10 of 10, city 55 of 55, touch 10 of 10, havoc 47 of 47, radio 14 of 14, harbor passed, thrill 34 of 34. Live-app run 48388938225: success on its second attempt (the first was cancelled unstarted). The cancelled jobs were started again on GitHub; they had not finished when this was written.
+
+## The judgement again (the builder's own)
+
+| part | run 18 | run 19 |
+|---|---|---|
+| police and wanted level on Batam | 0% | about 10%: stars, patrol cars that come over the real roads, a helicopter at four stars, arrest at a real station, hospital, getaway pay. GTA has search areas, roadblocks, officers on foot who chase, many kinds of unit, and cars that drive like people |
+| overall | about 5% | about 5 to 6% |
+
+## Honest limits (run 19)
+
+- Nobody has played a chase on Batam: every number comes from a scripted driver in a headless browser. Not
+  seen on Juwen's own computer or phone.
+- Check 5 of the pass line (a separate judge, ten unlabelled pictures) is still not run. It was tried on this
+  computer: the judge (the OpenCode command line with the ten pictures) gave no answer in 15 minutes.
+- The extract has six police stations for the whole island; a release can be kilometres from the arrest
+  (4.4 km in the test).
+- The city's rule is kept that at two stars officers shoot at a car slower than 8 m/s and arrest one that
+  hardly moves beside a cruiser. On Batam's bends and in its traffic that is harsh: a law-abiding scripted
+  driver with the traffic on was shot or arrested after 16 to 17 s, 4 times of 4. P7 therefore runs with the
+  traffic off and the car made whole every second, and says so in its line.
+- Over the run about 1 chase in 16 to 30 ended in an arrest of the crawling test driver; in the last 36 none
+  did, which is too few to call it gone.
+- Cruisers do not brake for walkers (they knocked one down in 5 of 25 chases), and a walker who runs from
+  them can run into the player's way, which can bring a third star.
+- Cruisers brake at the city's 30 m/s2, harder than any car of the Batam model.
+- The cruiser gap, bump and kerb rules are Batam only; the city's police are as they were.
+- The pass-line drive (check 3, traffic on) failed about 1 time in 7 once the police were there, and GitHub's
+  job hid it: it retries, and passed on its second attempt (the first: 3 of 6, "did NOT arrive ... car health
+  -1"). After rounds 13 to 15 the recorder has 73 trips with no star (59 before the traffic's rule, 14 with it).
+  That makes a rate of 1 in 7 very unlikely and does not rule out 1 in 50. On GitHub the drive itself (check 3) passed in all three attempts of run 48388566620; the job needed three because of check 4.
+- Between two calls of a test into the page the game runs on with nobody at the wheel (the keys are let go):
+  220 to 350 m of a 20.7 km trip with 10 s a call. A run with 0.5 s a call drove 3.3 km that way with no
+  crime, so it is not the cause found, but it is a flaw of the harness and it is still there.
+- A one-star patrol car that keeps the car in sight never gives up, and beside it a car that stands in
+  traffic is arrested. A real player who knocks a walker down in town has that tail until he loses it.
+- The 55 health lost in a quarter of a second (round 14) is explained: a taxi of the traffic hit a crossing
+  motorbike 27 m ahead, the bike burned 3.6 s and blew up 2.6 m beside the passing car. With the traffic's
+  rule there was no wreck in 14 trips; a wreck that does happen still blows up beside whoever passes, and
+  the driver of the checks drives past a burning bike and over a rider who is down.
+- The traffic's give-way rule works on straight lines from where each vehicle is heading now. On a bend the
+  line is wrong, and a roundabout or a shallow merge has no rule at all.
+- Knocks between two going the same way are untouched: 16 in 14 trips (23 in 12 before). 12 knocks were
+  recorded with nothing on wheels within 9 m; what those are is not known.
+- P14 is one T junction with one van and one motorbike. Nothing gates a roundabout, a bend or a queue.
+- The longest the car stood rose from 8.3 s to 17 s (one queue in 14 trips). Bumps that count against the
+  player are unchanged, about 0.2 a trip.
+- 12 trips before and 14 after are few. The drop in crossing knocks (42 to 3) is large enough to believe;
+  the other differences are not.
+- Two of 18 trips ran past the old limit of 30 game minutes (30.2 min). 51 later trips took 26.4 to 29.2
+  minutes. Probably two slow trips; their cause was not recorded.
+- Check 4 of the pass line (frame rate against `main`) failed on GitHub in two attempts of three on this
+  build (129 against 146, 132 against 139, then 149 against 99), and the job's retry hides that. Three runs
+  of 3 s on a shared runner spread from 109 to 170, and Batam has no margin over `main` to lose. The rule
+  costs 0.05 ms a game step on this computer (0.147 -> 0.197 ms), under 1% of a frame, so it is not the
+  cause of a tenth; it is not free either, and it was not measured on a phone.
+- Hospitals are checked against the game's own list of places, not against a second read of OpenStreetMap.
+- The local computer was busy with other work; local frame rates are not to be trusted, GitHub's are.
+- The four-second rule of `sw.js` was measured in one set-up on one computer (a local server whose socket stays
+  open). It has not been tried on a phone with a weak signal, and it is not on the released address until this
+  branch is merged; the preview address has it.
+
+## Handoff (run 19)
+
+The order that would move it most towards GTA, largest first:
+
+1. Shophouse rows with real fronts: signs, a covered walkway, kerbs and pavements along the roads.
+2. People with a shape who walk the pavements.
+3. Missions with characters on Batam.
+4. Police and traffic that fit the island: a one-star tail that gives up, cruisers that brake for walkers, a
+   search area in place of the city's shoot-below-8-m/s rule, roadblocks on the bridges; traffic that keeps
+   its distance going the same way and has a rule for roundabouts and bends. And a driver for the checks
+   that stays at the wheel between two calls and keeps clear of a burning wreck.
+5. Authored models for the eight landmarks. They would not fit one offline file; that is his decision.
+
+---
+
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
 
 One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at
