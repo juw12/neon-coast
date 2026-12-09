@@ -494,9 +494,12 @@ if (BATAM) {
   // what the checks read and do
   BT.phys = {
     cfg: B_PHYS, specs: B_SPECS, tyre: B_TYRE, g: B_G, core: bPhysCore, fresh: bPhysNew, steerMax: bSteerMax,
-    // take every other vehicle and everybody on foot off the map
+    // take every other vehicle and everybody on foot off the map, and keep it so. (Until the police came to this map
+    // walkers kept joining near houses; a car under test ran one down, which now brings a star and a patrol car
+    // onto the ground the car is measured on.)
     clear() {
       bTraffic.on = false;
+      bTraffic.people = false;
       for (const v of vehicles.slice()) {
         if (v !== player.car) removeVehicle(v);
       }

@@ -211,7 +211,10 @@ function bChaseFollow(v) {
 // second of two ran into the back of the first at 15 to 20 m/s and shoved it into the player, or was knocked
 // senseless and rolled on into him (measured at two stars, the traffic off: 3 chases of 12, 3.1 to 9.9 damage "from
 // ramming" where the rule is that two stars do not ram). The one further from the player gives way: it comes up to
-// the one in front no faster than that one drives, and stays B_COP_GAP m behind it.
+// the one in front no faster than it could stop behind it if that one braked with all it has, and stays B_COP_GAP m
+// behind it. (The first form of the rule took the pace of the one in front as it was: when that one braked at its
+// 30 m/s2 for a player's car that crawled round a bend, the one behind was 12 m back at 28 m/s, hit it at 15 and
+// shoved it into the player. Measured: 1 chase of 30.)
 const B_COP_GAP = 7;           // m between the centres of two cruisers, one behind the other (a cruiser is 4.6 m long)
 const B_COP_LANE = 2.6;        // m to the side within which the one in front is in the way (a cruiser is 2 m wide)
 const B_COP_BRAKE = 15;        // m/s2 of the 30 its brakes can do: what it plans with
@@ -228,7 +231,8 @@ function bCopGap(v, want) {
     if (ahead <= 0 || ahead > 80 || Math.abs(dz * fx - dx * fz) > B_COP_LANE) continue;
     if (dist2(u.x, u.z, px, pz) >= mine) continue;               // the nearer one goes first
     const pace = Math.max(0, u.vx * fx + u.vz * fz);
-    want = Math.min(want, pace + Math.sqrt(2 * B_COP_BRAKE * Math.max(0, ahead - B_COP_GAP)));
+    // its own way to a stop at B_COP_BRAKE is no longer than the gap and the way the one in front needs at full brakes
+    want = Math.min(want, Math.sqrt(pace * pace * B_COP_BRAKE / u.t.brake + 2 * B_COP_BRAKE * Math.max(0, ahead - B_COP_GAP)));
   }
   return want;
 }
