@@ -1753,3 +1753,65 @@ check at `e4790c3`. Nothing is merged; the released address serves the city only
 6. The pass line's check 5 (ten screenshots to a judge with no labels) has never been run.
 7. `origin/agent/batam-look` and pull request 25 are another chat's and sit on an older head of this
    branch; they need a rebase on `e004b94` or later.
+
+---
+
+# Run 17 (2026-12-09, "next u do for me all how about that", carried on)
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23). What run 16's handoff left that
+does not need a person: items 1, 2, 4 and the slow-computer half of 5.
+
+## Run queue
+
+1. The older suites on run 16's bytes (handoff 1).
+2. Why attempts of the resume suite stop (handoff 4).
+3. The merge with `main` and its Pro line (handoff 2).
+4. `thrill` on the slow computer, red since before run 15 (handoff 5 names `havoc`; both were open).
+5. Docs, pull request 23.
+
+## Assumptions
+
+- Assumed: the Pro pass is wanted where the game is released, and the "one offline file that asks the
+  network for nothing" rule of the first order stands. Both hold if the page adds the script only at
+  `https://juw12.github.io`. The other way round (the rule given up) was not taken.
+- Assumed: merging `main` into this branch is mine to do; merging this branch into `main` is not (hone:
+  never the default branch).
+- Assumed: a check that times by a stopwatch slower than the game's clock is a fault of the check. Its
+  expected sum ($60) is unchanged.
+
+## Rounds (run 17)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | run 16's head `2d1a40f`, game of `e004b94` (2,849,843 bytes) | full run 48213621204: 23 of 29; red: 4 of v2.1.0 (not required), `thrill` slow 33 of 34 three times, **resume stopped three times of three (13, 13, 11 of 14)** | 7.0 (council of run 15) | - | baseline | the pull request's own run 48213040413 tested the merge with `main`: check 6 "1 requests outside the file" (`pro.js`), build job red on a lone LF |
+| 1 | `aef625f`, `29cf978` a stopped page says its calls, its answers, its reloads and the keys it holds; `240b8d6` every device a browser with a profile on the disk | resume alone 14 of 14 on the first attempt (run 48220976164) | not judged | - | yes | first theory (a page on its way out locks itself out on a 409) was wrong: no 409, no logout; the page held one key, the suite's own. No game code was changed for the wrong theory |
+| 2 | `2def899` `main` merged; the page adds `pro.js` only at `https://juw12.github.io`; `test/pro_line.mjs` in the build job | pro line 9 of 9 (6 of 9 on `main`'s file); full run 48222862137: every required job green, 23 of 29; pass line 5 of 6 on attempt 2 (check 4: 114 against 124 failed, then 142 against 116), check 6: 0 requests; resume 14 of 14 on the first attempt; live check 9 of 9 on the new bytes (run 48223194383) | not judged | - | yes | game 2,850,271 bytes; preview redeployed, the same byte for byte |
+| 3 | `f808585` `test/thrill.py`: the getaway check times the cruiser by the game's clock | `thrill` 34 of 34 on the first attempt on the slow computer, on the Mac and for v2.1.0 (run 48224330397, those three jobs; the rest of that run was cancelled as a repeat) | not judged | - | yes | measured cause: 13 s of hiding read 11.70 to 12.19 s on the check's stopwatch; the game paid by its rule |
+
+Not judged: as in run 16, no council at hand; nothing a judge scores was changed (one script line of the
+page, checks, docs).
+
+stop: after round 3 (2026-12-09). Queue items 1 to 5 done. Best score still run 15's 7.0. Gates: every
+required job green on the merged commit.
+
+## Handoff
+
+State: branch `agent/batam-map` with `main` merged in, draft pull request 23, game 2,850,271 bytes, live
+at the preview address. Nothing is merged into `main`; the released address serves the city only.
+
+1. Juwen on his own phone and PC: <https://neon-coast-batam.pages.dev/>, install, play, pause, come back,
+   sign in on the other. The browser's own offer to install has still never been seen.
+2. Merge and release are his: mark pull request 23 ready and merge. After it the released address has to
+   serve Batam, and a browser has to see the Pro link there once (no check has opened that address with
+   this build).
+3. The pass line's check 5 (ten screenshots to a judge with no labels) has never been run.
+4. Check 4 (frame rate against `main`) failed 2 of 8 measurements on this branch, on medians of three
+   whose single runs lie 73 to 159 fps apart on one Mac. It says little as it is; more runs a median, or
+   a Mac that is not shared, would be the fix, not a lower limit.
+5. `havoc` on the slow computer: 46 of 47, the car keeps 0.95 of its speed where more than 0.96 is asked.
+   Likely the same kind of thing as `thrill` (the check reads the speed one frame after the hit, a frame
+   there is up to six steps of coasting); not measured.
+6. The resume suite passed twice with profiles on the disk. If it stops again, the log says what the page
+   held.
+7. `origin/agent/batam-look` and pull request 25 are another chat's; they need a rebase on `2def899` or
+   later.

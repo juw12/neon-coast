@@ -156,7 +156,8 @@ cash.
 - The server is a Cloudflare Worker on the free plan (`server/`,
   <https://neon-coast-sync.juwenmondial.workers.dev>). Limits: 1,500 saves a day for an account, 200,000
   characters a save, 5 new accounts an hour from one address, 10 tries at a password in 15 minutes.
-- Without an account the game is what it was: one file, offline, and it asks the network for nothing.
+- Without an account the game is what it was: one file, offline, and it asks the network for nothing
+  (at the released address alone the page also loads the Pro pass of juw12.github.io, see the limits).
 - With no network a signed-in game says so, plays from the save on the device and sends it later. A
   server that does not answer is given up after 9 s.
 
@@ -167,13 +168,30 @@ before the browser, `server/test_server.mjs` 23 of 23 and `test/account_logic.mj
 Run 16 (`e004b94`, run 48211045437): **14 of 14 on the first attempt** (R12 to R14 new), after
 `server/test_server.mjs` 31 of 31 and `test/account_logic.mjs` 36 of 36. The run before it (48207425930,
 `88790da`) needed three attempts: 13 of 14 (a tap that waited 30 s after a reload), 11 of 14 (the account
-not asked within 30 s after a reload), 14 of 14. Why those two stopped is not known. Since then a stop
-prints what each open page showed and closes the pages it left running, and a request's nine seconds no
-longer end while the page itself stood still; one clean attempt does not show that either was the cause.
+not asked within 30 s after a reload), 14 of 14. Since then a stop prints what each open page showed and
+closes the pages it left running, and a request's nine seconds no longer end while the page itself stood
+still.
+
+Why they stopped (run 17). On GitHub's Macs 6 of 11 attempts stopped, always at one of the same two
+reloads (the phone's in R10, the PC's in R12); in the full run 48213621204 all three attempts did (13, 13
+and 11 of 14). In run 48218784735 a stopped page said what it held: one key, the one the suite itself
+writes on every load. The account was gone, and so was the game's own save, written 8 s before; the page
+had asked the server nothing in between, nothing had signed it out, the browser had refused no key, and no
+line of the game removes that save. The browser had handed the reloaded page an empty store. Each device
+of the suite was a private window of one browser, which keeps what a page stores in memory only. A known
+Chromium fault reads like it (issue 329953477, private-window data cleared while tabs are open); that it
+is this one is not proven. The suite now gives each device a browser with a profile of its own on the
+disk, as a person's browser has (`NEON_PRIVATE=1` runs the old way); no check or limit changed. With it:
+**14 of 14 on the first attempt**, alone (run 48220976164) and in the full run of the merged commit
+(48222862137), where the old way had stopped three times of three. Two runs do not show the stops are
+gone for good. On a computer without a graphics card the suite still fails for its slowness (Ubuntu, run
+48217522780: 11 of 14 twice, R2, R9 and R10, then out of its hour).
 
 `test/live_app.py` (L1 to L9) is the same idea where it is live: the preview address and the sync server
 on the internet, in real Chrome and in WebKit 27.2 (Safari's engine, Playwright's build on a GitHub Mac),
-with an account that is made for the check and deleted by it. Run 48212389350 (`e4790c3`): **9 of 9**.
+with an account that is made for the check and deleted by it. Run 48212389350 (`e4790c3`): **9 of 9**,
+and again **9 of 9** on the build with `main` merged in (2,850,271 bytes, run 48223194383; the table is
+of the first of the two).
 
 | check | measured on the live address and server |
 | --- | --- |
@@ -241,19 +259,29 @@ What these numbers do not say:
 
 - Nobody has played, installed or signed in: not Juwen, not on a real phone. Every figure is a script in
   a headless Chrome on a GitHub Mac.
-- The older suites for this build, on GitHub's Macs (the game's bytes are those of `5cb2db5`), all passed:
-  the pass line 5 of 6 with check 5 not run as before (115 fps on the emulated phone against 109 for the
-  build before; opens with the network off, 0 requests; run 48117590359), place search 12 of 12, physics
-  11 of 11 (run 48120088666), paid runs 7 of 7 (run 48124949078), touch 10 of 10, and smoke, city, harbor,
-  pace, havoc, radio, thrill, chase and gates, each on the first attempt where a count is given (run
-  48105302100). That run took six tries over three and a half hours, because GitHub kept giving jobs up
-  for want of a Mac ("not acquired by Runner of type hosted"), and it still reads "cancelled": four jobs
-  of the old release (v2.1.0, there to compare with) were given up in the last try. The run is at
-  `6a9059c`; the commits after it change text only and start no suites, so the pull request's newest
-  commit shows no checks of its own.
-- `havoc` on the slow computer (not a required job) read 46 of 47 twice, three attempts each: a bin hit
-  at 15 m/s left the car 0.95 and 0.96 of its speed where the check asks for more than 0.96. On the Mac
-  the same suite passed. The city's code was not changed here; not looked into.
+- The older suites, on the commit with `main` merged in (`2def899`, 2,850,271 bytes), run 48222862137 on
+  GitHub's Macs: every required job green, 23 of 29 in all. The pass line 5 of 6 on its second attempt,
+  check 5 not run as before: 200 of 200 road points within 15 m (worst 0.89 m), every landmark within
+  25 m (worst 14.8 m), the drive arrived 21 m from the bridge after 20.7 km, 0 requests outside the file,
+  and check 4 at 142 fps on the emulated phone against 116 for `main`. In its first attempt check 4 read
+  114 against 124 and failed: of the eight times that check is written down for this branch it failed
+  two, and the single runs behind these two medians went from 73 to 159 fps on the same Mac. Resume 14
+  of 14, place search, physics, paid runs, touch, smoke, city, harbor, pace, havoc, radio, thrill, chase
+  and gates green. Red and not required: chase, gates, smoke and touch of the old release v2.1.0 (they
+  check what 2.2 added) and two suites on the slow computer, below.
+- `thrill` on the slow computer read 33 of 34 in runs 48059570669, 48213621204 and 48222862137, three
+  attempts each: "seen for only 4 s, the same getaway pays $60" was paid $70. Explained in run 17, and it
+  was the check, not the game: its stopwatch drops what a
+  frame takes over 0.1 s, while the game owes that time to the next frame. Without a graphics card the
+  stopwatch ran at 0.90 to 0.94 of the game's clock (the 13 s of hiding read 11.70 to 12.19 s), so the
+  cruiser ordered for 4.2 s stayed about 4.6 s and the game paid what its rule gives for that. The check
+  now times the cruiser by the game's clock, as `test/chase.py` does, with the same $60 expected: 34 of
+  34 on the first attempt on the slow computer, on the Mac and for v2.1.0 (run 48224330397; the hiding
+  reads 13.0 s on all three).
+- `havoc` on the slow computer (not a required job) read 46 of 47 again, three attempts: a bin hit at
+  15 m/s left the car 0.95 of its speed where the check asks for more than 0.96. On the Mac the same
+  suite passed. The check reads the speed one frame after the hit, and a frame there is up to six steps
+  of coasting; that this is the whole 0.01 is likely and not measured.
 - The browser's own offer to install was never seen: a browser without a window offers nothing, so L6
   makes the offer itself. WebKit here is Playwright's build on a Mac, not Safari on an iPhone.
 - Two devices: the same property or tune-up bought on both between two saves is paid twice. Two tabs of
@@ -262,11 +290,16 @@ What these numbers do not say:
   included. Turning the password into keys takes about twice as long as in run 15 (512 bits).
 - Run 16 was not scored by the council: the judges of run 15 were another chat's, and a score given by
   the builder is not one. The 7.0 above is run 15's.
-- The older suites were last run on the bytes of `5cb2db5` (run 15). For run 16's bytes see the pull
-  request's checks.
-- `main` has moved on by four commits that load `https://juw12.github.io/pro/pro.js` from the game. This
-  branch does not have them: with that line the file asks the network for something, which R1, L2 and the
-  pass line's check 6 count as a fault. Whether the Pro link belongs in the offline file is not decided.
+- A private window can hand a page an empty store after a reload (seen in the test rig, above). To a
+  person that would be the device's save and sign-in gone; with an account, signing in brings the save
+  back. Not seen in a browser with a profile.
+- The Pro pass. `main` loads `https://juw12.github.io/pro/pro.js` with a script tag at the end of the
+  game. A tag is fetched wherever the file is opened, so the merged file asked the network for something
+  (pass line check 6: 1 request outside the file, run 48213040413). `main` is merged in here, and the
+  page adds that script itself, only at `https://juw12.github.io`, where the game is released and where
+  the pass is kept; as a file or at any other address it asks for nothing. `test/pro_line.mjs`, in the
+  build job: 9 of 9 here, 6 of 9 on `main`'s file. No browser has opened the released address with this
+  build: that is after a merge. The preview address shows no Pro link.
 - The free plan of Cloudflare has daily limits; the worker also answers a page opened as a file (origin
   "null"), because that is how the one-file game is played.
 - No APK, no Windows program, no store. The released address still serves the city only.
