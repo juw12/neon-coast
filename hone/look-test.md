@@ -83,6 +83,19 @@ file both had changed). What changed in the look itself:
 - On the Batam map `startLook` builds the sky light and stops; `updateLook` renews it; the mirror in the
   road is not drawn (`renderFrame`). `LOOK.on` is true there unless `?look=0` or a coarse pointer.
 - `LOOK.read()` and `LOOK.kinds` are what `test/batam_look.py` reads.
+- The island's glass (`buildLookIsland`, `4178951`). The 123,585 buildings share two Lambert materials,
+  `buildingMat` and `shopMat`, so the whole island is two edits. `lookGlassMasks` draws where the glass is
+  (white panes on black, 512 for the windows, 1024 by 128 for the shop fronts, the mullion and the roller
+  shutter left black) and that goes in as `specularMap`. The mirror picture is the sky dome drawn into a 64
+  cube (`WebGLCubeRenderTarget`, `CubeCamera`) each time the clock has moved 0.2 h: three.js r149 gives a
+  Lambert material a mirror only from a real cube picture. `combine` is `MixOperation`, and `reflectivity`
+  is 0.72 times (1 - `nightAmount`), set in `updateLookIsland`, so after dark the lit rooms show as before.
+  `LOOK.read().glass` and `.mirror_share` are what K1, K2 and K4 read.
+- The island's ground (`lookGroundGrain`, `1e26e97`, softened in `172c20e`). A 256 sheet: red is grain,
+  green is patches, both average one half so the small copies seen far away are plain grey and the ground
+  there does not change. `bCutout` in `src/03e-batam-world.js` multiplies it into the near ground
+  (`vUv * 64` is 4 m, `vUv * 8` is 32 m; a chunk is 256 m) and leaves the far sheet alone. Its strength is
+  0.84 to 1.16 for the grain and 0.88 to 1.12 for the patches. `LOOK.read().grain` is what K1 and K2 read.
 
 Open from the first note, still open: the frame rate on the ASUS, people, a judge. Closed: the other kinds of
 car. The first note said run 48103651475 was not read: it belongs to pull request 25 and was not read here either.

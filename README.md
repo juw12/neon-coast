@@ -344,6 +344,11 @@ the parts of it that travel to the Batam map, and to every car:
   wheels, with glass, door seams, lamps, bumpers, mirrors and handles on it.
 - **On the island the sky is a light source**: paint, glass and chrome mirror a small copy of the sky that is
   made again as the clock moves. The paint is a clear-coated metal. The film grade lies over the picture.
+- **The glass of the island's buildings mirrors the sky by day**: windows and shop fronts are blue at noon
+  and orange at dusk. After dark the mirror fades out and the lit rooms show, as they did before.
+- **The ground near the car has grain**: the island's ground is painted at one dot a metre, which is a smear
+  beside a car. A sheet of grain that repeats every 4 m and patches that repeat every 32 m are multiplied
+  into it. Far away nothing changes.
 - **It is on when you open the Batam map.** `NeonCoast.html?look=0#batam` is the map without it. A phone (a
   finger for a pointer) does not get it. In the city it is still off unless the address has `?look=1`.
 - The city's beach fronts, the wet road and the two extra lamps are not on the island: its roads go over hills
@@ -352,6 +357,10 @@ the parts of it that travel to the Batam map, and to every car:
 ![The start of the Batam map without the look and with it](docs/batam-look-before-after.jpg)
 
 ![The other six kinds](docs/batam-look-cars.jpg)
+
+![The glass of the buildings before and after, morning to night](docs/batam-look-glass.jpg)
+
+![The ground before and after the grain](docs/batam-look-ground.jpg)
 
 **Checked** (`python test/batam_look.py`, K1 to K6, real Chrome on a GitHub Mac, run 48205839709 at `4e4e417`,
 first attempt): off with `?look=0` and on a phone; on with nothing in the address; seven shaped kinds of the
@@ -362,9 +371,26 @@ suites ran with the look on and are green at `4e4e417`: pass line (run 482056873
 place search (48205722159), paid runs (48205747148), resume (48205791502). The city's own look check
 (`test/look.py`) is 5/5 in both runs, with every car in traffic shaped now: 65 against 88 frames a second (74%).
 
+The glass (`4178951`) and the grain (`1e26e97`, made a quarter softer in `172c20e` after its first pictures read
+as static on pale paving) each went through the same six checks, first attempt every time: runs 48209287559
+and 48210426462 for the glass, 48212370346 and 48214335040 for the grain. K4 reads how much of a pane is
+mirror: 0.72 at noon and at six in the evening, 0 at midnight. The frame rate with the look on against off in
+those four runs: 0.69, 0.91, 0.85, 0.86. The spread is the GitHub Mac, not the game: the same build gave 0.69
+and 0.91. With the glass in, the other Batam suites are green at `4178951`: pass line (48211901004), physics
+(48211908967), place search (48211914628), resume (48211923343), paid runs (48211932612). At the head,
+`172c20e`, the build check (48214340388) and physics (48214345504) are green; the other four were not run
+again after the grain, which touches one material of the ground and nothing they read.
+
+The city's suites ran once, at `4e4e417` (run 48205858197): every job for this build is green except two on
+the slowed-down computer, havoc (a bin hit at 15 m/s keeps 0.95 to 0.96 of the speed, the line is more than
+0.96) and thrill (a getaway seen for 4 s paid $70, the check wants $60). The same two checks failed before
+this run at `9a9193d` (run 48063039901), with the look off. They are not fixed. The four jobs named v2.1.0
+in that run are the old release, not this build.
+
 **Not done, and not claimed.** People, the motorbike and everything that is not a car are as they were. The
-island's buildings, ground and roads are still flat colour with a texture: that is most of the picture and
-most of the distance to Tideworks. The frame rate on the ASUS (Arc 140V) is not measured: its processor was
+island's walls, roofs and trees are still flat colour, the trees are a few flat faces, and the ground is still
+painted at one dot a metre under its grain, so the edge between grass and paving is soft. No road on the
+island mirrors anything. That is most of the picture and most of the distance to Tideworks. The frame rate on the ASUS (Arc 140V) is not measured: its processor was
 at 100% and no browser was run on it. Nobody has scored this and nobody has played it. The shapes were drawn
 before any browser saw them with `python tools/look_cars_sheet.py` (node, numpy, matplotlib).
 
