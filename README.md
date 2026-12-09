@@ -507,7 +507,11 @@ Checked at round 6 (`4d51d3c`): build (run 48234743698), the six checks of the l
 
 Merged in afterwards from `agent/batam-map` (a second session's work of the same day): street lamps along
 the roads that light after dark, one tree in three in town a coconut palm, shophouse rows in twelve paints.
-The judge has not seen the picture with these in it: the scores above are of round 6 without them.
+With these in, the judge scored the picture 6.23 (6.65, 5.80) and called all 15 comparisons with round 6
+a tie: by day they neither help nor hurt. No night view of a lit street is among the judge's pictures.
+
+The last full run (48257043454 at `fe86460`, with the two havoc jobs again in 48262083669 at `1daa11b`
+after a mistake of mine in their test was put right): 20 of 20 jobs of this build green, the look 7 of 7.
 
 **Not done, and not claimed.** The picture scores about 6.3 of 10 under its own rubric, not 10. The judges
 ask for the same things every time: people with hands, faces and human proportions; seats and a wheel behind

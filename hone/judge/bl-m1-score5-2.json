@@ -1,0 +1,151 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "every car and the motorbike reads at a glance as its kind: a shaped body, round wheels with tyres and rims, glass, lamps, paint that shows the sky",
+        "C2": "glass reads as glass by day and as lit rooms at night, walls have light and shade down their height and where they meet the ground",
+        "C3": "the road reads as tarmac with crisp markings and an edge... trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour, shadows hold the things to the ground",
+        "C5": "a person is a stack of boxes (cylinders and prisms, lacking human proportions or readable clothes)"
+      },
+      "fixes": [
+        "Replace the blocky character model with one that has human proportions, rounded features, and readable clothing to meet C5 criterion 7.",
+        "Upgrade tree models from low-poly faceted shapes to more complex foliage that resembles shipped game assets.",
+        "Add authored details to building fronts (signs, awnings, varied neighbors) to reduce repetition and meet C2 criterion 10."
+      ],
+      "total": 6.8,
+      "seconds": 23.9
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 4.0,
+        "C3": 3.0,
+        "C4": 5.0,
+        "C5": 3.0
+      },
+      "evidence": {
+        "C1": "Cars are basic shaped boxes; wheels lack visible tyres/rims, no glass that reads as glass, no lamps, paint does not show the sky. Motorbike is a primitive shape.",
+        "C2": "Buildings are flat-colored boxes with repeating window pictures; no signs, awnings, doors, or depth behind glass. Some windows light up at night but fronts are not authored.",
+        "C3": "Ground is a smeared green texture, road is flat grey with basic markings, trees are simple cone/blob shapes with no trunk-and-crown detail. No kerbs, verges, or wet patches.",
+        "C4": "Noon, dusk and night are distinguishable by sky color and overall tint; some lit windows at night. But lighting reads as a global tint rather than postcard-grade light with glow, spill, and graded shadows.",
+        "C5": "Player and rider are stacks of boxes: blocky head, rectangular torso, stick-like limbs. No rounded head, no face, no hands, no convincing pose."
+      },
+      "fixes": [
+        "Author the building fronts: add signs, awnings, doors, and depth behind the glass so neighbours stop looking identical (C2, w=0.25).",
+        "Detail the vehicles: add glass that reads as glass, lamps, tyres with rims, and paint that reflects the sky so each kind (sedan, pickup, van, police, motorbike) reads at a glance (C1, w=0.20).",
+        "Replace the smeared ground and flat grey road with a tarmac surface, crisp markings, kerbs and verges, and give trees a trunk plus a crown with light and dark in the foliage (C3, w=0.25)."
+      ],
+      "total": 3.85,
+      "seconds": 15.9
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police and bike each read as their kind with rims, lamps, sky in paint; glass is opaque, no interiors, rider stiff.",
+        "C2": "Night shows lit rooms and walls shade downwards, but housing fronts are flat boxes with repeating dark rectangles; no signs, awnings or doors.",
+        "C3": "Tarmac mottle and crisp markings read well, but grass is flat noise, borders are hard, and tree crowns are single flat green blobs.",
+        "C4": "Noon, dusk and night each get a distinct grade; headlight pool at night, distance haze; noon grass and walls stay flat.",
+        "C5": "Rounded capped head, pink shirt and trousers read; arms are plain tubes, no hands or faces, rider's legs never bend."
+      },
+      "fixes": [
+        "Author the building fronts: add signs, awnings, doors and depth behind the glass; vary neighbouring houses so they stop reading as repeated boxes.",
+        "Give tree crowns internal light and shade and model kerbs and verges; replace the flat noisy grass with a surfaced, cleanly bordered ground.",
+        "Add interiors behind vehicle glass and reshape the rider so legs bend and he sits like a person; give people hands and faces."
+      ],
+      "total": 5.9,
+      "seconds": 227.5
+    }
+  },
+  "quorum": 3,
+  "council_score": 5.8,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 5.0,
+    "C3": 5.0,
+    "C4": 7.0,
+    "C5": 5.0
+  },
+  "criterion_spread": {
+    "C1": 3.0,
+    "C2": 3.0,
+    "C3": 4.0,
+    "C4": 2.0,
+    "C5": 3.0
+  },
+  "split_criteria": [
+    "C1",
+    "C2",
+    "C3",
+    "C5"
+  ],
+  "judge_total_range": [
+    3.85,
+    6.8
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace the blocky character model with one that has human proportions, rounded features, and readable clothing to meet C5 criterion 7."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Upgrade tree models from low-poly faceted shapes to more complex foliage that resembles shipped game assets."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add authored details to building fronts (signs, awnings, varied neighbors) to reduce repetition and meet C2 criterion 10."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Author the building fronts: add signs, awnings, doors, and depth behind the glass so neighbours stop looking identical (C2, w=0.25)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Detail the vehicles: add glass that reads as glass, lamps, tyres with rims, and paint that reflects the sky so each kind (sedan, pickup, van, police, motorbike) reads at a glance (C1, w=0.20)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the smeared ground and flat grey road with a tarmac surface, crisp markings, kerbs and verges, and give trees a trunk plus a crown with light and dark in the foliage (C3, w=0.25)."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts: add signs, awnings, doors and depth behind the glass; vary neighbouring houses so they stop reading as repeated boxes."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Give tree crowns internal light and shade and model kerbs and verges; replace the flat noisy grass with a surfaced, cleanly bordered ground."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Add interiors behind vehicle glass and reshape the rider so legs bend and he sits like a person; give people hands and faces."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

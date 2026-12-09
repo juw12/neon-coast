@@ -2065,3 +2065,39 @@ What would move the score, in the order the judges ask for it:
    under 0.6 is invisible.
 5. The frame rate on the ASUS when its processor is free: `NeonCoast.html#batam` against
    `NeonCoast.html?look=0#batam`.
+## After the loop: the merge, the last full run, the merged picture under the judge
+
+- **The merge.** The pull request could not start its checks: `agent/batam-map` had moved (the other session's
+  run 18: lamps, round trees, palms, shop paints, K7) and the two no longer merged. Merged in `fe86460`: its
+  lamps, palms and paints are in, the tree is round 6's (`bTree` to `bTreeLook`), its `bTreeRound` is kept and
+  not called. Pull request 26 is mergeable again.
+- **The last full run**, 48257043454 at `fe86460` (every job, on the pull request): of this build's 20 jobs,
+  18 green first time, among them the look 7/7 (K7: 180 lamps, 250 crowns, 129 palms around the start; none
+  with `?look=0`; lamp light 0 at noon, 0.5 at nine; frame rate on against off 0.89), the city's look 5/5,
+  physics, pass line, place search, paid runs, resume, and both thrill jobs (the slowed-down one too, which
+  paid $70 against $60 in earlier runs: it passed here, nothing was changed for it, so call it unsteady, not
+  fixed). The 2 that failed were both havoc jobs, and that was my own mistake.
+- **My mistake in `9508f74`.** The new reading of the bin hit declared `standing`, a name the page's tools
+  already use, so seven checks of `test/havoc.py` could not start ("Identifier 'standing' has already been
+  declared"). It was pushed with `[skip ci]` and havoc is only in the full run, so nothing ran it for three
+  commits. Renamed in `1daa11b`; all 16 scripts of `havoc.py` now pass `node --check` before the push. Run
+  48262083669 at `1daa11b` (the city suites): this build 13 of 13 green, havoc on the slowed-down computer
+  included, so the bin check that read 0.95 to 0.96 there passes on the hit's own cost. The game's code is the
+  same in `fe86460` and `1daa11b`.
+- **Counted together: 20 of 20 jobs of this build green** (18 in 48257043454, the 2 havoc jobs in
+  48262083669). The live app job is by hand only and was not run. The old release under today's checks fails
+  smoke, gates, chase and touch, as it did before; that says nothing about this build.
+- **The merged picture under the judge** (tag m1, pictures of run 48257043454): scored 6.65 and 5.80, mean
+  6.23, against round 6's 6.28. Pair against round 6: 15 ties of 15. The lamps and palms neither help nor hurt
+  in these views by day; no night view of a lit street is among them. In the second scoring one judge
+  (Pega-Thinking) gave the same pictures 3.85 where it had given 6.75 four minutes before. The file of the
+  first scoring was overwritten by the second (`bl-m1-score5-2.json` is the second); its row is below.
+
+| When | What | Score | Split | Judges |
+|------|------|-------|-------|--------|
+| 2026-12-09 15:46 | merged (1) | 6.65 | split: - | Pega-Vision=6.8, Pega-Thinking=6.75, GLM-5.3-Flash=6.15 |
+| 2026-12-09 15:50 | merged (2) | 5.8 | split: C1,C2,C3,C5 | Pega-Vision=6.8, Pega-Thinking=3.85, GLM-5.3-Flash=5.9 |
+
+stop: plateau. Shipped on the pull request: round 6 with the merge, 6.2 to 6.3 of 10 on every reading. Queue
+of this run: empty, except the frame rate on the ASUS (blocked: its processor) and the getaway check (unsteady,
+not touched).

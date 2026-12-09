@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the visual assets in both versions exhibit the same low-fidelity, primitive geometric style without distinguishing improvements in vehicle detail, lighting, or environmental modeling as defined by the rubric.",
+        "The text descriptions are identical, and the images show the same rendering quality and geometry, differing only in the color palette of the rider and motorcycle in the bottom panels. As there is no difference in visual fidelity or adherence to the rubric criteria, the versions are equal in quality."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same quality level across the visible criteria: box-like people, simple but recognizable motorbikes, and partially visible cars. The only differences are cosmetic color choices (red vs. white motorbike, purple vs. blue rider body), which do not meaningfully affect scoring against the rubric.",
+        "The two versions are visually nearly identical in the provided images, with only minor color differences on the rider's clothing/helmet and the motorbike's body color. Both show the same level of quality across all rubric criteria—simple boxy cars, readable motorbikes, basic people figures, flat ground, and uniform lighting."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Sheets are identical except the rider's bike and helmet colours; both read equally as motorbike and rider at the same fidelity. Version 2's stray pink edge shape is minor, so the difference is negligible.",
+        "Nearly identical sheets; V2 keeps the motorbike red in both parked and ridden shots, while V1's ridden bike is a different colour, a small consistency flaw. Otherwise quality is equivalent."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

@@ -112,3 +112,5 @@ car. The first note said run 48103651475 was not read: it belongs to pull reques
   score are in `hone/refine_log.md`, run 18.
 - The same pictures scored twice differ by up to 0.6: the score of a version is the mean of its scorings.
 - The view "wood" is the same spot as "trees" (the map has no wood there): fix before the next loop.
+- Merged with `agent/batam-map` in `fe86460` (lamps, palms, shop paints, K7). The look is 7 of 7 in run
+  48257043454; the merged picture scored 6.23 and tied round 6 in 15 of 15 comparisons.

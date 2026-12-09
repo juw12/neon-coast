@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions for both versions are identical, and the provided screenshots demonstrate equivalent graphical fidelity in buildings, ground, and lighting, differing only in vehicle paint colors.",
+        "Both versions provide identical text descriptions and screenshots that demonstrate the exact same asset fidelity, lighting, and geometry, differing only in the paint color of the vehicles which does not affect the rubric criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same scene with identical building geometry, road surfaces, lighting, and overall quality. The only visible difference is car color (red/white in V1 vs. dark blue/blue in V2), which is negligible against the rubric criteria. Both fall at similar low levels on all rubric dimensions—simple boxy vehicles, flat-colored buildings without authored fronts, flat grey roads, and basic lighting.",
+        "Both versions show essentially the same baseline quality: boxy cars with minimal detail, flat-colored buildings with simple windows, flat gray roads, and cone-shaped trees. Version 2 has slightly more color variety in vehicles (red sedan, red pickup, white van vs. all blue in Version 1), but neither reaches the rubric's higher tiers for any criterion, making the difference negligible."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are identical in scene, geometry, buildings, road, lighting and HUD, differing only in the cars' paint colour (red/white vs blue), and both paints equally show the sky with similar highlights, so no rubric criterion (C1–C5) separates them; the difference is negligible.",
+        "Both versions present the same sixteen-view sheet with identical geometry, buildings, road, sky and shadows; the only visible difference is the car paint colours (navy/blue versus maroon/white), and neither colouring makes the vehicles, buildings, ground or light read meaningfully better against C1–C5, so the difference is negligible."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}
