@@ -605,15 +605,21 @@ SOFTWARE.
         <button id="acc-recover" class="seg on hidden">Set the new password</button>
         <button id="acc-forgot" class="seg">Lost the password?</button>
       </div>
-      <p class="fine">No e-mail is asked, so nobody can send you a new password: a new account gets a recovery code instead. The password is not sent as typed. The saves lie readable on the server.</p>
+      <p class="fine">No e-mail is asked, so nobody can send you a new password: a new account gets a recovery code instead. The password is not sent as typed, and the saves are locked on this device before they are sent: the server cannot read them.</p>
     </div>
     <div id="acc-in" class="hidden">
-      <p>Signed in as <b id="acc-who"></b>. The save is sent when you pause or leave the game, and the newer one is fetched when the game opens.</p>
+      <p>Signed in as <b id="acc-who"></b>. The save is sent when you pause or leave the game, and the newer one is fetched when the game opens. Played on two devices at once? Both are kept.</p>
       <p id="acc-codebox" class="hidden">Recovery code: <b id="acc-codetext"></b><br>Write it down now. It is shown once and is the only way back in if the password is lost. <button id="acc-codeok" class="seg">I wrote it down</button></p>
       <div class="accrow">
         <button id="acc-sync" class="seg on">Sync now</button>
         <button id="acc-logout" class="seg">Sign out</button>
+        <button id="acc-password" class="seg">Change password…</button>
         <button id="acc-delete" class="seg">Delete account…</button>
+      </div>
+      <div class="accrow hidden" id="acc-passrow">
+        <input id="acc-oldpass" type="password" autocomplete="current-password" maxlength="200" placeholder="Password now" aria-label="The password of now">
+        <input id="acc-newpass" type="password" autocomplete="new-password" maxlength="200" placeholder="New password (8 or more)" aria-label="The new password">
+        <button id="acc-passgo" class="seg on">Change it; sign other devices out</button>
       </div>
       <div class="accrow hidden" id="acc-delrow">
         <input id="acc-delpass" type="password" autocomplete="current-password" maxlength="200" placeholder="Password, to delete" aria-label="Password, to delete the account">

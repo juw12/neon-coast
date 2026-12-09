@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 8791;
+const PORT = Number(process.env.NEON_PORT || 8791);  // another program may hold the port: NEON_PORT=8795 node test/account_logic.mjs
 const API = "http://127.0.0.1:" + PORT;
 const CODE = fs.readFileSync(path.join(ROOT, "src", "06-account.js"), "utf8");
 const results = [];
@@ -20,7 +20,7 @@ function check(name, pass, detail = "") {
 }
 
 // one browser on one device: its storage, the page's elements, the game's own names that part 6 uses
-function device(map, storage = {}, api = API) {
+function device(map, storage = {}, api = API, sent = null) {
   const elements = {};
   const element = (id) => {
     if (!elements[id]) {
@@ -49,7 +49,8 @@ function device(map, storage = {}, api = API) {
     const applySettings = function () {};
     const shown = { renders: 0 };
     ${CODE}
-    return { acc, meta: accMeta, save, shown, sign: accSign, pull: accPull, push: accPush, out: accOut, remove: accDelete,
+    return { acc, meta: accMeta, base: accBase, save, shown, sign: accSign, pull: accPull, push: accPush, out: accOut, remove: accDelete,
+      password: accPassword, derive: accDerive, open: accOpen, merge: accMerge,
       play(change) { state = 'play'; change(save); persist(); state = 'paused'; },
       write(change) { state = 'play'; change(save); persist(); },
       pause() { state = 'paused'; persist(); },
@@ -62,7 +63,9 @@ function device(map, storage = {}, api = API) {
     element, localStorage,
     { querySelectorAll: () => [], addEventListener() {}, hidden: false },
     { addEventListener() {}, NEON: {}, crypto: globalThis.crypto },
-    { platform: "check" }, map === "batam", { on: false }, saveKey, globalThis.crypto, globalThis.fetch,
+    { platform: "check" }, map === "batam", { on: false }, saveKey, globalThis.crypto,
+    // `sent`: everything this device says to the server, for the checks that look for what must never be said
+    sent ? (url, options) => { sent.push(String(url) + " " + String((options && options.body) || "")); return globalThis.fetch(url, options); } : globalThis.fetch,
     (fn, wait) => { fakeTimers.push({ fn, wait }); return fakeTimers.length; }, () => {},
   );
   page.storage = storage;
@@ -137,7 +140,9 @@ try {
   check("played on the phone, fetched on the PC: cash and the new spot", pc.save.money === 500 && pc.save.bAt.x === 4321 && pc.save.quality === 1,
     `money ${pc.save.money}, x ${pc.save.bAt.x}, quality ${pc.save.quality}`);
 
-  // 5. both changed: the PC played without a network after the phone had saved once more
+  // 5. both changed: the PC played without a network after the phone had saved once more.
+  // Until run 16 the newer save won whole here and the phone's $20 were lost ($610 expected). The rule was
+  // changed on purpose: both are kept, $500 + $20 on the phone + $110 on the PC = $630.
   phone.play((save) => { save.money = 520; });
   await phone.push();
   await new Promise((resolve) => setTimeout(resolve, 15));
@@ -146,8 +151,9 @@ try {
   await pc.push();
   phone.title();
   await phone.pull();
-  check("two devices changed: the save is refused once, the newer one wins whole and reaches the other device",
-    pc.acc.version === versionBefore + 2 && phone.save.money === 610, `version ${versionBefore} to ${pc.acc.version}, phone money ${phone.save.money}`);
+  check("two devices changed: the save is refused once, what both earned is kept and reaches the other device",
+    pc.acc.version === versionBefore + 2 && pc.save.money === 630 && phone.save.money === 630 && pc.acc.merged === 1,
+    `version ${versionBefore} to ${pc.acc.version}, PC money ${pc.save.money}, phone money ${phone.save.money}, merges on the PC ${pc.acc.merged}`);
 
   // 6. a setting tapped on a fresh device's title screen does not make that device the newer one
   const tablet = device("batam");
@@ -244,6 +250,190 @@ try {
   await gone.sign("login");
   check("deleting the account needs the password and removes the sign-in; the save on the device stays",
     phone.acc.token === "" && phone.save.money === 660 && gone.acc.token === "", gone.said());
+
+  // ---------- run 16: saves the server cannot read, two devices at once, a new password ----------
+  const raw = async (method, route, token, body) => {
+    const answer = await fetch(API + route, {
+      method, headers: Object.assign(body ? { "Content-Type": "application/json" } : {}, token ? { Authorization: "Bearer " + token } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: answer.status, data: await answer.json().catch(() => ({})) };
+  };
+  const NAME2 = "pair-" + Date.now().toString(36);
+  const PASS2 = "two devices 2026";
+  const HOME = { x: 100, z: 200, h: 0.5, ride: "bike", paint: "#c8102e", tod: 9.5, to: null, road: "Jalan Engku Putri", at: 1 };
+
+  // 15. what is sent and what the server holds
+  const said = [];
+  const one = device("batam", {}, API, said);
+  one.play((save) => { save.money = 1000; save.bJobs = 4; save.bEarned = 800; save.bAt = HOME; save.bWent = [["mall", "Kepri Arcade", 10, 20]]; });
+  one.title();
+  one.fill(NAME2, PASS2);
+  await one.sign("signup");
+  const code2 = one.acc.code;
+  const held = await raw("GET", "/v1/state", one.acc.token);
+  const everything = said.join("\n") + JSON.stringify(held.data);
+  const secrets = { "the password": PASS2, "the recovery code": code2, "the code without its dashes": code2.replace(/-/g, ""), "the key of the saves": one.acc.key,
+    "the road": "Jalan Engku Putri", "the word money": '"money"', "the place": "Kepri Arcade" };
+  const found = Object.keys(secrets).filter((what) => everything.includes(secrets[what]));
+  let readable = true;
+  try { JSON.parse(held.data.blob); } catch (err) { readable = false; }
+  const opened = await one.open(held.data);
+  check("the save is locked before it is sent: nothing said to the server and nothing it holds shows the password, the recovery code, the key, the cash or a road",
+    said.length >= 3 && found.length === 0 && held.data.enc === "e2e1" && readable === false && /^[A-Za-z0-9_-]{60,}$/.test(held.data.blob) && one.acc.key.length === 43
+    && opened && opened.batam.money === 1000 && opened.batam.bAt.road === "Jalan Engku Putri",
+    `${said.length} requests, found in them or on the server: ${found.join(", ") || "none"}; kind ${held.data.enc}, ${held.data.blob.length} characters; opened on the device: $${opened && opened.batam.money}`);
+
+  // 16. two devices play at the same time, neither knows of the other
+  const two = device("batam");
+  two.fill(NAME2, PASS2);
+  await two.sign("login");
+  one.play((save) => { save.money += 120; save.bJobs += 2; save.bEarned += 120; save.bAt = Object.assign({}, HOME, { x: 900, road: "Jalan Ahmad Yani" }); save.bWent = [["port", "Batu Ampar", 30, 40]].concat(save.bWent); });
+  two.play((save) => { save.money += 75; save.bJobs += 1; save.bEarned += 75; save.bAt = Object.assign({}, HOME, { x: -700, road: "Jalan Sudirman" }); save.bWent = [["food", "Kedai Selat", 50, 60]].concat(save.bWent); });
+  await one.push();
+  await two.push();                       // refused once: the two are put together on this device, which is being played
+  one.title();
+  await one.pull();
+  const went = (page) => (page.save.bWent || []).map((place) => place[1]).join(" > ");
+  check("two devices played at once: the cash, the runs and the places of both are kept on both; the device being played keeps its own spot",
+    two.save.money === 1195 && two.save.bJobs === 7 && two.save.bEarned === 995 && two.save.bAt.x === -700 && two.acc.merged === 1
+    && went(two) === "Kedai Selat > Batu Ampar > Kepri Arcade" && went(one) === went(two)
+    && one.save.money === 1195 && one.save.bJobs === 7 && one.save.bEarned === 995 && one.save.bAt.x === -700 && one.acc.version === two.acc.version,
+    `$1000 + $120 + $75: the second device $${two.save.money}, the first $${one.save.money}; runs 4 + 2 + 1: ${two.save.bJobs} and ${one.save.bJobs}; places ${went(two)}; spot x ${two.save.bAt.x} and ${one.save.bAt.x}; merges ${two.acc.merged}`);
+
+  // 17. the other device's play arrives in the middle of a game: it is added, nothing is moved under the player
+  one.play((save) => { save.money += 40; save.bJobs += 1; });
+  await one.push();
+  two.write((save) => { save.money -= 500; save.bAt = Object.assign({}, HOME, { x: -650 }); });      // still driving
+  await two.pull();
+  check("a save of the other device that arrives while this one is driving is added to it: cash of both, the spot stays",
+    two.save.money === 735 && two.save.bJobs === 8 && two.save.bAt.x === -650 && two.acc.merged === 2,
+    `$1195 + $40 there - $500 here = $${two.save.money}, runs ${two.save.bJobs}, spot x ${two.save.bAt.x}`);
+  two.pause();
+  await two.push();
+  one.title();
+  await one.pull();
+  const adoptedThen = one.acc.adopted;
+  const mergedThen = one.acc.merged;
+  two.play((save) => { save.money += 5; });
+  await two.push();
+  await one.pull();
+  check("when only one device played, its save is taken whole as before, with no merge", one.save.money === 740 && one.acc.adopted === adoptedThen + 1 && one.acc.merged === mergedThen,
+    `$${one.save.money}, taken whole ${one.acc.adopted - adoptedThen} time, merges ${one.acc.merged - mergedThen}`);
+
+  // 18. the city map, with everything a merge has to get right
+  // (a page that opens signed in asks the account at once: that is waited for, so the steps below are in order)
+  const settled = async (page) => {
+    while (page.acc.pulling || page.acc.pushing) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  const cityA = device("city", one.storage);
+  await settled(cityA);
+  const cityB = device("city", two.storage);
+  await settled(cityB);
+  cityA.play((save) => { save.money = 300; save.mission = 2; save.packages = [1, 2]; save.props = { dock: 10 }; save.tune = 1; save.ferryBest = 50; save.jumps = [3]; });
+  await cityA.push();
+  cityB.title();
+  await cityB.pull();
+  cityA.play((save) => { save.money -= 300; save.packages.push(5); save.props.dock = 40; save.props.pier = 0; save.ferryBest = 65; save.mission = 3; });
+  cityB.play((save) => { save.money -= 280; save.packages.push(7); save.props.dock = 25; save.props.club = 5; save.tune = 2; save.ferryBest = 61; save.jumps.push(9); save.quality = 0; });
+  await cityA.push();
+  await cityB.push();
+  cityA.title();
+  await cityA.pull();
+  const cityNow = (page) => JSON.stringify([page.save.money, page.save.mission, page.save.packages.slice().sort(), Object.keys(page.save.props).sort().map((id) => id + ":" + page.save.props[id]), page.save.tune, page.save.ferryBest, page.save.jumps.slice().sort()]);
+  const cityWant = JSON.stringify([0, 3, [1, 2, 5, 7], ["club:5", "dock:40", "pier:0"], 2, 65, [3, 9]]);
+  check("the city map: cash never falls below nothing, the story and the records keep the better figure, packages, jumps and property of both are kept, the picture setting stays the device's",
+    cityNow(cityA) === cityWant && cityNow(cityB) === cityWant && cityB.save.quality === 0 && cityA.save.quality === 2,
+    `wanted ${cityWant}, the two devices: ${cityNow(cityA)} and ${cityNow(cityB)}; quality ${cityA.save.quality} and ${cityB.save.quality}`);
+  const batamAfter = JSON.parse(two.storage["neon-coast-batam-v1"]);
+  check("the other map is not touched by a merge of this one", batamAfter.money === 740 && batamAfter.bJobs === 8, `Batam still $${batamAfter.money}, runs ${batamAfter.bJobs}`);
+
+  // 19. a new password
+  two.el("acc-oldpass").value = "not the password";
+  two.el("acc-newpass").value = "a better password 7";
+  await two.password();
+  const refused = two.said();
+  two.el("acc-oldpass").value = PASS2;
+  await two.password();
+  const changed = two.said();
+  const versionKept = (await raw("GET", "/v1/state", two.acc.token)).data.version;
+  const versionWas = cityB.acc.version;         // the same browser's other page made the last save
+  one.title();
+  await one.pull();
+  const otherSaid = one.said();
+  const withOld = device("batam");
+  withOld.fill(NAME2, PASS2);
+  await withOld.sign("login");
+  const fresh = device("batam");
+  fresh.fill(NAME2, "a better password 7");
+  await fresh.sign("login");
+  check("a new password: the one of now is asked, the other device is signed out, the old one is dead, and the new one opens the same save",
+    refused === "Wrong password. Nothing was changed." && /^The password is changed/.test(changed) && two.acc.token !== "" && versionKept === versionWas
+    && one.acc.token === "" && /^Signed out on this device/.test(otherSaid) && one.save.money === 740
+    && withOld.acc.token === "" && withOld.said() === "Wrong name or password." && fresh.acc.token !== "" && fresh.save.money === 740 && fresh.acc.key === two.acc.key,
+    `wrong: ${refused} | right: ${changed.slice(0, 24)}... | the other device: ${otherSaid.slice(0, 26)}... | old password: ${withOld.said()} | new password: $${fresh.save.money}`);
+
+  // 20. the recovery code of the first day still opens the saves after that, once
+  const lost = device("batam");
+  lost.fill(NAME2, "third password 333", "AAAA-BBBB-CCCC-DDDD");
+  await lost.sign("recover");
+  const wrongCode = lost.said();
+  lost.fill(NAME2, "third password 333", code2.toLowerCase().replace(/-/g, " "));
+  await lost.sign("recover");
+  const code3 = lost.acc.code;
+  const again = device("batam");
+  again.fill(NAME2, "fourth password 4444", code2);
+  await again.sign("recover");
+  check("the recovery code, typed in small letters with spaces, sets a new password and opens the locked save; it works once and a new code is shown",
+    wrongCode === "Wrong name or recovery code." && lost.acc.token !== "" && lost.save.money === 740 && lost.save.bJobs === 8 && lost.acc.key === two.acc.key
+    && /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(code3) && code3 !== code2 && again.acc.token === "" && again.said() === "Wrong name or recovery code.",
+    `wrong code: ${wrongCode} | right code: $${lost.save.money}, runs ${lost.save.bJobs}, new code of the right shape ${/^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(code3)} | the used code: ${again.said()}`);
+
+  // 21. a copy on the server that this device cannot open is never written over
+  const junk = await raw("PUT", "/v1/state", lost.acc.token, { baseVersion: lost.acc.version, enc: "e2e1", blob: "A".repeat(120) });
+  lost.play((save) => { save.money = 5; });
+  await lost.push();
+  const afterJunk = await raw("GET", "/v1/state", lost.acc.token);
+  check("a copy that cannot be opened is not written over: the device signs out in words and keeps its save",
+    junk.status === 200 && lost.acc.token === "" && /^Sign in once more/.test(lost.said()) && lost.save.money === 5 && afterJunk.status === 401,
+    `${lost.said().slice(0, 40)}... ; the device still has $${lost.save.money}`);
+
+  // 22. an account from before run 16: made the old way, its save readable on the server
+  const NAME3 = "early-" + Date.now().toString(36);
+  const PASS3 = "from before run 16";
+  const early = await raw("POST", "/v1/signup", "", { username: NAME3, authKey: await quiet.derive(NAME3, PASS3) });
+  await raw("PUT", "/v1/state", early.data.token, { baseVersion: 0, enc: "json", blob: JSON.stringify({ v: 1, at: { city: 0, batam: 5 }, city: null, batam: { money: 888, bJobs: 2 } }) });
+  // a device that was signed in then: it has a session and no key
+  const stale = device("batam", { "neon-coast-account-v1": JSON.stringify({ user: NAME3, token: early.data.token, version: 1 }), "neon-coast-batam-v1": JSON.stringify({ money: 123 }) });
+  stale.play((save) => { save.money = 124; });
+  await stale.push();
+  const untouched = await raw("POST", "/v1/login", "", { username: NAME3, authKey: await quiet.derive(NAME3, PASS3) });
+  const stillThere = await raw("GET", "/v1/state", untouched.data.token);
+  check("a device signed in before the saves were locked is asked to sign in once more; it sends nothing and loses nothing",
+    stale.acc.token === "" && /^Sign in once more/.test(stale.said()) && stale.save.money === 124 && stillThere.data.version === 1 && stillThere.data.enc === "json",
+    `${stale.said().slice(0, 40)}... ; the device keeps $${stale.save.money}; the server still holds version ${stillThere.data.version}`);
+  stale.title();
+  stale.fill(NAME3, PASS3);
+  await stale.sign("login");
+  const code4 = stale.acc.code;
+  const lockedNow = await raw("GET", "/v1/state", stale.acc.token);
+  const oldCode = await raw("POST", "/v1/recover", "", { username: NAME3, recoveryCode: early.data.recoveryCode, newAuthKey: "z".repeat(43) });
+  const viaCode = device("batam");
+  viaCode.fill(NAME3, "after the upgrade 1", code4);
+  await viaCode.sign("recover");
+  check("signing in to an account from before: its save arrives, the server's copy is locked at once, a new recovery code is shown and works, the old one is dead",
+    stale.acc.token !== "" && stale.save.money === 888 && stale.save.bJobs === 2 && /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/.test(code4) && code4 !== early.data.recoveryCode
+    && lockedNow.data.enc === "e2e1" && lockedNow.data.version === 2 && oldCode.status === 401 && viaCode.acc.token !== "" && viaCode.save.money === 888,
+    `$${stale.save.money}; the server's copy is now ${lockedNow.data.enc}, version ${lockedNow.data.version}; the old code: ${oldCode.status}; the new code: $${viaCode.save.money}`);
+
+  // 23. the merge by itself, on figures that are easy to check by hand
+  const merged = quiet.merge(
+    { money: 100, bJobs: 1, tune: 0, packages: [1], props: {}, bAt: { x: 1 } },
+    { money: 160, bJobs: 2, tune: 1, packages: [1, 4], props: { a: 3 }, bAt: { x: 2 }, difficulty: 2 },
+    { money: 30, bJobs: 5, tune: 0, packages: [1, 9], props: { a: 8, b: 1 }, bAt: { x: 3 }, difficulty: 0 }, false);
+  check("the merge by itself: 30 + (160 - 100) = 90, runs 5 + (2 - 1) = 6, the better tune, both packages, the larger rent, the rest from the device that leads",
+    JSON.stringify([merged.money, merged.bJobs, merged.tune, merged.packages, merged.props, merged.bAt, merged.difficulty]) === JSON.stringify([90, 6, 1, [1, 9, 4], { a: 8, b: 1 }, { x: 3 }, 0]),
+    JSON.stringify(merged));
 } finally {
   server.kill();
 }

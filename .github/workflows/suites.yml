@@ -250,7 +250,7 @@ jobs:
             test/batam-map-result.json
           if-no-files-found: ignore
 
-  # Carrying on where you stopped, and the account (test/batam_resume.py, R1 to R11): the Continue button of the
+  # Carrying on where you stopped, and the account (test/batam_resume.py, R1 to R14): the Continue button of the
   # Batam map (spot, vehicle, hour, destination), saves that are wrong, the optional sign-in between a PC
   # and a phone, and the folder of the preview address as an app that opens with the network off. The account talks to the sync server of server/ (a Cloudflare Worker); here the same worker
   # runs on this computer on an empty store (server/local.mjs, node 24 for its SQLite), so nothing leaves it.
@@ -262,7 +262,7 @@ jobs:
     name: batam resume (this commit)
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-resume' }}
     runs-on: ${{ github.event.inputs.os || 'macos-latest' }}
-    timeout-minutes: ${{ github.event.inputs.os && 60 || 30 }}
+    timeout-minutes: ${{ github.event.inputs.os && 60 || 45 }}
     env:
       PYTHONUTF8: "1"
       # On a computer without a graphics card a load of the Batam map takes longer than the 30 s the suite
