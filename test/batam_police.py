@@ -1,0 +1,718 @@
+"""The police on the Batam map, checked in real Chrome: python test/batam_police.py
+
+Gates P1 to P13. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
+chase in seconds the checks step the game themselves (NEON.batam.police.run: the same update, 60 steps to the
+second, no pictures in between), seat the player with NEON.batam.carAt, and let the driver of test/batam.py
+(NEON.batam.drive) take the wheel. Stars are given the way the game gives them (NEON.crime) or set
+(NEON.setWanted) where a gate needs a certain number.
+
+The police stations are compared with test/batam-ref.json.gz: the raw OpenStreetMap positions that
+tools/batam_import.py wrote before it packed anything, projected here by the test's own formula.
+
+P1  at the start: no stars, the star row is there and unlit, the title says the police are on this map
+P2  a crime gives a star and the row shows it
+P3  a patrol car joins on a road, 85 to 215 m away, with a way to the player
+P4  it comes to a player who stands still, over the roads: on tarmac, never in the water or through a building,
+    and the player is not "lost" while it is still on its way
+P5  standing still next to it: BUSTED, set free at the nearest police station of OpenStreetMap, 10% of the cash
+    and half the ammunition gone, no stars
+P6  every police station of the OpenStreetMap extract is in the list of places, where it is, and "police" and
+    "polisi" find them
+P7  a chase by car at two stars, the traffic off, driven three times, each in one go in the page: the patrol cars
+    keep to the roads, catch up (10 s in sight, or an arrest), and do not ram (nor shove each other into the player)
+P8  out of sight long enough: "You lost them", no stars, the pay for the getaway by the rule. It starts from a
+    chase that ended free at two stars: the last of P7, or up to three more, and it says which
+P9  where no patrol car can come, the stars still end: after the first-sight wait and the time out of sight
+P10 a bump with a car in traffic counts against the player only when the player drove into it: hit from behind
+    while standing gives no points, driving into a car that stands gives the 0.3 of the city
+P11 a walker looks before it crosses: it waits on the kerb for a car that comes, crosses behind it, and when the
+    cars do not end it turns back after 14 s. (The same walker without the rule is shown next to it: run down.)
+P12 shot down: patched up at the nearest hospital of the map; four stars bring the helicopter; nothing logged
+P13 a quiet town: with the traffic on a patrol car answers a call (one car, siren on, on a road 85 to 215 m away, no
+    star for the player); with the traffic off (the checks of the driving take it off for a clear road) none sets out
+
+Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
+"""
+import gzip
+import json
+import math
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+WINDOW = os.environ.get("NEON_WINDOW") == "1"
+EXTRA_ARGS = os.environ.get("NEON_CHROME_ARGS", "").split()
+BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+ROOT = Path(__file__).resolve().parent.parent
+GAME = ROOT / "NeonCoast.html"
+URL = GAME.as_uri() + "#batam"
+SHOTS = ROOT / "test" / "shots" / "batam"
+REF = ROOT / "test" / "batam-ref.json.gz"
+GATES = 13
+
+# the rules as the README states them; the game's own numbers are read too and must agree
+COP_FROM, COP_TO = 85.0, 215.0     # m from the player a patrol car joins at
+COPS_PER_STAR = [0, 1, 2, 3, 4, 6]
+STAR_PTS = [0, 1, 3, 6, 10, 15]
+SIGHT_WAIT = 25.0                  # s the clock that loses them waits for a first sight, at most
+GETAWAY_PAY = [0, 0, 150, 400, 800, 1400]
+GETAWAY_SEEN = 10.0                # s in sight for the full sum
+ARREST_REACH = 7.5                 # m
+QUIET_TRIES = 5                    # calls that come due with the traffic off
+FEE = 0.1
+STATION_REACH = 60.0               # m from the station's place in OpenStreetMap to the kerb the player is set free at
+PLACE_REACH = 25.0                 # m between a station in the list of places and in OpenStreetMap
+COME_LIMIT = 45.0                  # s a patrol car may take to a player who stands still
+ROAD_SHARE = 0.97                  # of the samples of a patrol car that follows the road, on tarmac
+BUMP_PTS = 0.3                     # points for a bump with the traffic the player drove into
+COP_OFF_ROAD = 8.0                 # m past the edge of the nearest road a patrol car may be in a chase, at most
+COP_GAP = 7                        # m a patrol car stays behind the one in front of it (centre to centre)
+CHASES = 3                         # times the chase of P7 is driven
+MORE_CHASES = 3                    # more chases for P8 when the last one of P7 did not end free at two stars
+KERB_PATIENCE = 14.0               # s a walker waits for a gap before it turns back
+KERB_STAY = 1.2                    # m from the corner of the kerb a walker that waits may be
+CLOCK_STEP = 0.05                  # s: the clock that loses them is set back every step of the wait, so it never shows more than one step
+
+# ---------- the test's own projection: metres east and south of the game's origin, 1:1 (as test/batam.py) ----------
+ORIGIN_LAT, ORIGIN_LON = 1.085, 104.0225
+
+
+def metres_per_degree(lat):
+    phi = math.radians(lat)
+    north = 111132.92 - 559.82 * math.cos(2 * phi) + 1.175 * math.cos(4 * phi) - 0.0023 * math.cos(6 * phi)
+    east = 111412.84 * math.cos(phi) - 93.5 * math.cos(3 * phi) + 0.118 * math.cos(5 * phi)
+    return north, east
+
+
+M_NORTH, M_EAST = metres_per_degree(ORIGIN_LAT)
+
+
+def to_xz(lat, lon):
+    return (lon - ORIGIN_LON) * M_EAST, -(lat - ORIGIN_LAT) * M_NORTH
+
+
+problems = []
+rows = {}
+P = "NEON.batam.police"
+
+
+def gate(number, name, ok, detail):
+    rows[number] = {"name": name, "state": "PASS" if ok else "FAIL", "detail": detail}
+    print(f"{'PASS' if ok else 'FAIL'} P{number} {name}: {detail}", flush=True)
+
+
+def police(page):
+    return page.evaluate(f"{P}.state()")
+
+
+def cops(page):
+    return page.evaluate(f"{P}.cops()")
+
+
+def half_up(x):
+    return math.floor(x + 0.5)
+
+
+def clear(page, traffic):
+    """Nobody else on the map, no stars, the player on foot and whole."""
+    page.evaluate("""(traffic) => {
+      const B = NEON.batam;
+      NEON.setWanted(0);
+      if (NEON.state === 'dead') B.police.run(60 * 8, 0, true);     // down in the gate before: back on its feet first
+      NEON.setWanted(0);
+      B.phys.clear();
+      B.traffic.on = traffic;
+    }""", traffic)
+
+
+def nearest_station(stations, x, z):
+    return min(stations, key=lambda s: math.hypot(s["x"] - x, s["z"] - z))
+
+
+def drive_chase(page, home, mosque):
+    """One chase by car at two stars, the traffic off, from the start to the Great Mosque, in one go in the page.
+
+    Between two calls from here the page's own clock runs on with nobody at the wheel, and at two stars a car that
+    slows down is shot at: on a computer that was busy (5 calls took 25 s of the game) the driver was shot dead that
+    way, which says nothing about the chase. The car is made whole again every second: the driver of the checks takes
+    a sharp bend at 5 m/s, under the 8 m/s at which officers hold their fire at two stars, and is shot at there. What
+    they hit is counted. It ends after 20 s in sight, at the mosque, after 70 s, or when the player is no longer free.
+    """
+    clear(page, False)
+    page.evaluate("([x, z]) => NEON.batam.carAt(x, z, 'sedan')", home)
+    page.evaluate("NEON.batam.phys.clear()")      # the car of the chase before stands where that one ended: away with it
+    route = page.evaluate("([x, z]) => NEON.batam.setRoute(x, z)", mosque)
+    page.evaluate("NEON.setWanted(2)")
+    took0 = police(page)["took"]
+    run = page.evaluate("""() => {
+      const B = NEON.batam, P = B.police;
+      const looks = [];
+      let seconds = 0, out = null, s = null;
+      while (seconds < 70) {
+        const car = NEON.player.car;
+        if (car) car.hp = car.t.hp;
+        out = B.drive(60, 0);
+        seconds++;
+        looks.push(P.cops());
+        s = P.state();
+        if (s.seenT >= 20 || out.arrived || out.state !== 'play') break;
+      }
+      return { seconds, looks, state: s };
+    }""")
+    s = run["state"]
+    run["route"] = route
+    run["ram"] = s["took"]["ram"] - took0["ram"]
+    run["shot"] = s["took"]["shot"] - took0["shot"]
+    if s["state"] == "play":
+        run["end"] = "free" if s["stars"] == 2 else f"free with {s['stars']} stars"
+    else:
+        run["end"] = "arrested" if s["bust"] > 1 else "shot down"
+    return run
+
+
+def main():
+    print(f"Batam, the police, {GAME.stat().st_size / 1024:.0f} KB", flush=True)
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    facts = {}
+    ref = json.loads(gzip.open(REF).read())
+    stations = []
+    for row in ref["police"]:
+        x, z = to_xz(row["lat"], row["lon"])
+        stations.append({"name": row["name"], "osm": row["osm"], "x": x, "z": z})
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+        context = browser.new_context(viewport={"width": 1280, "height": 720})
+        page = context.new_page()
+        page.on("console", lambda m: problems.append(f"console.{m.type}: {m.text}"[:300]) if m.type in ("error", "warning") else None)
+        page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"[:300]))
+        page.goto(URL)
+        page.wait_for_function("window.NEON && NEON.batam && NEON.batam.police && NEON.state === 'title'", timeout=60000)
+        title_tag = page.evaluate("document.querySelector('#title .tag').textContent")
+        cfg = page.evaluate(f"{P}.cfg")
+        page.click("#btn-new")
+        page.wait_for_function("NEON.state === 'play'", timeout=30000)
+        page.wait_for_timeout(1500)
+        home = page.evaluate("[NEON.batam.home.x, NEON.batam.home.z]")
+        marks = page.evaluate("NEON.batam.map.landmarks")
+
+        # ---- P1: the start
+        s = police(page)
+        rules = (cfg["perStar"] == COPS_PER_STAR and cfg["starPts"] == STAR_PTS and cfg["from"] == COP_FROM and cfg["to"] == COP_TO
+                 and cfg["sightWait"] == SIGHT_WAIT and cfg["gap"] == COP_GAP)
+        ok = (s["stars"] == 0 and s["starsSeen"] and s["starsIdle"] and s["starsShown"] == 0 and "police" in title_tag.lower()
+              and "no police" not in title_tag.lower() and rules)
+        gate(1, "at the start no stars, the row is there, the title says so", ok,
+             f"stars {s['stars']}, row on screen {s['starsSeen']}, lit {s['starsShown']}, rules as stated {rules}, title: \"{title_tag[-70:]}\"")
+
+        # ---- P2: a crime gives a star
+        clear(page, False)
+        page.evaluate("([x, z]) => NEON.batam.teleport(x, z, 0)", home)
+        page.evaluate("NEON.crime(1.6)")
+        try:
+            page.wait_for_function("document.querySelectorAll('#stars i.on').length === 1 && !document.getElementById('stars').classList.contains('idle')", timeout=20000)
+        except Exception:
+            pass
+        s = police(page)
+        gate(2, "a crime gives a star and the row shows it", s["stars"] == 1 and s["starsShown"] == 1 and not s["starsIdle"],
+             f"after a crime worth 1.6 points: stars {s['stars']}, lit on screen {s['starsShown']}")
+        try:
+            page.screenshot(path=str(SHOTS / "police-star.png"))
+        except Exception as err:
+            print("picture not taken:", err, flush=True)
+
+        # ---- P3: a patrol car joins
+        # in one go, so that no frame of the page's own clock moves the car between the step it joins in and the look at it
+        first = page.evaluate("""() => {
+          const P = NEON.batam.police;
+          for (let k = 0; k < 600; k++) {
+            P.run(1);
+            const here = P.cops();
+            if (here.length) return Object.assign(here[0], { joined: P.info.joined, steps: k + 1 });
+          }
+          return null;
+        }""")
+        joined = (first or {}).get("joined") or {}
+        ok = (bool(first) and COP_FROM <= joined.get("d", -1) <= COP_TO and first["road"] and not first["wet"] and not first["inside"] and first["way"] >= 0
+              and joined.get("way", -1) >= 0)
+        gate(3, "a patrol car joins on a road near the player", ok,
+             "none came in 10 s" if not first else
+             f"it joined {joined.get('d', -1):.0f} m away as the crow flies ({COP_FROM:.0f} to {COP_TO:.0f}), the nearest by road of {joined.get('picks')} places "
+             f"({cfg.get('picks')} by the rule), with {joined.get('way', -1):.0f} m of road to the player; at the first look {first['d']:.0f} m away, on tarmac {first['road']}")
+        facts["join"] = first
+
+        # ---- P4: it comes over the roads to a player who stands still
+        samples = {"all": 0, "follow": 0, "follow_road": 0, "wet": 0, "inside": 0}
+        came = None
+        lost_early = False
+        clock_ran = 0.0
+        waited = 0.0
+        for chunk in range(int(COME_LIMIT * 2)):
+            out = page.evaluate(f"{P}.run(30, 6)")
+            for row in out:
+                for c in row[4]:
+                    samples["all"] += 1
+                    samples["wet"] += c[2]
+                    samples["inside"] += c[3]
+                    if not c[5]:
+                        samples["follow"] += 1
+                        samples["follow_road"] += c[1]
+            s = police(page)
+            if s["seenT"] == 0:
+                clock_ran = max(clock_ran, s["evade"])
+                waited = s["wait"]
+                if s["stars"] == 0:
+                    lost_early = True
+            here = cops(page)
+            if here and min(c["d"] for c in here) <= ARREST_REACH and came is None:
+                came = (chunk + 1) * 0.5
+            if came is not None or s["state"] != "play" or s["stars"] == 0:
+                break
+        share = samples["follow_road"] / samples["follow"] if samples["follow"] else 1.0
+        ok = (came is not None and came <= COME_LIMIT and samples["wet"] == 0 and samples["inside"] == 0 and share >= ROAD_SHARE
+              and not lost_early and clock_ran <= CLOCK_STEP)
+        gate(4, "it comes over the roads to a player who stands still", ok,
+             f"there after {came} s (limit {COME_LIMIT:.0f}), {samples['all']} samples: on tarmac while following the road {samples['follow_road']}/{samples['follow']} "
+             f"(at least {ROAD_SHARE:.0%}), in the water {samples['wet']}, inside a building {samples['inside']}; before it had the player in sight "
+             f"the clock that loses them stood at {clock_ran:.3f} s at most (one step of the game: {CLOCK_STEP} s allowed), lost early: {lost_early}")
+        facts["come"] = {"seconds": came, "samples": samples}
+
+        # ---- P5: busted, and set free at the nearest station
+        before = police(page)
+        want = nearest_station(stations, before["x"], before["z"])
+        freed_hint = ""
+        for _ in range(60):
+            page.evaluate(f"{P}.run(30, 0, true)")
+            s = police(page)
+            if s["state"] == "play" and s["last"]:
+                freed_hint = s["hint"]
+                break
+        page.evaluate(f"{P}.run(60 * 5)")
+        hint_stays = police(page)["hint"] == freed_hint
+        try:
+            page.wait_for_timeout(1200)
+            page.screenshot(path=str(SHOTS / "police-released.png"))
+        except Exception as err:
+            print("picture not taken:", err, flush=True)
+        s = police(page)
+        last = s["last"] or {}
+        where = page.evaluate("NEON.batam.phys.read()")
+        off = math.hypot(s["x"] - want["x"], s["z"] - want["z"])
+        fee = half_up(before["money"] * FEE)
+        bike = page.evaluate("""() => {
+          const me = NEON.batam.phys.read();
+          return NEON.vehicles ? NEON.vehicles.filter((v) => v.type === 'bike' && Math.hypot(v.x - me.x, v.z - me.z) < 8).length : -1;
+        }""")
+        ok = (last.get("busted") is True and s["state"] == "play" and s["stars"] == 0 and off <= STATION_REACH and s["money"] == before["money"] - fee
+              and s["ammo"] == before["ammo"] // 2 and where["mask"] == 1 and not page.evaluate("([x, z]) => NEON.batam.phys.inside(x, z)", [s["x"], s["z"]])
+              and bike >= 1 and freed_hint.startswith("Released from " + str(last.get("place")) + ".") and hint_stays)
+        gate(5, "busted, and set free at the nearest police station of OpenStreetMap", ok,
+             f"arrested: {last.get('busted')}, set free {off:.1f} m from {want['osm']} ({want['name'] or 'no name in OSM'}; limit {STATION_REACH:.0f} m), "
+             f"{math.hypot(s['x'] - before['x'], s['z'] - before['z']) / 1000:.1f} km from the arrest, the game calls it \"{last.get('place')}\", "
+             f"cash ${before['money']} -> ${s['money']} (fee ${fee}), ammunition {before['ammo']} -> {s['ammo']}, stars {s['stars']}, "
+             f"motorbikes within 8 m: {bike}, hint: \"{freed_hint[:48]}\", still there 5 s on: {hint_stays}")
+        facts["released"] = {"off": off, "station": want, "place": last.get("place")}
+
+        # ---- P6: the stations in the list of places
+        listed = page.evaluate("NEON.batam.police.stations()")
+        found = {}
+        for word in ("police", "polisi"):
+            found[word] = page.evaluate("(w) => NEON.batam.placeSearch(w).filter((p) => p.kind === 'police').map((p) => [p.name, p.x, p.z])", word)
+        worst = 0.0
+        names_ok = True
+        named = []
+        for st in stations:
+            near = min(listed, key=lambda row: math.hypot(row[2] - st["x"], row[3] - st["z"]))
+            d = math.hypot(near[2] - st["x"], near[3] - st["z"])
+            worst = max(worst, d)
+            named.append(near[1])
+            if st["name"]:
+                names_ok = names_ok and near[1] == st["name"]
+            else:
+                names_ok = names_ok and near[1].startswith("Police station")
+        ok = (len(listed) == len(stations) and len(stations) > 0 and worst <= PLACE_REACH and names_ok
+              and all(len(found[w]) == len(stations) for w in found))
+        gate(6, "every police station of OpenStreetMap is in the list of places", ok,
+             f"{len(listed)} in the game, {len(stations)} in OpenStreetMap, furthest off {worst:.1f} m (limit {PLACE_REACH:.0f}), names as in OSM or "
+             f"\"Police station, <ward>\" where it has none: {names_ok}; \"police\" finds {len(found['police'])}, \"polisi\" {len(found['polisi'])}: "
+             + "; ".join(named))
+        facts["stations"] = named
+
+        # ---- P7: a chase by car at two stars
+        # The traffic is off here. The driver of the checks stops for whatever is in its lane, and at two stars a car
+        # slower than 8 m/s is shot at and, once it stands, arrested: with the traffic on, the chase was over after
+        # 16 to 17 s four times out of four (arrested, or the car shot to pieces). That is the rule, not a chase.
+        # The chase is driven CHASES times: one in seven of the single chases of run 19 ended with a patrol car run
+        # into from behind by the next one and shoved into the player (8 damage), and one look does not find that.
+        chase = {"all": 0, "road": 0, "follow": 0, "follow_road": 0, "wet": 0, "inside": 0, "nearest": 1e9, "most": 0, "far": 0.0,
+                 "between": 1e9, "ram": 0.0, "shot": 0.0, "seen": [], "seconds": [], "ends": []}
+        route = {"length": 0.0}
+        for _ in range(CHASES):
+            run = drive_chase(page, home, [marks["mosque"]["x"], marks["mosque"]["z"]])
+            route = run["route"]
+            s = run["state"]
+            for here in run["looks"]:
+                chase["most"] = max(chase["most"], len(here))
+                for c in here:
+                    chase["all"] += 1
+                    chase["road"] += c["road"]
+                    chase["wet"] += c["wet"]
+                    chase["inside"] += c["inside"]
+                    chase["nearest"] = min(chase["nearest"], c["d"])
+                    chase["far"] = max(chase["far"], c["off"])
+                    if not c["direct"]:
+                        chase["follow"] += 1
+                        chase["follow_road"] += c["road"]
+                    for o in here:
+                        if o is not c:
+                            chase["between"] = min(chase["between"], math.hypot(o["x"] - c["x"], o["z"] - c["z"]))
+            chase["ram"] += run["ram"]
+            chase["shot"] += run["shot"]
+            chase["seen"].append(s["seenT"])
+            chase["seconds"].append(run["seconds"])
+            chase["ends"].append(run["end"])
+        try:
+            page.wait_for_timeout(1200)
+            page.screenshot(path=str(SHOTS / "police-chase.png"))
+        except Exception as err:
+            print("picture not taken:", err, flush=True)
+        # As in P4 the share on tarmac is asked of the cars that follow the road. One that has the player's stretch of
+        # road makes straight for the player and may put two wheels past the edge beside him: with the cars joining
+        # nearer (the best of six places) that was up to 3 of 43 samples of all, so every sample is held to
+        # COP_OFF_ROAD metres from the tarmac instead, and none may be in the water or in a building.
+        share = chase["road"] / chase["all"] if chase["all"] else 0.0
+        follow_share = chase["follow_road"] / chase["follow"] if chase["follow"] else 1.0
+        # Caught up: the player in sight for the GETAWAY_SEEN seconds the full getaway pay asks, or arrested before that.
+        # (The driver of the checks slows to a crawl where something is in its lane, and a car that hardly moves next
+        # to a patrol car is arrested: 1 chase of the 16 of run 19 whose ending was looked at, after 8 s in sight.)
+        caught = all(seen >= GETAWAY_SEEN or end == "arrested" for seen, end in zip(chase["seen"], chase["ends"]))
+        ok = (chase["most"] >= COPS_PER_STAR[2] and chase["all"] > 0 and chase["wet"] == 0 and chase["inside"] == 0 and follow_share >= ROAD_SHARE
+              and chase["far"] <= COP_OFF_ROAD and chase["nearest"] <= 15
+              and caught and chase["ram"] == 0)
+        gate(7, "a chase by car at two stars: the patrol cars keep to the roads and catch up", ok,
+             f"{CHASES} chases of {', '.join(str(n) for n in chase['seconds'])} s on a way of {route['length']:.0f} m, the traffic off: up to {chase['most']} patrol cars "
+             f"(the rule: {COPS_PER_STAR[2]}), {chase['all']} samples, on tarmac {chase['road']} ({share:.0%}), of those following the road "
+             f"{chase['follow_road']}/{chase['follow']} (at least {ROAD_SHARE:.0%}), furthest from the tarmac {chase['far']:.1f} m (limit {COP_OFF_ROAD:.0f}), "
+             f"in the water {chase['wet']}, inside a building {chase['inside']}, nearest to the player {chase['nearest']:.1f} m, two patrol cars nearest to each "
+             f"other {chase['between']:.1f} m (centre to centre, a look every second; not part of the gate), in sight "
+             f"{', '.join(f'{t:.0f}' for t in chase['seen'])} s, damage from ramming {chase['ram']:.0f} (two stars pursue, they do not ram), from shots "
+             f"{chase['shot']:.0f} (the car is made whole every second: the driver takes bends at 5 m/s and officers shoot at a car under 8 m/s); "
+             f"they ended: {', '.join(chase['ends'])} (not part of the gate)")
+        facts["chase"] = chase
+
+        # ---- P8: out of sight long enough
+        # a place on dry land with no road a patrol car may join on within its reach: nothing can come and see
+        quiet = page.evaluate("""() => {
+          const B = NEON.batam;
+          const marks = Object.values(B.map.landmarks);
+          const xs = marks.map((m) => m.x);
+          const zs = marks.map((m) => m.z);
+          for (let x = Math.min(...xs); x <= Math.max(...xs); x += 150) {
+            for (let z = Math.min(...zs); z <= Math.max(...zs); z += 150) {
+              if (B.maskAt(x, z) !== 1 || B.phys.inside(x, z) || B.nearRoad(x, z, 300, 5, {})) continue;
+              let dry = true;
+              for (let a = 0; a < 8 && dry; a++) dry = B.maskAt(x + Math.sin(a * 0.785) * 60, z + Math.cos(a * 0.785) * 60) === 1;
+              if (dry) return [x, z];
+            }
+          }
+          return null;
+        }""")
+        facts["quiet"] = quiet
+        # The getaway needs a player who is free at two stars after a chase. A chase of P7 can end otherwise by the
+        # rules (arrested at a crawl next to a patrol car; a third star for people run down as they flee), so it
+        # is driven again until one ends free at two stars, MORE_CHASES times at most, and what came before is told.
+        more = []
+        while quiet and not (s["state"] == "play" and s["stars"] == 2) and len(more) < MORE_CHASES:
+            run = drive_chase(page, home, [marks["mosque"]["x"], marks["mosque"]["z"]])
+            s = run["state"]
+            more.append(f"{run['end']} after {s['seenT']:.0f} s in sight, damage from ramming {run['ram']:.0f}")
+        told = f"; the last chase of P7 ended {chase['ends'][-1]}, so {len(more)} more driven: {'; '.join(more)}" if more else ""
+        if quiet and s["state"] == "play" and s["stars"] == 2:
+            before = s
+            page.evaluate("([x, z]) => NEON.batam.phys.put(x, z, 0, 0, 0)", quiet)
+            need = before["need"]
+            page.evaluate(f"{P}.run({int((need - 1) * 60)})")
+            mid = police(page)
+            page.evaluate(f"{P}.run(150)")
+            s = police(page)
+            pay = half_up(GETAWAY_PAY[2] * min(1.0, before["seenT"] / GETAWAY_SEEN) / 10) * 10
+            ok = (mid["stars"] == 2 and s["stars"] == 0 and s["money"] == before["money"] + pay and "lost them" in s["hint"].lower()
+                  and (f"+${pay}" in s["hint"]) == (pay > 0))
+            gate(8, "out of sight long enough: lost, and paid for the getaway by the rule", ok,
+                 f"{need:.0f} s out of sight are asked at two stars; after {need - 1:.0f} s: {mid['stars']} stars, after {need + 1.5:.1f} s: {s['stars']}; "
+                 f"in sight for {before['seenT']:.0f} s before, so ${pay}: cash ${before['money']} -> ${s['money']}; hint: \"{s['hint'][:50]}\"" + told)
+        else:
+            gate(8, "out of sight long enough: lost, and paid for the getaway by the rule", False,
+                 f"not reached: quiet place {quiet}, state {s['state']}, stars {s['stars']} after the chase" + told)
+
+        # ---- P9: where no patrol car can come the stars still end
+        if quiet:
+            clear(page, False)
+            page.evaluate("([x, z]) => NEON.batam.teleport(x, z, 0)", quiet)
+            page.evaluate(f"{P}.run(30)")
+            page.evaluate("NEON.setWanted(1)")
+            need = police(page)["need"]
+            page.evaluate(f"{P}.run({int((SIGHT_WAIT + need - 2) * 60)})")
+            mid = police(page)
+            page.evaluate(f"{P}.run(300)")
+            s = police(page)
+            ok = mid["stars"] == 1 and mid["seenT"] == 0 and s["stars"] == 0 and s["state"] == "play"
+            gate(9, "where no patrol car can come, the stars still end", ok,
+                 f"one star, no road for a patrol car within 300 m: after {SIGHT_WAIT + need - 2:.0f} s still {mid['stars']} star (seen for {mid['seenT']:.0f} s, "
+                 f"patrol cars on the map {len(cops(page))}), after {SIGHT_WAIT + need + 3:.0f} s: {s['stars']} (the wait for a first sight is {SIGHT_WAIT:.0f} s, "
+                 f"then {need:.0f} s out of sight)")
+        else:
+            gate(9, "where no patrol car can come, the stars still end", False, "no quiet place found on the map")
+
+        # ---- P10: a bump with the traffic counts when the player drove into it
+        clear(page, False)
+        bump = page.evaluate("""([x, z]) => {
+          const B = NEON.batam, P = B.police;
+          const start = B.carAt(x, z, 'sedan');
+          const me = NEON.player.car;
+          const fx = Math.sin(me.h), fz = Math.cos(me.h);
+          const other = (gap, speed) => {
+            const o = NEON.addVehicle('sedan', me.x + fx * gap, me.z + fz * gap, me.h, 'ai');
+            NEON.snapLane(o);
+            Object.assign(o, { x: me.x + fx * gap, z: me.z + fz * gap, h: me.h, vx: fx * speed, vz: fz * speed, vf: speed, p: null });
+            return o;
+          };
+          // a driven car runs into the back of the player's car, which stands
+          const behind = [];
+          for (const speed of [9, 12, 14]) {
+            NEON.setWanted(0);
+            B.phys.put(start.x, start.z, start.h, 0);
+            const o = other(-5.6, speed);
+            const hp = me.hp;
+            let pts = 0, pushed = 0;
+            for (let k = 0; k < 90; k++) {
+              P.run(1);
+              pts = Math.max(pts, P.state().pts);
+              pushed = Math.max(pushed, Math.hypot(me.vx, me.vz));
+            }
+            behind.push({ speed, pts, pushed, hurt: hp - me.hp, stars: P.state().stars });
+            NEON.removeVehicle(o);
+          }
+          // the player runs into the back of a driven car that stands
+          NEON.setWanted(0);
+          B.phys.put(start.x, start.z, start.h, 0);
+          const o = other(14, 0);
+          B.phys.put(start.x, start.z, start.h, 12);
+          let pts = 0;
+          for (let k = 0; k < 120; k++) {
+            B.phys.run(1, { hold: 12 }, 0);
+            pts = Math.max(pts, P.state().pts);
+          }
+          NEON.removeVehicle(o);
+          NEON.setWanted(0);
+          return { behind, into: { speed: 12, pts } };
+        }""", home)
+        ok = (all(b["pts"] == 0 and b["stars"] == 0 and b["pushed"] >= 3 and b["hurt"] > 0 for b in bump["behind"])
+              and BUMP_PTS - 0.02 <= bump["into"]["pts"] <= BUMP_PTS)
+        gate(10, "a bump with the traffic counts against the player only when the player drove into it", ok,
+             "hit from behind while standing, by a driven car at " + ", ".join(
+                 f"{b['speed']} m/s: {b['pts']:.2f} points, shoved to {b['pushed']:.1f} m/s, damage {b['hurt']:.1f}" for b in bump["behind"])
+             + f"; the player into a driven car that stands, at {bump['into']['speed']} m/s: {bump['into']['pts']:.2f} points (the rule: {BUMP_PTS}, a star at {STAR_PTS[1]})")
+        facts["bump"] = bump
+
+        # ---- P11: a walker looks before it crosses
+        clear(page, False)
+        kerb = page.evaluate("""([x, z, patience]) => {
+          const B = NEON.batam, P = B.police;
+          const loop = B.kerbLoop(x, z);
+          if (!loop) return null;
+          const pts = loop.pts;
+          let dx = pts[1][0] - pts[0][0], dz = pts[1][1] - pts[0][1];
+          const len = Math.hypot(dx, dz);
+          dx /= len;
+          dz /= len;
+          const mx = (pts[1][0] + pts[2][0]) / 2, mz = (pts[1][1] + pts[2][1]) / 2;
+          const wide = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]);
+          const h = Math.atan2(dx, dz);
+          // a walker at the corner of its round where it is about to cross; rule false: the round of the city, which crosses at once
+          const walker = (rule) => {
+            for (const p of NEON.peds) NEON.scene.remove(p.mesh);
+            NEON.peds.length = 0;
+            const ped = NEON.addPed(pts[1][0], pts[1][1]);
+            Object.assign(ped, { b: rule ? loop : { pts }, dir: 1, k: 2, speed: 1.5, gone: false, kerbT: 0, lookT: 0 });
+            return ped;
+          };
+          const off = (ped) => Math.hypot(ped.x - pts[1][0], ped.z - pts[1][1]);
+          const along = () => (mx - NEON.player.car.x) * dx + (mz - NEON.player.car.z) * dz;
+          const car = (m, speed) => B.phys.put(mx - dx * m, mz - dz * m, h, speed);
+          B.carAt(mx - dx * 40, mz - dz * 40, 'sedan');
+          const res = { wide, walk: 1.5, counts: Object.assign({}, B.kerb) };
+          // the car comes at 12 m/s from 40 m: with the rule, and without it
+          for (const rule of [true, false]) {
+            NEON.setWanted(0);
+            car(40, 12);
+            const ped = walker(rule);
+            let far = 0, steps = 0, top = 0;
+            while (along() > -6 && steps < 60 * 20) {
+              B.phys.run(6, { hold: 12 }, 0);
+              steps += 6;
+              far = Math.max(far, off(ped));
+              top = Math.max(top, P.state().pts);
+            }
+            const row = { secs: steps / 60, far, state: ped.state, pts: top, stars: P.state().stars };
+            if (!rule) {
+              res.without = row;
+              continue;
+            }
+            res.waits = row;
+            // the car has gone by and stands: the walker crosses
+            car(-30, 0);
+            steps = 0;
+            const left = () => Math.hypot(ped.x - pts[2][0], ped.z - pts[2][1]);
+            while (left() > 1.5 && steps < 60 * 30) {
+              P.run(6);
+              steps += 6;
+            }
+            res.crosses = { secs: steps / 60, left: left(), state: ped.state };
+          }
+          // car after car: the walker gives up and goes back the way it came
+          NEON.setWanted(0);
+          car(60, 12);
+          const ped = walker(true);
+          let far = 0, steps = 0;
+          while (steps < 60 * (patience + 6) && ped.dir === 1) {
+            if (along() < 20) car(60, 12);
+            B.phys.run(6, { hold: 12 }, 0);
+            steps += 6;
+            far = Math.max(far, off(ped));
+          }
+          res.turns = { secs: steps / 60, far, dir: ped.dir, k: ped.k, state: ped.state, pts: P.state().pts };
+          res.after = Object.assign({}, B.kerb);
+          NEON.setWanted(0);
+          return res;
+        }""", home + [KERB_PATIENCE])
+        if kerb:
+            w, c, t, n = kerb["waits"], kerb["crosses"], kerb["turns"], kerb["without"]
+            ok = (w["far"] <= KERB_STAY and w["state"] == "walk" and w["pts"] == 0
+                  and c["left"] <= 1.5 and c["state"] == "walk" and c["secs"] <= kerb["wide"] / kerb["walk"] + 3
+                  and t["dir"] == -1 and KERB_PATIENCE <= t["secs"] <= KERB_PATIENCE + 1.5 and t["far"] <= KERB_STAY and t["pts"] == 0
+                  and kerb["after"]["waits"] >= kerb["counts"]["waits"] + 2 and kerb["after"]["turns"] >= kerb["counts"]["turns"] + 1
+                  and kerb["after"]["crossings"] >= kerb["counts"]["crossings"] + 1)
+            gate(11, "a walker looks before it crosses: it waits for a car, crosses behind it, and turns back when the cars do not end", ok,
+                 f"a crossing of {kerb['wide']:.1f} m, a car at 12 m/s from 40 m: the walker stays within {w['far']:.2f} m of the kerb (limit {KERB_STAY} m) for the "
+                 f"{w['secs']:.1f} s the car takes, {w['pts']:.1f} points; then across in {c['secs']:.1f} s; car after car: back the way it came after "
+                 f"{t['secs']:.1f} s (the rule: {KERB_PATIENCE:.0f} s); the same walker without the rule: {n['far']:.1f} m into the road, "
+                 f"state \"{n['state']}\", {n['pts']:.1f} points for the driver (not part of the gate)")
+        else:
+            gate(11, "a walker looks before it crosses: it waits for a car, crosses behind it, and turns back when the cars do not end", False,
+                 "no stretch of street for a walker at the start")
+        facts["kerb"] = kerb
+
+        # ---- P13: a quiet town: a patrol car answers a call when the traffic is on, none sets out when it is off
+        clear(page, False)
+        page.evaluate("([x, z]) => NEON.batam.carAt(x, z, 'sedan')", home)
+        quiet = page.evaluate("""(tries) => {
+          const B = NEON.batam, P = B.police;
+          const res = { off: [], on: null };
+          // the traffic off (what the checks of the driving do for a clear road): the call comes due and no car sets out
+          for (let k = 0; k < tries; k++) {
+            P.due();
+            P.run(60);
+            res.off.push(P.cops().length);
+          }
+          // the traffic on: the next call brings one, siren on, and it has broken no star loose
+          B.traffic.on = true;
+          P.due();
+          P.run(2);
+          const first = P.cops();
+          const joined = Object.assign({}, P.info.joined);
+          let siren = 0, most = 0, wet = 0, inside = 0, samples = 0;
+          for (let k = 0; k < 12; k++) {
+            P.run(30);
+            const here = P.cops();
+            most = Math.max(most, here.length);
+            for (const c of here) {
+              samples++;
+              siren += c.siren ? 1 : 0;
+              wet += c.wet ? 1 : 0;
+              inside += c.inside ? 1 : 0;
+            }
+          }
+          const s = P.state();
+          res.on = { first, joined, most, siren, samples, wet, inside, stars: s.stars, pts: s.pts, state: s.state };
+          B.traffic.on = false;
+          return res;
+        }""", QUIET_TRIES)
+        on = quiet["on"]
+        first = on["first"][0] if on["first"] else None
+        ok = (all(n == 0 for n in quiet["off"]) and len(on["first"]) == 1 and first["road"] and first["call"] > 0 and COP_FROM <= first["d"] <= COP_TO
+              and on["most"] == 1 and on["siren"] == on["samples"] > 0 and on["wet"] == 0 and on["inside"] == 0 and on["stars"] == 0 and on["pts"] == 0
+              and on["state"] == "play")
+        gate(13, "a quiet town: a patrol car answers a call when the traffic is on, none sets out when it is off", ok,
+             f"the traffic off, a call due {QUIET_TRIES} times: patrol cars on the map {quiet['off']}; the traffic on, a call due: {len(on['first'])} patrol car"
+             + (f" {first['d']:.0f} m away (the rule: {COP_FROM:.0f} to {COP_TO:.0f}), on tarmac {first['road']}, on a call for {first['call']:.0f} s more" if first else "")
+             + f"; in the 6 s after: at most {on['most']}, siren on in {on['siren']} of {on['samples']} samples, in the water {on['wet']}, inside a building "
+             f"{on['inside']}, stars {on['stars']}, points {on['pts']:.2f}")
+        facts["quiet"] = quiet
+
+        # ---- P12: shot down; four stars; nothing logged
+        clear(page, False)
+        page.evaluate("([x, z]) => NEON.batam.teleport(x, z, 0)", [marks["welcome"]["x"], marks["welcome"]["z"]])
+        page.evaluate(f"{P}.run(30)")
+        before = police(page)
+        hospital = page.evaluate("([x, z]) => NEON.batam.police.nearest('hospital', x, z)", [before["x"], before["z"]])
+        page.evaluate("NEON.hurt(1000, 'wasted')")
+        down = police(page)["state"]
+        page.evaluate(f"{P}.run(60 * 8, 0, true)")
+        s = police(page)
+        last = s["last"] or {}
+        off = math.hypot(s["x"] - hospital["x"], s["z"] - hospital["z"]) if hospital else 1e9
+        fee = half_up(before["money"] * FEE)
+        wasted_ok = (down == "dead" and last.get("busted") is False and s["state"] == "play" and off <= STATION_REACH and s["money"] == before["money"] - fee
+                     and s["ammo"] == before["ammo"] and s["hp"] == 100)
+        # four stars, seated in a car that stands: the number of patrol cars grows by the rule and the helicopter comes
+        clear(page, False)
+        page.evaluate("([x, z]) => NEON.batam.carAt(x, z, 'sedan')", home)
+        page.evaluate("NEON.setWanted(4)")
+        most = 0
+        heli = False
+        four = {"all": 0, "wet": 0, "inside": 0}
+        for _ in range(24):
+            page.evaluate(f"{P}.run(30, 0, true)")
+            here = cops(page)
+            most = max(most, len(here))
+            for c in here:
+                four["all"] += 1
+                four["wet"] += c["wet"]
+                four["inside"] += c["inside"]
+            state = police(page)
+            heli = heli or state["heli"]
+            if state["state"] != "play":
+                break
+        try:
+            page.wait_for_timeout(1200)
+            page.screenshot(path=str(SHOTS / "police-four-stars.png"))
+        except Exception as err:
+            print("picture not taken:", err, flush=True)
+        page.evaluate("NEON.setWanted(0)")
+        page.wait_for_timeout(1500)
+        unique = sorted(set(problems))
+        ok = wasted_ok and most >= 3 and heli and four["wet"] == 0 and four["inside"] == 0 and not unique
+        gate(12, "shot down: the nearest hospital; four stars: the helicopter; nothing logged", ok,
+             f"down: {down}, patched up {off:.1f} m from \"{hospital['name'] if hospital else None}\" (the nearest hospital of the map, limit {STATION_REACH:.0f} m), "
+             f"cash ${before['money']} -> ${s['money']}, ammunition kept {s['ammo'] == before['ammo']}, health {s['hp']:.0f}; four stars for 12 s: up to {most} "
+             f"patrol cars (one more every 2.5 s, 4 by the rule), helicopter {heli}, {four['all']} samples, in the water {four['wet']}, inside a building {four['inside']}; "
+             f"errors or warnings: {len(unique)}")
+        if unique:
+            print("console errors or warnings:", unique[:6], flush=True)
+
+    passed = sum(1 for r in rows.values() if r["state"] == "PASS")
+    (ROOT / "test" / "batam-police-result.json").write_text(json.dumps({"gates": rows, "facts": facts, "console": sorted(set(problems))[:8]}, indent=2), encoding="utf-8")
+    print(f"POLICE {passed}/{GATES}", flush=True)
+    sys.stdout.flush()
+    os._exit(0 if passed == GATES else 1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as err:
+        print(f"FAIL the checks stopped: {type(err).__name__}: {err}"[:900], flush=True)
+        print(f"POLICE {sum(1 for r in rows.values() if r['state'] == 'PASS')}/{GATES}", flush=True)
+        os._exit(1)
