@@ -110,6 +110,29 @@ touch_pages = set()
 open_pages = []               # every page still open, for what is said when a section stops
 traffic_of = {}               # page: its calls to the sync server, the answers and its reloads, in order
 BEGAN = time.time()
+# Said after a stop, and nothing more: when the browser itself refuses to unlock a save (or to take the key),
+# the page writes down what the browser said and whether the page was on its way out. The game is not told.
+UNLOCK_WATCH = """(() => {
+  try {
+    const subtle = crypto.subtle;
+    const note = (text) => {
+      try {
+        const list = JSON.parse(localStorage.getItem('test-unlock-failed') || '[]');
+        list.push(new Date().toISOString().slice(11, 23) + ' ' + text + ' (page ' + document.visibilityState + (window.__leaving ? ', after pagehide' : '') + ')');
+        localStorage.setItem('test-unlock-failed', JSON.stringify(list.slice(-6)));
+      } catch (err) {}
+    };
+    addEventListener('pagehide', () => { window.__leaving = true; });
+    for (const name of ['importKey', 'decrypt']) {
+      const was = subtle[name].bind(subtle);
+      subtle[name] = function (...args) {
+        let answer;
+        try { answer = was(...args); } catch (err) { note(name + ' threw ' + (err && err.name) + ': ' + (err && err.message)); throw err; }
+        return answer.catch((err) => { note(name + ' refused, ' + (err && err.name) + ': ' + (err && err.message)); throw err; });
+      };
+    }
+  } catch (err) {}
+})();"""
 
 
 def check(number, name, state, detail=""):
@@ -138,6 +161,7 @@ def new_page(browser, width=1280, height=720, init=None, **context_options):
     context.set_default_navigation_timeout(30000 * PATIENCE)
     if init:
         context.add_init_script(init)
+    context.add_init_script(UNLOCK_WATCH)
     page = context.new_page()
     log = []
 
@@ -201,12 +225,14 @@ def tell_open(section):
             seen = {"unanswered": f"{type(err).__name__}: {str(err).splitlines()[0][:160]}"}
         try:
             seen["stored"] = page.evaluate("() => Object.keys(localStorage).filter(k => k.startsWith('neon-coast-')).sort()")
+            seen["unlock"] = page.evaluate("() => JSON.parse(localStorage.getItem('test-unlock-failed') || '[]')")
         except Exception:
-            seen["stored"] = None
+            seen["stored"] = seen["unlock"] = None
         seen["traffic"] = traffic_of.get(page, [])[-16:]
         told.append({"page": size, **seen})
-        print(f"      still open after the stop, {size}: {json.dumps({k: v for k, v in seen.items() if k not in ('stored', 'traffic')}, default=str)[:700]}", flush=True)
+        print(f"      still open after the stop, {size}: {json.dumps({k: v for k, v in seen.items() if k not in ('stored', 'traffic', 'unlock')}, default=str)[:700]}", flush=True)
         print(f"        it holds {seen['stored']}; its last calls: {'; '.join(seen['traffic']) or 'none'}"[:1900], flush=True)
+        print(f"        the browser refused to unlock: {seen['unlock'] or 'never'}"[:1200], flush=True)
     numbers.setdefault("stops", {})[section] = told
 
 
