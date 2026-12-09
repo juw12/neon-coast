@@ -255,10 +255,20 @@
   Cloudflare Worker (`server/`, free plan). Without an account the game asks the network for nothing.
   **Install the app** on the start screen where the browser offers it, and a preview address that starts
   on the Batam map and opens offline after one visit (`tools/preview_site.py`,
-  <https://neon-coast-batam.pages.dev/>). `test/batam_resume.py`: R1 to R11 11 of 11 in the built game on
-  the first attempt (run 48111877067); the server's own checks 23 of 23, the account code 20 of 20.
-  Council 4.2 before, 7.0 after. Nobody has played, installed or signed in yet; two devices at once: the
-  last save wins whole; saves are readable on the server; no APK, no store.
+  <https://neon-coast-batam.pages.dev/>). Run 16: saves are locked on the device before they are sent
+  (AES-256-GCM; the server holds what it cannot read, the recovery code still opens them), two devices
+  that played at once are put together (cash of both kept), **Change password** in the same box, and a
+  save whose answer was lost is no longer counted twice. `test/batam_resume.py`: R1 to R14 14 of 14 in
+  the built game on the first attempt (run 48211045437); the server's own checks 31 of 31, the account
+  code 36 of 36; `test/live_app.py`: L1 to L9 9 of 9 on the live address and server in Chrome and WebKit
+  (run 48212389350). Run 17: `main` is merged in, and its Pro pass script is added by the page only at
+  `https://juw12.github.io` (the released address); as a file or anywhere else the game asks for nothing
+  (`test/pro_line.mjs`, 9 of 9, in the build job). The resume suite gives each device a browser profile
+  of its own (its stops were private windows handed an empty store on a reload). On the merged commit:
+  every required job green, 23 of 29 (run 48222862137), L1 to L9 9 of 9 again (run 48223194383).
+  Council 4.2 before, 7.0 after run 15; runs 16 and 17 are not judged. Nobody has played, installed or
+  signed in on a real phone yet; the same property bought on two devices between saves is paid twice; no
+  APK, no store; not merged.
 - A second car (release 2.2): after a jump out of a burning car with two or more stars on, no officer
   fires for 8 s, no police car hurts the player in that time, and the hint says so ("The police hold
   their fire: take another car."). A chasing police car pulls up 6.5 m short of a player on foot at any

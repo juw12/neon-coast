@@ -132,23 +132,84 @@ cash.
 - The save is sent when you pause or leave (within 1.5 s) and every 60 s of play, and fetched when the
   game opens. **Sync now**, **Sign out** (the save stays on the device) and **Delete account** are in the
   same box.
-- The newer save of each map wins whole; nothing is merged inside a save. When you sign in to an account
-  that already has a save, the account's wins and what the device had is kept aside
-  (`neon-coast-before-sync-<map>` in the browser's storage). Picture quality, sound and the steering kind
-  stay with the device.
-- The password is not sent as typed: the device derives a key from it (PBKDF2-SHA256, 600,000 rounds,
-  salted with the name), sends only that, and the server stores a salted hash of it.
+- **Two devices at once (run 16).** When both played since they last agreed, nothing either did is
+  dropped: cash and counts are what the other device has plus what this one earned or spent since;
+  records and story progress keep the better figure; packages, sightings, jumps and property found or
+  bought on either are kept; the spot, the vehicle and the hour stay with the device being played. One
+  thing is paid twice: the same property or tune-up bought on both in between. When only one device
+  played, its save is taken whole as before. When you sign in to an account that already has a save, the
+  account's wins and what the device had is kept aside (`neon-coast-before-sync-<map>` in the browser's
+  storage). Picture quality, sound and the steering kind stay with the device.
+- **A save whose answer was lost (run 16).** A save can reach the server while its answer never reaches
+  the device: the phone goes into a pocket, the tab is closed. Before the fix that save was added a second
+  time on opening the game again ($700 where $550 was earned). Every save that leaves is now noted on the
+  device with a name; a copy of the account that names it was built on it. Cases A33 to A36 of
+  `test/account_logic.mjs` fail on the code before and pass now.
+- **The server cannot read a save (run 16).** The device turns the password into two keys (PBKDF2-SHA256,
+  600,000 rounds, salted with the name, 512 bits): one signs in, the other never leaves the device and
+  wraps the key of the saves. Saves are locked with AES-256-GCM before they are sent. The recovery code is
+  made on the device too and wraps the same key, so "Lost the password?" still opens the saves. The
+  server stores a salted hash of the sign-in key, the two wrapped keys and saves it cannot open. An
+  account from before is locked the first time it signs in, and gets a new recovery code.
+- **Change password** is in the same box: the password of now and a new one. The other devices are signed
+  out and ask for the new one; the recovery code stays.
 - The server is a Cloudflare Worker on the free plan (`server/`,
-  <https://neon-coast-sync.juwenmondial.workers.dev>). It keeps the name, that hash, a hash of the recovery
-  code, the sessions and the saves. Limits: 1,500 saves a day for an account, 200,000 characters a save,
-  5 new accounts an hour from one address, 10 tries at a password in 15 minutes.
-- Without an account the game is what it was: one file, offline, and it asks the network for nothing.
+  <https://neon-coast-sync.juwenmondial.workers.dev>). Limits: 1,500 saves a day for an account, 200,000
+  characters a save, 5 new accounts an hour from one address, 10 tries at a password in 15 minutes.
+- Without an account the game is what it was: one file, offline, and it asks the network for nothing
+  (at the released address alone the page also loads the Pro pass of juw12.github.io, see the limits).
 - With no network a signed-in game says so, plays from the save on the device and sends it later. A
   server that does not answer is given up after 9 s.
 
 `test/batam_resume.py` holds the built game to this in real Chrome, on a GitHub Mac, with the same worker
 running on that computer on an empty store. Run 48111877067 (`6a9059c`): **11 of 11 on the first attempt**;
 before the browser, `server/test_server.mjs` 23 of 23 and `test/account_logic.mjs` 20 of 20.
+
+Run 16 (`e004b94`, run 48211045437): **14 of 14 on the first attempt** (R12 to R14 new), after
+`server/test_server.mjs` 31 of 31 and `test/account_logic.mjs` 36 of 36. The run before it (48207425930,
+`88790da`) needed three attempts: 13 of 14 (a tap that waited 30 s after a reload), 11 of 14 (the account
+not asked within 30 s after a reload), 14 of 14. Since then a stop prints what each open page showed and
+closes the pages it left running, and a request's nine seconds no longer end while the page itself stood
+still.
+
+Why they stopped (run 17). On GitHub's Macs 6 of 11 attempts stopped, always at one of the same two
+reloads (the phone's in R10, the PC's in R12); in the full run 48213621204 all three attempts did (13, 13
+and 11 of 14). In run 48218784735 a stopped page said what it held: one key, the one the suite itself
+writes on every load. The account was gone, and so was the game's own save, written 8 s before; the page
+had asked the server nothing in between, nothing had signed it out, the browser had refused no key, and no
+line of the game removes that save. The browser had handed the reloaded page an empty store. Each device
+of the suite was a private window of one browser, which keeps what a page stores in memory only. A known
+Chromium fault reads like it (issue 329953477, private-window data cleared while tabs are open); that it
+is this one is not proven. The suite now gives each device a browser with a profile of its own on the
+disk, as a person's browser has (`NEON_PRIVATE=1` runs the old way); no check or limit changed. With it:
+**14 of 14 on the first attempt**, alone (run 48220976164) and in the full run of the merged commit
+(48222862137), where the old way had stopped three times of three. Two runs do not show the stops are
+gone for good. On a computer without a graphics card the suite still fails for its slowness (Ubuntu, run
+48217522780: 11 of 14 twice, R2, R9 and R10, then out of its hour).
+
+`test/live_app.py` (L1 to L9) is the same idea where it is live: the preview address and the sync server
+on the internet, in real Chrome and in WebKit 27.2 (Safari's engine, Playwright's build on a GitHub Mac),
+with an account that is made for the check and deleted by it. Run 48212389350 (`e4790c3`): **9 of 9**,
+and again **9 of 9** on the build with `main` merged in (2,850,271 bytes, run 48223194383; the table is
+of the first of the two).
+
+| check | measured on the live address and server |
+| --- | --- |
+| L1 the address | 2,849,843 bytes served, the build byte for byte; opens `/batam/#batam` in 9.1 s; 0 requests to the sync server before signing in |
+| L2 an account in Chrome | signed up in 1.2 s; the server holds 564 characters of kind `e2e1`, no JSON, no cash, no spot; the password is in 0 requests; 0 requests to another address |
+| L3 Continue in Chrome | stopped 7,450 m from the start; saved 1.8 s after the pause; the page opened again: Continue 0.00 m from the spot, $521, 35 frames in 1.5 s |
+| L4 WebKit as an iPhone 13 | touch on; signs in in 1.0 s; Continue 0.02 m from where the PC last stopped, $521, 78 frames in 1.5 s |
+| L5 WebKit plays on | a sedan 7,887 m further, +$50; Chrome opened again: Continue 0.05 m from WebKit's spot, $571 |
+| L6 Install, Chrome as a Pixel 7 | the manifest, three icons; with an offer to install (made by the check) the button shows, 52 points high, asks once and goes; Chrome's own list of what stops installing: `in-incognito` only |
+| L7 Chrome phone, network off | after one visit the app's address opens, Continue 0.00 m from the spot, 42 frames in 1.5 s |
+| L8 WebKit, network off | still signed in, Continue 0.00 m from the spot with $571, 80 frames in 1.5 s |
+| L9 delete account | from the dialog; the old session and the password get 401; the device keeps $571 |
+
+The first try (run 48211395140) read 7 of 9, and both fails were the check's own spots: L3 asked for
+1,000 m from the start at the Welcome to Batam sign, which is nearer, and L4 measured from the PC's first
+pause while the account held its second (5.12 m apart). The PC now stops at the port and L4 measures from
+the save the account holds; the 3 m limit is the same. Seen on the way and not looked into: a motorbike
+with nobody steering moved 1.30 m in about three seconds at the port.
 
 | check | measured |
 |---|---|
@@ -162,6 +223,9 @@ before the browser, `server/test_server.mjs` 23 of 23 and `test/account_logic.mj
 | R8 a phone signs in | before: no Continue, $200; after: Continue, $1,088, a motorbike of the PC's paint 0.00 m from where the PC stopped, hour 15.26 on both, Ocarina |
 | R9 the phone plays on | 7,887 m further in a sedan, +$50; the PC, on its pause screen all the while, is opened again: Continue in a sedan 0.01 m from the phone's spot, $1,138 on the PC and on the server |
 | R10 when things go wrong | a server that never answers: the start button is back after 7.8 s (limit 12), "No network: playing from the save on this device.", the game plays; a wrong password: "Wrong name or password."; signing out keeps the save; the box fits a 390 x 844 phone, lowest button 44 points |
+| R12 two devices drive at once (run 16) | both began with $200; the PC earned $300 at the Welcome to Batam sign, the phone $70 at the port 7,887 m away: 1 save refused, 1 merge, $570 on the phone, on the server and on the PC opened again; the phone stayed 0.0 m from where it stood |
+| R13 the server cannot read a save (run 16) | 798 characters of kind `e2e1`; of 9 requests by the two devices 0 show the password, the recovery code, the word money, a spot or the key; a third device with the code typed in small letters and a new password gets $570 and a new code |
+| R14 change password (run 16) | a wrong password of now is refused; the right one changes it in 2 requests, a password in 0 of them; the box fits 390 x 844; on a fourth device the old password is refused and the new one opens $570 |
 | R11 the preview folder as an app | the game in it is the build byte for byte; the start page opens the Batam map; the manifest says "Neon Coast Batam", four icons load; after one visit, network off and server stopped, the app's address opens, says "Continue · Pelabuhan Batu Ampar" and puts the player 0.00 m from where he stopped; 0 requests elsewhere |
 
 How it got there, because four runs before it were red:
@@ -195,27 +259,47 @@ What these numbers do not say:
 
 - Nobody has played, installed or signed in: not Juwen, not on a real phone. Every figure is a script in
   a headless Chrome on a GitHub Mac.
-- The older suites for this build, on GitHub's Macs (the game's bytes are those of `5cb2db5`), all passed:
-  the pass line 5 of 6 with check 5 not run as before (115 fps on the emulated phone against 109 for the
-  build before; opens with the network off, 0 requests; run 48117590359), place search 12 of 12, physics
-  11 of 11 (run 48120088666), paid runs 7 of 7 (run 48124949078), touch 10 of 10, and smoke, city, harbor,
-  pace, havoc, radio, thrill, chase and gates, each on the first attempt where a count is given (run
-  48105302100). That run took six tries over three and a half hours, because GitHub kept giving jobs up
-  for want of a Mac ("not acquired by Runner of type hosted"), and it still reads "cancelled": four jobs
-  of the old release (v2.1.0, there to compare with) were given up in the last try. The run is at
-  `6a9059c`; the commits after it change text only and start no suites, so the pull request's newest
-  commit shows no checks of its own.
-- `havoc` on the slow computer (not a required job) read 46 of 47 twice, three attempts each: a bin hit
-  at 15 m/s left the car 0.95 and 0.96 of its speed where the check asks for more than 0.96. On the Mac
-  the same suite passed. The city's code was not changed here; not looked into.
-- The **Install the app** button was not seen in a browser: a headless Chrome never offers installing. The
-  live preview address was fetched, not opened in a browser; its start without a network was measured on
-  a copy of the folder (R11).
-- The browser checks use the worker's code on the GitHub computer, not the live server.
-- Two devices playing at the same time: the one that saves last wins whole, and what the other played
-  since its last save is lost. Nothing is merged.
-- The saves lie readable on the server (not encrypted end to end). No e-mail: a lost password and a lost
-  recovery code lose the account. The game has no button to change the password yet (the server can).
+- The older suites, on the commit with `main` merged in (`2def899`, 2,850,271 bytes), run 48222862137 on
+  GitHub's Macs: every required job green, 23 of 29 in all. The pass line 5 of 6 on its second attempt,
+  check 5 not run as before: 200 of 200 road points within 15 m (worst 0.89 m), every landmark within
+  25 m (worst 14.8 m), the drive arrived 21 m from the bridge after 20.7 km, 0 requests outside the file,
+  and check 4 at 142 fps on the emulated phone against 116 for `main`. In its first attempt check 4 read
+  114 against 124 and failed: of the eight times that check is written down for this branch it failed
+  two, and the single runs behind these two medians went from 73 to 159 fps on the same Mac. Resume 14
+  of 14, place search, physics, paid runs, touch, smoke, city, harbor, pace, havoc, radio, thrill, chase
+  and gates green. Red and not required: chase, gates, smoke and touch of the old release v2.1.0 (they
+  check what 2.2 added) and two suites on the slow computer, below.
+- `thrill` on the slow computer read 33 of 34 in runs 48059570669, 48213621204 and 48222862137, three
+  attempts each: "seen for only 4 s, the same getaway pays $60" was paid $70. Explained in run 17, and it
+  was the check, not the game: its stopwatch drops what a
+  frame takes over 0.1 s, while the game owes that time to the next frame. Without a graphics card the
+  stopwatch ran at 0.90 to 0.94 of the game's clock (the 13 s of hiding read 11.70 to 12.19 s), so the
+  cruiser ordered for 4.2 s stayed about 4.6 s and the game paid what its rule gives for that. The check
+  now times the cruiser by the game's clock, as `test/chase.py` does, with the same $60 expected: 34 of
+  34 on the first attempt on the slow computer, on the Mac and for v2.1.0 (run 48224330397; the hiding
+  reads 13.0 s on all three).
+- `havoc` on the slow computer (not a required job) read 46 of 47 again, three attempts: a bin hit at
+  15 m/s left the car 0.95 of its speed where the check asks for more than 0.96. On the Mac the same
+  suite passed. The check reads the speed one frame after the hit, and a frame there is up to six steps
+  of coasting; that this is the whole 0.01 is likely and not measured.
+- The browser's own offer to install was never seen: a browser without a window offers nothing, so L6
+  makes the offer itself. WebKit here is Playwright's build on a Mac, not Safari on an iPhone.
+- Two devices: the same property or tune-up bought on both between two saves is paid twice. Two tabs of
+  one browser on the same map are not coordinated.
+- No e-mail. With the password and the recovery code both lost, nobody can open the saves, the server
+  included. Turning the password into keys takes about twice as long as in run 15 (512 bits).
+- Run 16 was not scored by the council: the judges of run 15 were another chat's, and a score given by
+  the builder is not one. The 7.0 above is run 15's.
+- A private window can hand a page an empty store after a reload (seen in the test rig, above). To a
+  person that would be the device's save and sign-in gone; with an account, signing in brings the save
+  back. Not seen in a browser with a profile.
+- The Pro pass. `main` loads `https://juw12.github.io/pro/pro.js` with a script tag at the end of the
+  game. A tag is fetched wherever the file is opened, so the merged file asked the network for something
+  (pass line check 6: 1 request outside the file, run 48213040413). `main` is merged in here, and the
+  page adds that script itself, only at `https://juw12.github.io`, where the game is released and where
+  the pass is kept; as a file or at any other address it asks for nothing. `test/pro_line.mjs`, in the
+  build job: 9 of 9 here, 6 of 9 on `main`'s file. No browser has opened the released address with this
+  build: that is after a merge. The preview address shows no Pro link.
 - The free plan of Cloudflare has daily limits; the worker also answers a page opened as a file (origin
   "null"), because that is how the one-file game is played.
 - No APK, no Windows program, no store. The released address still serves the city only.
@@ -1249,16 +1333,20 @@ Needs Python with Playwright and Chrome. Run from this folder after `python buil
 - `python test/batam_map.py` - twelve checks on finding a place on the Batam map and getting there (M1 to
   M12, see Where to? above): Ocarina against OpenStreetMap, the map that stays open, nine keys to a
   route, slips of the finger, kind words, a phone held both ways, the drive from the ferry terminal.
-- `python test/batam_resume.py` - eleven checks on coming back to the Batam map (R1 to R11, see An app you
-  can come back to above): the note, Continue in a vehicle and on foot, seven broken saves, an account
+- `python test/batam_resume.py` - fourteen checks on coming back to the Batam map (R1 to R14, see An app
+  you can come back to above): the note, Continue in a vehicle and on foot, seven broken saves, an account
   typed in the game, a phone that signs in and plays on, a server that does not answer, the preview
-  folder as an app with the network off. It starts the worker of `server/` on the same computer (it needs
+  folder as an app with the network off, two devices at once, locked saves, a new password. It starts the worker of `server/` on the same computer (it needs
   Node and `npx wrangler`). `NEON_PATIENCE=4` makes it wait four times longer for the browser on a
   computer without a graphics card; no limit of a check changes with it.
-- `node test/account_logic.mjs` - twenty cases on the account code of the game with no browser: which
-  save wins, what is sent when, a pause right after a save (A19).
-- `node server/test_server.mjs` - twenty-three cases on the sync server alone: sign up, sign in, the
-  recovery code, an older save refused, the limits, deleting an account.
+- `node test/account_logic.mjs` - thirty-six cases on the account code of the game with no browser: which
+  save wins, what is sent when, a pause right after a save (A19), two devices put together, locked saves,
+  a save whose answer was lost (A33 to A36). `NEON_PORT` moves its server off port 8791.
+- `node server/test_server.mjs` - thirty-one cases on the sync server alone: sign up, sign in, the
+  recovery code, locked saves and wrapped keys, an older save refused, the limits, deleting an account.
+- `python test/live_app.py` - nine checks on the app where it is live (L1 to L9), in Chrome and WebKit. By
+  hand only (`gh workflow run suites.yml -f only=live-app`): it makes and deletes one account on the live
+  server, which lets one address make five an hour.
 
 - `python test/fps_ab.py NeonCoast.html other-build.html` - frame rate of two builds measured in turn, for
   when the PC is busy and the frame-rate gate reads low.
