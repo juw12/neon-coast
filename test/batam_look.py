@@ -130,8 +130,34 @@ FPS = """(seconds) => new Promise((done) => {
 JUDGE_FOOT = """() => {
   const v = NEON.player.car;
   window.judgeHeading = v.h;
-  NEON.addVehicle('bike', v.x - Math.cos(v.h) * 3.4 + Math.sin(v.h) * 1.5, v.z + Math.sin(v.h) * 3.4 + Math.cos(v.h) * 1.5, v.h, null, '#c8102e');
   NEON.tryEnterExit();
+  // a parked motorbike on the far side of the player from the car, a step ahead
+  const p = NEON.player;
+  const side = (p.x - v.x) * Math.cos(v.h) - (p.z - v.z) * Math.sin(v.h) >= 0 ? 1 : -1;
+  NEON.addVehicle('bike', p.x + side * Math.cos(v.h) * 1.5 + Math.sin(v.h) * 0.9, p.z - side * Math.sin(v.h) * 1.5 + Math.cos(v.h) * 0.9, v.h, null, '#c8102e');
+}"""
+# the player on a motorbike, on the road nearest
+JUDGE_RIDE = """() => {
+  const at = NEON.batam.carAt(NEON.player.x, NEON.player.z, 'bike');
+  NEON.batam.phys.clear();
+  return at;
+}"""
+# a road through trees: of 80 points on the roads, the one with the most woodland 14 and 28 m to its sides
+JUDGE_WOOD = """() => {
+  let best = null;
+  for (const p of NEON.batam.sample(80, 11)) {
+    let wood = 0;
+    for (const r of [14, 28]) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        if (NEON.batam.green(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r) > 200) wood++;
+      }
+    }
+    if (!best || wood > best.wood) best = { x: Math.round(p[0]), z: Math.round(p[1]), wood };
+  }
+  NEON.batam.carAt(best.x, best.z, 'sedan');
+  NEON.batam.phys.clear();
+  return best;
 }"""
 AIM_FOOT = """(turn) => {
   NEON.cam.yaw = window.judgeHeading + turn;
@@ -248,6 +274,10 @@ def main():
             page.evaluate(AIM_FOOT, turn)
             page.wait_for_timeout(900)
             page.screenshot(path=str(SHOTS / name))
+        page.evaluate(JUDGE_RIDE)
+        page.wait_for_timeout(1500)
+        picture(page, "look-judge-bike.png", 2.45)
+        picture(page, "look-judge-bike-rear.png", -0.6)
         facts["judge_green"] = page.evaluate(JUDGE_GREEN)
         page.wait_for_timeout(5000)                # the squares around the new spot come in
         picture(page, "look-judge-trees.png", 2.45)
@@ -256,7 +286,14 @@ def main():
         page.wait_for_timeout(600)
         picture(page, "look-judge-trees-dusk.png", 0.7)
         page.evaluate("NEON.setTime(10)")
-        print(f"pictures for the judge: on foot at the start, and at {facts['judge_green']}", flush=True)
+        facts["judge_wood"] = page.evaluate(JUDGE_WOOD)
+        page.wait_for_timeout(5000)
+        picture(page, "look-judge-wood.png", 2.45)
+        picture(page, "look-judge-wood-ahead.png", 0)
+        facts["built"] = page.evaluate("NEON.LOOK.read()")
+        print(f"pictures for the judge: on foot and on a motorbike at the start, at {facts['judge_green']} and at {facts['judge_wood']}; "
+              f"built so far: {facts['built'].get('trees', 0)} trees with a crown, {facts['built'].get('parapets', 0)} roofs with a parapet, "
+              f"{facts['built'].get('awnings', 0)} awnings, {facts['built'].get('shapes', 0)} rounded shapes", flush=True)
 
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))
