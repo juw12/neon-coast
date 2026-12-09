@@ -108,6 +108,8 @@ problems = []
 noise = []
 touch_pages = set()
 open_pages = []               # every page still open, for what is said when a section stops
+traffic_of = {}               # page: its calls to the sync server, the answers and its reloads, in order
+BEGAN = time.time()
 
 
 def check(number, name, state, detail=""):
@@ -149,6 +151,18 @@ def new_page(browser, width=1280, height=720, init=None, **context_options):
     page.on("console", said)
     page.on("pageerror", lambda err: problems.append(f"pageerror: {err}"[:300]))
     page.on("request", lambda request: log.append((request.method, request.url, request.post_data or "")))
+    # what went to the sync server and what came back, in order, with the page's reloads between them: said
+    # when a section stops (a page that is put away can still send, and its answer comes while the next one opens)
+    traffic = traffic_of.setdefault(page, [])
+
+    def wrote(what, url):
+        if url.startswith(API) or what == "opened":
+            traffic.append(f"{time.time() - BEGAN:.2f} s {what}{' ' + url[len(API):] if url.startswith(API) else ''}")
+
+    page.on("request", lambda request: wrote(f"asked {request.method}", request.url))
+    page.on("response", lambda answer: wrote(f"answered {answer.status} to {answer.request.method}", answer.url))
+    page.on("requestfailed", lambda request: wrote(f"no answer to {request.method}", request.url))
+    page.on("framenavigated", lambda frame: wrote("opened", "") if frame == page.main_frame else None)
     if context_options.get("has_touch"):
         touch_pages.add(page)
     open_pages.append((page, f"{width}x{height}"))
@@ -185,8 +199,14 @@ def tell_open(section):
                 seen["draws"] = False          # no frame in 3 s: the page stood still
         except Exception as err:
             seen = {"unanswered": f"{type(err).__name__}: {str(err).splitlines()[0][:160]}"}
+        try:
+            seen["stored"] = page.evaluate("() => Object.keys(localStorage).filter(k => k.startsWith('neon-coast-')).sort()")
+        except Exception:
+            seen["stored"] = None
+        seen["traffic"] = traffic_of.get(page, [])[-16:]
         told.append({"page": size, **seen})
-        print(f"      still open after the stop, {size}: {json.dumps(seen, default=str)[:700]}", flush=True)
+        print(f"      still open after the stop, {size}: {json.dumps({k: v for k, v in seen.items() if k not in ('stored', 'traffic')}, default=str)[:700]}", flush=True)
+        print(f"        it holds {seen['stored']}; its last calls: {'; '.join(seen['traffic']) or 'none'}"[:1900], flush=True)
     numbers.setdefault("stops", {})[section] = told
 
 
