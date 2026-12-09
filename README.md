@@ -472,11 +472,32 @@ this run at `9a9193d` (run 48063039901), with the look off. They are not fixed. 
 in that run are the old release, not this build.
 
 **Not done, and not claimed.** People, the motorbike and everything that is not a car are as they were. The
-island's walls, roofs and trees are still flat colour, the trees are a few flat faces, and the ground is still
+island's walls, roofs and trees are still flat colour (the trees got a round crown in run 18), and the ground is still
 painted at one dot a metre under its grain, so the edge between grass and paving is soft. No road on the
 island mirrors anything. That is most of the picture and most of the distance to Tideworks. The frame rate on the ASUS (Arc 140V) is not measured: its processor was
 at 100% and no browser was run on it. Nobody has scored this and nobody has played it. The shapes were drawn
 before any browser saw them with `python tools/look_cars_sheet.py` (node, numpy, matplotlib).
+
+### The street on the Batam map, and a score against GTA (run 18)
+
+With the look on (a computer; not a phone, not `?look=0`) the island's roads of two lanes and more have
+**street lamps**: a post and an arm every 40 m, on the kerb side of a one-way road and on alternate sides of a
+two-way one, with light on the ground and at the head after dark. **Trees have a round crown on a trunk**, and
+one tree in three in town is a **coconut palm**. On every device the shophouse rows wear twelve paints, six of
+them the strong ones Batam's rows have. The look of run 16 (above) is merged into this branch.
+
+![The Great Mosque before and now, the Barelang bridge, and a street at nine in the evening](docs/batam-street-dress.jpg)
+
+**Checked** (run 48231079333 at `96ac9d4`, first attempt): `python test/batam_look.py` 7 of 7 with the new K7
+(180 lamps, 250 round trees and 129 palms around the start; none with `?look=0`; lamp light 0 at noon, 0.34 at
+six in the evening, 0.5 at nine; frame rate with the look on against off 0.90). Pass line 5 of 6 (check 4:
+157 against 133 frames a second on the emulated phone, check 6: 0 requests, check 5 not run). Every other job
+of this build is green except `havoc` on the slowed-down computer, as before.
+
+**How close to GTA 6, judged by the builder at Juwen's order: about 5%.** The layout is the real Batam (every
+road within 0.75 m of OpenStreetMap, eight landmarks within 15 m); what stands on it is flat-coloured blocks,
+box people, no police and no story on this map. The table with every part is in `hone/refine_log.md` under
+run 18. It is an estimate by the one who built it. Nobody outside has judged, and nobody has played this build.
 
 ### How the car drives on the Batam map
 

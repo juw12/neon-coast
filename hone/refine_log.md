@@ -1818,6 +1818,80 @@ at the preview address. Nothing is merged into `main`; the released address serv
 
 ---
 
+# Run 18 (2026-12-09, "not good enough, i sayd 100% gta, u judge urself la")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23). He turned down run 17's report
+(test plumbing, "needs you", "not judged") and told the builder to judge the game against GTA itself.
+
+## Assumptions
+
+- Assumed: "judge yourself" means an honest score from the builder, written down, in place of waiting for a
+  council or for him. It is not pass-line check 5: I built the pictures and saw the answer key first.
+- Assumed: the look another chat built on `agent/batam-look` (draft pull request 26, stacked on this branch)
+  belongs in the build he opens. It is merged in here; that branch and its pull request are untouched.
+- Assumed: GTA 6 as its trailers show it. I have not played it.
+
+## The judgement (the builder's own, from the pictures of run 48231079333 and from what the code does)
+
+These are estimates, not measurements.
+
+| part | what Neon Coast's Batam has | against GTA 6 |
+|---|---|---|
+| the map as a real place | every OpenStreetMap road at full size (200 of 200 sample points within 0.75 m), eight landmarks within 15 m, 123,585 building footprints | the strong part. GTA's map is invented, so there is nothing to compare; as "a lookalike of Batam" the layout is about 90% and the look of what stands on it about 5% |
+| buildings | footprints pushed up to a height, a painted grid of windows, shop fronts, gable roofs on houses, twelve paints on shophouse rows; no signs, balconies, air conditioners, wires, real fronts | about 5% |
+| light and materials | a sun with shadows, sky-lit paint and glass on a computer; flat colour everywhere else, no textures | about 8% |
+| ground and plants | land use painted at one dot a metre, a grain over it; trees with a round crown and coconut palms since this run; no grass, kerbs or pavements | about 5% |
+| street dressing | lamps along the roads since this run; no traffic lights, signs, billboards, stalls, fences, bus stops | about 3% |
+| vehicles | seven shaped cars (7,654 to 10,198 triangles), a motorbike of boxes; no interiors, no bodies that bend | about 12% |
+| people | figures of boxes | about 2% |
+| how the car drives | its own vehicle model with a suite of checks | about 25% |
+| police and wanted level | in the city only; none on Batam | 0% on Batam |
+| missions and story | paid runs on Batam, jobs in the city; no story, no characters, no scenes | about 3% |
+| on foot, weapons, interiors | in the city only, basic | about 2% |
+| sound and radio | a synthesised radio, engine and tyres | about 8% |
+| a phone | runs on one (157 frames a second on the emulated phone in run 48231079333) | GTA 6 has no phone version |
+
+**Overall: about 5% of GTA 6 in look and in what there is to do.** It is a low-poly driving game on a true
+map of Batam. Of the ten landmark pictures, three are told by their look alone (the Barelang bridge, the
+Welcome to Batam letters, the Great Mosque), four only by their kind (airport, container port, ferry
+terminal, shipyard), and Engku Putri square is a grey slab with yellow pavilions.
+
+100% is out of reach for one 2.9 MB file drawn by code: GTA is a studio of thousands for years with authored
+art. What can be done is to keep closing the distance, and the order that moves the picture and the play most
+is in the handoff below.
+
+## Rounds (run 18)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | run 17's head `d140e57`, game of `2def899` (2,850,271 bytes) | full run 48222862137: every required job green; pass line 5 of 6, check 5 not run | builder's own: about 5% of GTA 6 | - | baseline | - |
+| 1 | `7c01690` the look merged in (`agent/batam-look`): shaped cars, sky light, glass that mirrors the sky, grain in the ground, on by default on a computer | run 48229714262: pass line 5 of 6 on the first attempt (check 4: 133 against 124), look 6 of 6, build, physics green; the rest of that run was cancelled by the next push | not judged apart | - | yes | two conflicts by hand (`suites.yml`, this log); the Pro line 9 of 9 |
+| 2 | `96ac9d4` with the look on: street lamps (a post and an arm every 40 m, light on the ground and at the head after dark), trees with a round crown, one town tree in three a coconut palm; shophouse rows in twelve paints | run 48231079333: every job of this build green except `havoc` on the slow computer (the old 0.95 against more than 0.96); pass line 5 of 6 on the first attempt (check 1 worst 0.75 m, check 4: 157 against 133, check 6: 0 requests); look 7 of 7 with the new K7 (180 lamps, 250 round trees, 129 palms around the start; 0, 0, 0 with `?look=0`; lamp light 0 at noon, 0.34 at six, 0.5 at nine; frame rate on against off 0.90); map, jobs, physics, resume green | builder's own: street dressing about 1% to about 3%, plants about 3% to about 5%; overall still about 5% | - | yes | seen in the pictures of that run (`docs/batam-street-dress.jpg`): the change is real and small. The pool of lamp light is a strong yellow on grass |
+
+The four red jobs named v2.1.0 (chase, gates, smoke, touch) are the old release, not this build.
+
+## Honest limits (run 18)
+
+- The scores are one builder's estimate. Nobody outside has judged, and check 5 of the pass line is still
+  not run.
+- Lamps, round trees and palms come with the look: a phone and `?look=0` keep the diamond trees and get no
+  lamps. The twelve paints are on every device.
+- Lamps stand on roads of two lanes and more, not on bridges; nothing can be knocked over.
+- Not seen on Juwen's own computer or phone.
+
+## Handoff (run 18)
+
+The order that would move it most towards GTA, largest first:
+
+1. Police and a wanted level on the Batam map (the city has them; the cruisers there drive the city's grid,
+   not the island's road graph).
+2. Shophouse rows with real fronts: signs, a covered walkway, kerbs and pavements along the roads.
+3. People with a shape who walk the pavements.
+4. Missions with characters on Batam.
+5. Authored models for the eight landmarks. They would not fit one offline file; that is his decision.
+
+---
+
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
 
 One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at

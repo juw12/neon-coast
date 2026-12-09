@@ -298,5 +298,8 @@
   the picture. On when the Batam map is opened on a computer, `?look=0` is without it, a phone does not get it.
   In the city it stays behind `?look=1`. The glass of the island's buildings (windows, shop fronts) mirrors the
   sky by day and shows the lit rooms after dark; the ground near the camera has grain. People, the motorbike,
-  walls, roofs, trees and the roads are as they were.
+  walls, roofs and the roads are as they were.
+- Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
+  (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
+  a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.
 
