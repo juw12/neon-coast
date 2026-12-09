@@ -1679,3 +1679,77 @@ checks at `0050cb8`, docs one commit later. Nothing is merged; the released addr
    bin hit at 15 m/s kept 0.95 and 0.96 of its speed, the check asks for more than 0.96); on the Mac the
    suite passed. The city code is not changed by this run, the
    same job passed in 48079609792 and failed in 48074825198; it is not a required job. Not looked into.
+
+---
+
+# Run 16 (2026-12-09, "next u do for me all how about that")
+
+One artifact, the same as run 15: Neon Coast with the Batam map as an app you can come back to (branch
+`agent/batam-map`, draft pull request 23). Started from run 15's head; rubric BA1 unchanged.
+The order hands over everything run 15's handoff left that does not need a person.
+
+## Run queue
+
+1. The app where it is live, in real Chrome and in WebKit, against the live server (handoff 2, the part a
+   script can do).
+2. A button to change the password (handoff 5).
+3. Two devices at once without loss (handoff 4).
+4. Saves the server cannot read, with the recovery code still opening them (handoff 3).
+5. The older suites on the final commit.
+6. Deploy, docs, pull request 23.
+7. Merge and release.
+
+## Assumptions
+
+- Assumed: "all" is the handoff of run 15, items 1 to 5 and 7; item 6 (an APK, a Windows program) was
+  never asked for and stays out.
+- Assumed: handoff 3 asked which matters more, the recovery code or a locked save. Both: the key of the
+  saves is random, and is wrapped once under the password and once under the recovery code, both on the
+  device.
+- Assumed: handoff 4's "log of what was earned" is not needed: each device keeps the save both last
+  agreed on, and what it earned since is the difference.
+- Assumed: a throwaway account on the live server is fine as long as the check deletes it. Two were made
+  from GitHub's address and one from the build PC; all three are deleted.
+- Assumed: merging to `main` is not mine to do (hone: never the default branch), and see the stop.
+
+## Rounds (run 16)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | run 15's build, `5cb2db5` (2,829,052 bytes) | R1 to R11 11/11 | 7.0 (council of run 15) | - | baseline | - |
+| 1 | `8184a14` the server takes locked saves and wrapped keys; `88790da` the game: saves locked on the device (e2e1), two devices put together from the last copy both knew, change password | server 31/31, logic 32/32; R1 to R14 14/14 on the third attempt (run 48207425930: 13, 11, 14) | not judged | - | yes | one old logic case changed its expectation, declared: 630 where the newer copy alone gave 610, because both devices' earnings are now kept |
+| 2 | `e004b94` a save whose answer was lost is not counted twice; a request's nine seconds do not end while the page stood still; a stop of the resume suite says what the pages showed and closes them | logic 36/36 (A33 to A36 red before: $700 for $550, $880 for $580, $1,150 for $750, $1,205 for $780); server 31/31; R1 to R14 14/14 on the first attempt (run 48211045437) | not judged | - | yes | the fault was found by reading the code, not by a check: no check had lost an answer before |
+| 3 | `e4790c3` `test/live_app.py`, L1 to L9 | 7/9 (run 48211395140), then 9/9 (run 48212389350) | not judged | - | yes | both fails were the check's own spots (see README); no limit moved; the game was not changed between the two |
+
+Not judged: the council of run 15 was another chat's three judges and is not at hand here; a score from
+the builder would not be one. The rubric's three named fixes were a person on a real phone and PC, saves
+encrypted end to end and a merge for two devices: the last two are built and measured, the first is not.
+
+Deployed: the sync server (version `0f77a014`, checked live from the build PC: locked sign-up, save,
+sign-in, recovery, delete) and the preview app at <https://neon-coast-batam.pages.dev/> (2,849,843 bytes,
+the build of `e004b94` byte for byte, which L1 holds it to).
+
+stop: after round 3 (2026-12-09), queue items 1 to 4 and 6 done, 5 started, 7 not done. Best score still
+run 15's 7.0; run 16 is not judged. Gates: R1 to R14 14/14 on the first attempt, L1 to L9 9/9.
+
+## Handoff
+
+State: branch `agent/batam-map`, draft pull request 23, the game at `e004b94` (2,849,843 bytes), the live
+check at `e4790c3`. Nothing is merged; the released address serves the city only.
+
+1. The older suites on run 16's bytes: the commit of this text starts them; the result is in the pull
+   request's checks and its text. A run of all jobs has waited hours for Macs before; one job alone gets
+   one in minutes (`gh run rerun --repo juw12/neon-coast --job <id>`).
+2. Merge: `main` is four commits ahead, all one line that loads `https://juw12.github.io/pro/pro.js` from
+   the game. Merged as it is, the offline file asks the network for something, and R1, L2 and the pass
+   line's check 6 fail on that. It needs a decision first: the Pro link only on the released address, or
+   the "asks the network for nothing" rule given up. Then one full run on the merged commit.
+3. Juwen on his own phone and PC: install from <https://neon-coast-batam.pages.dev/>, play, pause, come
+   back, sign in on the other. The browser's own offer to install has still never been seen.
+4. Why two attempts of run 48207425930 stopped is not known. If it happens again the log now says what
+   each page showed (`still open after the stop`).
+5. Not looked into: a motorbike with nobody steering moved 1.30 m in three seconds at the port (L4), and
+   `havoc` on the slow computer (run 15, handoff 8).
+6. The pass line's check 5 (ten screenshots to a judge with no labels) has never been run.
+7. `origin/agent/batam-look` and pull request 25 are another chat's and sit on an older head of this
+   branch; they need a rebase on `e004b94` or later.
