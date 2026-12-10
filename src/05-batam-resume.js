@@ -84,8 +84,7 @@ function bResumeApply(spot) {
   bSettle(x, z);
   bView.radius = keep;
   bLift();
-  for (let k = 0; k < 70; k++) bSpawnTraffic(22, 250, k % 4 === 0);
-  for (let k = 0; k < 50; k++) bSpawnWalker(30, 150);
+  bBusyFill();
   let going = '';
   if (Array.isArray(at.to) && Number.isFinite(at.to[0]) && Number.isFinite(at.to[1])) {
     mission.blip = [at.to[0], at.to[1]];

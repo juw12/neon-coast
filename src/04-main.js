@@ -279,6 +279,7 @@ const SETTINGS = [
   ['Graphics', 'quality', ['Fast', 'Pretty', 'Auto']],
   ['Sound', 'sound', ['Off', 'On']],
   ['Steering', 'steer', ['Stick', 'Arrows'], 'touch'],   // shown on a touch screen only
+  ['Traffic', 'busy', ['Steady', 'Batam time now'], 'batam'],   // on the Batam map only (part 3k of 03g)
 ];
 
 // ---------- how much is drawn ----------
@@ -513,6 +514,7 @@ function renderSettings() {
     box.innerHTML = '';
     for (const [label, key, options, only] of SETTINGS) {
       if (only === 'touch' && !touch.on) continue;
+      if (only === 'batam' && !BATAM) continue;
       const row = document.createElement('div');
       row.className = 'row';
       const name = document.createElement('span');

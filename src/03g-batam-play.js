@@ -1298,8 +1298,66 @@ function bResetSession() {
   bSettle(player.x, player.z);
   bView.radius = keep;
   bLift();
-  for (let k = 0; k < 70; k++) bSpawnTraffic(22, 250, k % 4 === 0);
-  for (let k = 0; k < 50; k++) bSpawnWalker(30, 150);
+  bBusyFill();
+}
+// ---------- how busy the roads are (part 3k) ----------
+// Steady, where the game starts and as it always was: the same number of vehicles and people near the player
+// at every hour. Batam's clock: the hour of the game is the hour in Batam now (UTC+7, no summer time there),
+// so the light is the light outside, and the numbers kept near the player follow the hour and the kind of day.
+// The table below is an ASSUMPTION about the shape of a day (two peaks on a working day, a long evening on
+// Saturday and Sunday, nearly nobody from 1 to 4). It is not measured traffic: no count of Batam's roads ships
+// with the game, and none is fetched while it runs. 1 is the steady number; public holidays are not known.
+const B_BUSY_BASE = { traffic: [26, 15], walkers: [22, 12] };
+const B_BUSY_HOURS = {
+  work: [0.15, 0.12, 0.1, 0.1, 0.15, 0.35, 0.8, 1.3, 1.2, 0.95, 0.85, 0.9, 1, 0.9, 0.85, 0.95, 1.2, 1.35, 1.25, 1, 0.8, 0.6, 0.4, 0.25],
+  rest: [0.2, 0.15, 0.12, 0.1, 0.12, 0.25, 0.45, 0.6, 0.75, 0.9, 1, 1.05, 1.05, 1, 1, 1.05, 1.1, 1.15, 1.2, 1.15, 1, 0.8, 0.55, 0.35],
+};
+const B_BUSY_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const B_BUSY_UTC = 7;                           // Batam is seven hours ahead of UTC all year
+const bBusy = { mode: 'steady', level: 1, hour: 9.5, day: 1, at: null, hours: B_BUSY_HOURS, base: B_BUSY_BASE, utc: B_BUSY_UTC };
+// the hour, the day and the level in Batam at an instant (ms since 1970)
+function bBusyAt(ms) {
+  const there = new Date(ms + B_BUSY_UTC * 3600000);
+  const hour = there.getUTCHours() + there.getUTCMinutes() / 60 + there.getUTCSeconds() / 3600;
+  const day = there.getUTCDay();
+  const table = day === 0 || day === 6 ? B_BUSY_HOURS.rest : B_BUSY_HOURS.work;
+  const h0 = Math.floor(hour);
+  const level = lerp(table[h0], table[(h0 + 1) % 24], hour - h0);
+  return { hour, day, level };
+}
+// called every frame: sets the mode from the setting, and in Batam's clock the hour and the numbers. Returns the level
+function bBusyApply() {
+  if (save.busy !== 1) save.busy = 0;
+  const clock = save.busy === 1;
+  if (!clock && bBusy.mode === 'steady' && bBusy.level === 1) return 1;
+  let level = 1;
+  if (clock) {
+    const now = bBusyAt(bBusy.at === null ? Date.now() : bBusy.at);
+    bBusy.hour = now.hour;
+    bBusy.day = now.day;
+    level = now.level;
+    tod = now.hour;
+  }
+  bBusy.mode = clock ? 'clock' : 'steady';
+  bBusy.level = level;
+  CROWD.traffic = B_BUSY_BASE.traffic.map((n) => Math.max(2, Math.round(n * level)));
+  CROWD.walkers = B_BUSY_BASE.walkers.map((n) => Math.max(2, Math.round(n * level)));
+  return level;
+}
+// the streets filled at the start of a game, by the level: at 1 and above exactly as it was
+function bBusyFill() {
+  const level = bBusyApply();
+  for (let k = 0; k < 70; k++) {
+    if (k % 4 === 0 || level >= 1 || Math.random() < level) bSpawnTraffic(22, 250, k % 4 === 0);
+  }
+  for (let k = 0; k < 50; k++) {
+    if (level >= 1 || Math.random() < level) bSpawnWalker(30, 150);
+  }
+}
+// the line in the pause menu; nothing when steady
+function bBusyText() {
+  if (bBusy.mode !== 'clock') return '';
+  return '     Traffic by the clock in Batam: ' + B_BUSY_DAYS[bBusy.day] + ' ' + clockText() + ', ' + bBusy.level.toFixed(2) + ' \u00d7 steady (an assumed day, not measured)';
 }
 function bRespawn() {
   const hit = {};
@@ -1315,6 +1373,7 @@ function bRespawn() {
 }
 const bRenderSettingsCity = renderSettings;
 function bRenderSettings() {
+  bBusyApply();
   bRenderSettingsCity();
   for (const id of ['btn-continue', 'btn-ferry']) $(id).style.display = 'none';
   for (const id of ['btn-end-shift', 'btn-shift', 'btn-oddjob']) $(id).hidden = true;
@@ -1332,6 +1391,7 @@ function bStartGame() {
     : 'Batam. F: get in the car or on the motorbike.  M: the map. Type a place, Ocarina for one, and press Enter.', 9);
 }
 function bUpdate(dt, realDt, shown) {
+  bBusyApply();
   // the world waits while the map is open: nobody drives into a wall while typing a name
   if (bigMap.open && state === 'play') return;
   const [fx, fz] = focus();
@@ -1705,6 +1765,7 @@ function bAutopilot(car, dt) {
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   aerial: bAerial,                           // the picture from above (only the bigger build has one)
+  busy: bBusy, busyAt: bBusyAt,              // how busy the roads are (part 3k); busy.at: an instant in place of now, for the checks
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
   // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot
@@ -1785,6 +1846,10 @@ const BT = BATAM ? {
     return { trace, arrived: !mission.blip, left: mission.blip ? route.length : 0, x: car ? car.x : player.x, z: car ? car.z : player.z, hp: car ? car.hp : -1, state, searches: bNav.searches };
   },
   auto: bAuto,
+  // run the game `steps` steps as it stands, nobody at the wheel
+  run(steps) {
+    for (let k = 0; k < steps; k++) update(STEP, STEP, false);
+  },
   hud(show) {
     $('hud').style.visibility = show ? '' : 'hidden';
   },
@@ -1793,15 +1858,16 @@ const BT = BATAM ? {
 } : null;
 
 function bStart() {
-  CROWD.traffic = [26, 15];
+  CROWD.traffic = B_BUSY_BASE.traffic.slice();
   CROWD.parked = [9, 6];
-  CROWD.walkers = [22, 12];
+  CROWD.walkers = B_BUSY_BASE.walkers.slice();
   bFarBuild();
   bSetRange();
   for (const id of ['money', 'stars', 'evade', 'timer']) {
     const el = $(id);
     if (el) el.style.display = 'none';
   }
+  $('btn-restart').textContent = 'Restart at the ferry terminal';
   $('btn-restart').onclick = () => {
     state = 'paused';
     bResetSession();

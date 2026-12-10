@@ -187,7 +187,7 @@ if (BATAM) {
   const bSettingsMap = renderSettings;
   renderSettings = function () {
     bSettingsMap();
-    $('progress').textContent = 'Batam \u00b7 jobs done ' + (save.bJobs || 0) + ' \u00b7 $' + save.money.toLocaleString('en-US') + '     Time ' + clockText();
+    $('progress').textContent = 'Batam \u00b7 jobs done ' + (save.bJobs || 0) + ' \u00b7 $' + save.money.toLocaleString('en-US') + '     Time ' + clockText() + bBusyText();
   };
   const bStartMap = bStart;
   bStart = function () {
