@@ -606,8 +606,11 @@ def check_judge(browser):
         answers[found.group(1)] = found.group(2)
     shutil.rmtree(room, ignore_errors=True)
     if len(answers) < len(files):
+        # why, in this line: the reply file stays on the computer that ran the check (on GitHub's it was not kept,
+        # so the first runs of the judge there said NOT RUN and nobody could read the reason)
+        why = " | ".join(line.strip() for line in reply.splitlines() if line.strip() and line.strip() != "{}")[:400]
         check(5, "ten unlabelled landmark screenshots, a separate judge names 8 of 10", None,
-              f"the judge ({judge_name}) gave no usable answer ({len(answers)} of {len(files)} pictures named): see {SHOTS / 'judge-reply.txt'}")
+              f"the judge ({judge_name}) gave no usable answer ({len(answers)} of {len(files)} pictures named): see {SHOTS / 'judge-reply.txt'}; it said: {why or 'nothing'}")
         return
     right = [name for name in files if answers.get(name) == key[name]]
     wrong = {name: f"{key[name]} was called {answers.get(name)}" for name in files if name not in right}

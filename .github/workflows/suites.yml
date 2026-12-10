@@ -133,6 +133,7 @@ jobs:
             test/batam-drive-result.json
             test/shots/batam/judge/
             test/shots/batam/judge-key.json
+            test/shots/batam/judge-reply.txt
             test/shots/batam/drive-arrived.png
           if-no-files-found: ignore
 
