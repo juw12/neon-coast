@@ -10043,6 +10043,45 @@ function bCutout(material, extra) {
   material.customProgramCacheKey = () => (extra ? 'batam-far' : grain ? 'batam-ground-grain' : 'batam-ground');
   return material;
 }
+// ---------- the picture from above (only the bigger build, NeonCoastHD.html, carries it) ----------
+// EOxCloudless 2016 (Sentinel-2, 10 m a dot) in the map's own grid: tools/batam_aerial.py. It is the colour of
+// the ground and of the far sheet, so the big map and the radar show it too. The land-use shapes keep their
+// edges over it: paved things nearly whole, the rest as a tint.
+const bAerial = { on: false, img: null, info: typeof BATAM_AERIAL === 'undefined' ? null : BATAM_AERIAL, painted: 0 };
+const B_LAND_OVER = [0, 0.2, 0.2, 0.7, 0.16, 0.16, 0.16, 0.5, 0.3, 0.18, 0.22, 0.18, 0.8, 0.25, 1, 1];
+// into a context that counts in metres of the map; two dots more on every side, so squares meet without a seam
+function bAerialDraw(g, x0, z0, w, d) {
+  const a = bAerial.info;
+  const pad = a.step * 2;
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bAerial.img, (x0 - pad - a.x0) / a.step, (z0 - pad - a.z0) / a.step, (w + 2 * pad) / a.step, (d + 2 * pad) / a.step,
+    x0 - pad, z0 - pad, w + 2 * pad, d + 2 * pad);
+  bAerial.painted++;
+}
+// the picture is unpacked after the page has started: what was painted without it is painted again
+function bAerialRepaint() {
+  for (const chunk of bChunks.values()) {
+    if (!chunk.tex) continue;
+    const old = chunk.tex;
+    chunk.tex = bGroundTexture(chunk.ci, chunk.cj, BM.X0 + chunk.ci * B_CHUNK, BM.Z0 + chunk.cj * B_CHUNK);
+    chunk.mat.map = chunk.tex;
+    old.dispose();
+  }
+  if (bFar.canvas) {
+    bFarPaint(bFar.canvas, bFar.scale);
+    bFar.tex.needsUpdate = true;
+  }
+}
+if (BATAM && bAerial.info) {
+  const img = new Image();
+  img.onload = () => {
+    bAerial.img = img;
+    bAerial.on = true;
+    bAerialRepaint();
+  };
+  img.src = bAerial.info.src;
+}
 function bGroundTexture(ci, cj, x0, z0) {
   const m = BM;
   const g = bPaintCtx;
@@ -10052,11 +10091,14 @@ function bGroundTexture(ci, cj, x0, z0) {
   g.fillRect(0, 0, B_CHUNK, B_CHUNK);
   g.setTransform(1, 0, 0, 1, -x0, -z0);
   const shapes = bShapesIn(x0, z0, x0 + B_CHUNK, z0 + B_CHUNK);
+  if (bAerial.on) bAerialDraw(g, x0, z0, B_CHUNK, B_CHUNK);
   for (const s of shapes) {
     if (s.code === 14) continue;
+    if (bAerial.on) g.globalAlpha = B_LAND_OVER[s.code] || 0.2;
     g.fillStyle = B_LAND_COLOR[s.code] || B_BASE;
     g.fill(bShapePath(s));
   }
+  g.globalAlpha = 1;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'multiply';
   g.drawImage(bNoise, 0, 0);
@@ -10768,24 +10810,25 @@ function bSettle(x, z) {
 }
 
 // ---------- the far land: one picture of the island on a coarse sheet ----------
-const bFar = { canvas: null, scale: 1, tiles: [] };
-function bFarBuild() {
+const bFar = { canvas: null, scale: 1, tiles: [], tex: null };
+function bFarPaint(c, scale) {
   const m = BM;
   const W = m.X1 - m.X0;
   const D = m.Z1 - m.Z0;
-  const size = touch.on ? 1024 : 2048;
-  const scale = size / W;
-  const c = mkCanvas(size, Math.round(D * scale));
   const g = c.getContext('2d');
+  g.globalCompositeOperation = 'source-over';
   g.setTransform(scale, 0, 0, scale, -m.X0 * scale, -m.Z0 * scale);
   g.fillStyle = B_BASE;
   g.fillRect(m.X0, m.Z0, W, D);
+  if (bAerial.on) bAerialDraw(g, m.X0, m.Z0, W, D);
   for (const s of m.land) {
     if (s.code === 14) continue;
+    if (bAerial.on) g.globalAlpha = B_LAND_OVER[s.code] || 0.2;
     g.fillStyle = B_LAND_COLOR[s.code] || B_BASE;
     g.fill(bShapePath(s));
   }
-  g.fillStyle = 'rgba(226,220,205,0.85)';
+  g.globalAlpha = 1;
+  g.fillStyle = bAerial.on ? 'rgba(226,220,205,0.3)' : 'rgba(226,220,205,0.85)';
   for (let i = 0; i < m.nb; i++) {
     g.fillRect(m.bBox[i * 4], m.bBox[i * 4 + 1], Math.max(10, m.bBox[i * 4 + 2] - m.bBox[i * 4]), Math.max(10, m.bBox[i * 4 + 3] - m.bBox[i * 4 + 1]));
   }
@@ -10811,10 +10854,21 @@ function bFarBuild() {
   for (const s of m.land) {
     if (s.code === 14) g.fill(bShapePath(s));
   }
+}
+function bFarBuild() {
+  const m = BM;
+  const W = m.X1 - m.X0;
+  const D = m.Z1 - m.Z0;
+  // the bigger build has a picture worth the dots: 10 m of it to 8 m of sheet on a desk, 16 m on a phone
+  const size = bAerial.info ? (touch.on ? 2048 : 4096) : (touch.on ? 1024 : 2048);
+  const scale = size / W;
+  const c = mkCanvas(size, Math.round(D * scale));
+  bFarPaint(c, scale);
   bFar.canvas = c;
   bFar.scale = scale;
 
   const tex = new T.CanvasTexture(c);
+  bFar.tex = tex;
   tex.flipY = false;
   tex.anisotropy = 4;
   const material = bCutout(new T.MeshLambertMaterial({ map: tex }), (shader) => {
@@ -13444,6 +13498,7 @@ function bAutopilot(car, dt) {
 // what the checks read and do (window.NEON.batam)
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
+  aerial: bAerial,                           // the picture from above (only the bigger build has one)
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
   // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot

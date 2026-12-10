@@ -1704,6 +1704,7 @@ function bAutopilot(car, dt) {
 // what the checks read and do (window.NEON.batam)
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
+  aerial: bAerial,                           // the picture from above (only the bigger build has one)
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
   // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot
