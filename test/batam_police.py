@@ -1,6 +1,6 @@
 """The police on the Batam map, checked in real Chrome: python test/batam_police.py
 
-Gates P1 to P14. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
+Gates P1 to P19. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
 chase in seconds the checks step the game themselves (NEON.batam.police.run: the same update, 60 steps to the
 second, no pictures in between), seat the player with NEON.batam.carAt, and let the driver of test/batam.py
 (NEON.batam.drive) take the wheel. Stars are given the way the game gives them (NEON.crime) or set
@@ -33,6 +33,12 @@ P13 a quiet town: with the traffic on a patrol car answers a call (one car, sire
 P14 the traffic gives way: a van from a side road and a rider on the through road, set to meet at a junction 20
     times (both ways along the road, the van turning either way, five distances). Nobody is hit, the rider is
     never held up (its time alone through the junction, plus half a second), and the van gets through too
+P15 to P17 the traffic along a road: a queue round a bend behind a van that stops for good, a fork, a car that
+    stands in the lane with a driver coming the other way (their own lines say what is counted)
+P18 the checks' driver goes round what stands in its lane with nobody driving it: a motorbike, a car and a van
+    lying across the lane at three places, nine runs. All past, no health lost, the thing not pushed
+P19 no wall in a lane: road points all over the island, a spot where a driver keeps in each lane, and a wall
+    within 1.2 m of at most 0.5% of them. The test looks at the outlines itself
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
 """
@@ -53,7 +59,7 @@ GAME = ROOT / "NeonCoast.html"
 URL = GAME.as_uri() + "#batam"
 SHOTS = ROOT / "test" / "shots" / "batam"
 REF = ROOT / "test" / "batam-ref.json.gz"
-GATES = 17
+GATES = 19
 
 # the rules as the README states them; the game's own numbers are read too and must agree
 COP_FROM, COP_TO = 85.0, 215.0     # m from the player a patrol car joins at
@@ -92,6 +98,163 @@ MERGE_HELD = 1.0                   # s the one that goes first may take longer t
 MERGE_WAITED = 3                   # meetings of the 8 in which the van has to have held back, at least
 ROUND_FROMS = [0, 55, 70, 85, 100, 115, 130]    # m beyond the standing car the oncoming driver of P17 starts at (0: nobody comes)
 ROUND_LIMIT = 30                   # s for the van to be past the standing car and the oncoming driver past both
+PASS_KINDS, PASS_SIDES = ["bike", "sedan", "van"], [-1.4, 0, 1.0]   # what lies in the lane of P18, and m to the left of where the driver keeps
+PASS_LIMIT = 60                    # s for the checks' driver to be 40 m past it
+PASS_MOVED = 0.1                   # m it may have been pushed, at most
+PASS_VERGE = 1.5                   # m the middle of the car may leave the tarmac going round it, at most
+WALL_POINTS, WALL_SEED, WALL_R = 3000, 20, 1.2   # P19: road points, the seed, m round a spot in a lane
+WALL_SHARE = 0.005                 # of the lane spots, with a wall that near, at most (the build before run 20: 0.0262)
+
+# P18: something stands in the lane of the checks' driver with nobody driving it. Arguments: the start, the kinds, m to
+# the left of where the driver keeps (a list), s at most.
+AUTO_ROUND = r"""([hx, hz, kinds, sides, limit]) => {
+  const B = NEON.batam, m = B.map;
+  const edgeAt = (e, s) => {
+    let j = m.eo[e], left = Math.max(0, s);
+    const end = m.eo[e + 1] - 1;
+    for (;;) {
+      const seg = Math.hypot(m.px[j + 1] - m.px[j], m.pz[j + 1] - m.pz[j]) || 1;
+      if (left <= seg || j + 1 === end) {
+        const ux = (m.px[j + 1] - m.px[j]) / seg, uz = (m.pz[j + 1] - m.pz[j]) / seg;
+        left = Math.min(left, seg);
+        return { x: m.px[j] + ux * left, z: m.pz[j] + uz * left, ux, uz };
+      }
+      left -= seg;
+      j++;
+    }
+  };
+  // the two-way road nearest the start: class 2 to 5, 300 m or longer, at least 3 m to a side, no corner of over 12 degrees in its first 260 m
+  let best = null;
+  for (let e = 0; e < m.eLen.length; e++) {
+    const cls = m.ef[e] & 7;
+    if ((m.ef[e] & (8 | 16)) || cls < 2 || cls > 5 || m.eLen[e] < 300 || m.eHalf[e] < 3) continue;
+    const p0 = edgeAt(e, 0);
+    const d = Math.hypot(p0.x - hx, p0.z - hz);
+    if (best && d >= best.d) continue;
+    let worst = 0, prev = edgeAt(e, 0);
+    for (let s = 10; s <= 260; s += 10) {
+      const q = edgeAt(e, s);
+      worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, prev.ux * q.ux + prev.uz * q.uz))));
+      prev = q;
+    }
+    if (worst > 0.21) continue;
+    best = { e, d, worst };
+  }
+  if (!best) return null;
+  const e = best.e, half = m.eHalf[e], lane = half * 0.5;
+  const start = edgeAt(e, 10), goal = edgeAt(e, 250);
+  const rows = [];
+  let meAt = null;
+  B.traffic.people = false;
+  for (const kind of kinds) for (const side of sides) {
+    NEON.setWanted(0);
+    if (!meAt) { const me = B.carAt(start.x, start.z, 'sedan'); meAt = [me.x, me.z, me.h]; }
+    B.phys.put(meAt[0], meAt[1], meAt[2], 0);
+    const car = NEON.player.car;
+    // it stands in the driver's lane 100 m on, `side` m left of where the driver keeps, across the road, with nobody on it
+    const p = edgeAt(e, 110);
+    const off = lane + side;
+    const thing = NEON.addVehicle(kind, p.x + p.uz * off, p.z - p.ux * off, Math.atan2(p.ux, p.uz) + 1.2, null);
+    const hp = [car.hp, thing.hp];
+    const at0 = [thing.x, thing.z];
+    B.setRoute(goal.x + goal.uz * lane, goal.z - goal.ux * lane);
+    let steps = 0, nearest = 1e9, stood = 0, out = 0, arrived = false;
+    const along = () => (car.x - p.x) * p.ux + (car.z - p.z) * p.uz;
+    while (steps < limit * 60 && along() < 40) {
+      const got = B.drive(6, 0);
+      steps += 6;
+      nearest = Math.min(nearest, Math.hypot(car.x - thing.x, car.z - thing.z));
+      if (Math.abs(car.vf) < 0.5) stood += 0.1;
+      // how far the middle of the car gets from the tarmac
+      const lat = (car.x - p.x) * p.uz - (car.z - p.z) * p.ux;
+      out = Math.max(out, Math.abs(lat) - half);
+      if (got.arrived) { arrived = true; break; }
+    }
+    rows.push({ kind, side, secs: +(steps / 60).toFixed(1), past: along() >= 40 || arrived, lost: [+(hp[0] - car.hp).toFixed(2), +(hp[1] - thing.hp).toFixed(2)],
+      nearest: +nearest.toFixed(2), stood: +stood.toFixed(1), out: +out.toFixed(2), moved: +Math.hypot(thing.x - at0[0], thing.z - at0[1]).toFixed(2) });
+    NEON.removeVehicle(thing);
+  }
+  B.traffic.people = true;
+  return { e, d: Math.round(best.d), cls: m.ef[e] & 7, half, rows };
+}"""
+
+# P19: road points all over the island, a spot in each lane, and whether a wall is within r of it. Arguments: the
+# start, how many points, the seed, r, and whether every building of the island is looked at too.
+LANE_WALLS = r"""([hx, hz, n, seed, r, all]) => {
+  const B = NEON.batam, m = B.map;
+  // the test's own index of the buildings, by the box of each outline as it is now (the game only ever draws an
+  // outline inwards after this, so the box stays right), on a grid of 50 m
+  const CELL = 50, index = new Map();
+  for (let i = 0; i < m.bo.length - 1; i++) {
+    if (m.bKind[i] === 7) continue;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let k = m.bo[i]; k < m.bo[i + 1]; k++) {
+      x0 = Math.min(x0, m.bx[k]); x1 = Math.max(x1, m.bx[k]);
+      z0 = Math.min(z0, m.bz[k]); z1 = Math.max(z1, m.bz[k]);
+    }
+    for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+      const key = cx * 100003 + cz;
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(i);
+    }
+  }
+  const own = (x, z, r) => {
+    for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) {
+      for (const i of index.get(cx * 100003 + cz) || []) {
+        if (m.bKind[i] === 7) continue;
+        let inside = false, best = r * r;
+        for (let a = m.bo[i], b = m.bo[i + 1] - 1; a < m.bo[i + 1]; b = a++) {
+          const dx = m.bx[b] - m.bx[a], dz = m.bz[b] - m.bz[a];
+          if ((m.bz[a] > z) !== (m.bz[b] > z) && x < (dx * (z - m.bz[a])) / dz + m.bx[a]) inside = !inside;
+          const len2 = dx * dx + dz * dz;
+          const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - m.bx[a]) * dx + (z - m.bz[a]) * dz) / len2)) : 0;
+          best = Math.min(best, (x - m.bx[a] - dx * t) ** 2 + (z - m.bz[a] - dz * t) ** 2);
+        }
+        if (inside || best < r * r) return { i, kind: m.bKind[i], state: 0 };
+      }
+    }
+    return null;
+  };
+  // the game is asked first, which makes it draw back the buildings at that spot as it does in play (builds before
+  // run 20 have nothing to ask); the answer that counts is the test's own, from the outlines as they then are
+  const wall = (x, z, r) => {
+    const said = B.wallAt ? B.wallAt(x, z, r) : null;
+    const seen = own(x, z, r);
+    if (B.wallAt && !said !== !seen) out.differ++;
+    return seen ? Object.assign(seen, { state: said ? said.state : 0 }) : null;
+  };
+  const t0 = performance.now();
+  const hit = {};
+  const out = { points: 0, lanes: 0, walled: 0, byCls: {}, lanesByCls: {}, byState: {}, places: [], differ: 0 };
+  for (const [x, z, e] of B.sample(n, seed)) {
+    if (m.ef[e] & 16) continue;                       // on a bridge
+    if (!B.nearRoad(x, z, 3, 7, hit) || hit.e !== e) continue;
+    const i = hit.i;
+    const len = Math.hypot(m.px[i + 1] - m.px[i], m.pz[i + 1] - m.pz[i]) || 1;
+    const ux = (m.px[i + 1] - m.px[i]) / len, uz = (m.pz[i + 1] - m.pz[i]) / len;
+    const half = m.eHalf[e], cls = m.ef[e] & 7;
+    // where a car keeps: the game's rule for a driver (side 0.2 in the traffic is nearer the middle than this)
+    const offs = m.ef[e] & 8 ? [half >= 3.4 ? half * 0.45 : 0] : [half * 0.5, -half * 0.5];
+    out.points++;
+    for (const off of offs) {
+      out.lanes++;
+      out.lanesByCls[cls] = (out.lanesByCls[cls] || 0) + 1;
+      const w = wall(x + uz * off, z - ux * off, r);
+      if (!w) continue;
+      out.walled++;
+      out.byCls[cls] = (out.byCls[cls] || 0) + 1;
+      out.byState[w.state] = (out.byState[w.state] || 0) + 1;
+      if (out.places.length < 8) out.places.push([Math.round(x), Math.round(z), cls, w.i, w.kind, w.state]);
+    }
+  }
+  out.ms = Math.round(performance.now() - t0);
+  if (all && B.wallAt) {
+    const t1 = performance.now();
+    for (let i = 0; i < m.bo.length - 1; i++) B.wallAt(m.bx[m.bo[i]], m.bz[m.bo[i]], 0.01);
+    out.island = Object.assign({ ms: Math.round(performance.now() - t1) }, B.setBacks);
+  }
+  return out;
+}"""
 
 # P14: the staged junction. Arguments: the start, m of the rider, m of the van (a list), s at most.
 CROSSING = r"""([hx, hz, mainFrom, sideFroms, limit]) => {
@@ -1102,6 +1265,39 @@ def main():
                  f"(the slowest {max(r['secs'] for r in met):.1f} s, alone {met[0]['secs']:.1f} s), the van stood up to {max(r['stood'] for r in met):.1f} s, passed "
                  f"the car at {min(r['nearDead'] for r in met):.2f} m and the oncoming driver at {close:.2f} m at the nearest (centre to centre)")
         facts["round"] = gone
+
+        # ---- P18: something stands in the lane of the checks' driver with nobody driving it
+        clear(page, False)
+        went = page.evaluate(AUTO_ROUND, home + [PASS_KINDS, PASS_SIDES, PASS_LIMIT])
+        name18 = "the checks' driver goes round what stands in its lane with nobody driving it, without a touch"
+        if went is None:
+            gate(18, name18, False, "no road found near the start: two-way, 300 m, straight for 260 m")
+        else:
+            runs = went["rows"]
+            late = [r for r in runs if not r["past"]]
+            hurt = [r for r in runs if any(x > 0 for x in r["lost"])]
+            shoved = [r for r in runs if r["moved"] > PASS_MOVED]
+            off = max(r["out"] for r in runs)
+            ok = not late and not hurt and not shoved and off <= PASS_VERGE
+            gate(18, name18, ok,
+                 f"a two-way road {2 * went['half']:.1f} m wide, a motorbike, a car and a van lying across the driver's lane 100 m on, at "
+                 f"{', '.join(f'{s:+.1f}' for s in PASS_SIDES)} m from where the driver keeps, {len(runs)} runs: {len(late)} not past in {PASS_LIMIT} s "
+                 f"({min(r['secs'] for r in runs):.1f} to {max(r['secs'] for r in runs):.1f} s; the driver stood up to {max(r['stood'] for r in runs):.1f} s), "
+                 f"{len(hurt)} with health lost, {len(shoved)} with the thing pushed (the most {max(r['moved'] for r in runs):.2f} m, limit {PASS_MOVED} m), "
+                 f"the middle of the car up to {off:.2f} m off the tarmac (limit {PASS_VERGE} m)")
+        facts["pass"] = went
+
+        # ---- P19: no wall in a lane
+        clear(page, False)
+        walls = page.evaluate(LANE_WALLS, home + [WALL_POINTS, WALL_SEED, WALL_R, True])
+        share = walls["walled"] / max(1, walls["lanes"])
+        isle = walls.get("island")
+        ok = walls["lanes"] >= 2000 and share <= WALL_SHARE and walls["differ"] == 0
+        gate(19, "no wall in a lane: the buildings stand back from the road", ok,
+             f"{walls['points']} road points all over the island (seed {WALL_SEED}, none on a bridge), {walls['lanes']} spots where a driver keeps: a wall within "
+             f"{WALL_R} m of {walls['walled']} ({100 * share:.2f}%, limit {100 * WALL_SHARE:.1f}%), by the test's own outline test; the game answered differently at "
+             f"{walls['differ']}" + (f"; all {isle['seen']} buildings looked at in {isle['ms']} ms: {isle['drawn']} drawn back, {isle['left']} left in a road" if isle else ""))
+        facts["walls"] = walls
 
         # ---- P12: shot down; four stars; nothing logged
         clear(page, False)
