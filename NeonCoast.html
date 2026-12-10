@@ -14096,7 +14096,7 @@ function bDriverSees(car, range) {
 // The same for one that has a driver and still does not move: nose to nose with a rider who waits for the car that
 // waits for it (193 s in a trip of run 20), the driver gives it B_AUTO_ROUND.jam s, longer than anybody gives way
 // (7 s), and then goes round it too.
-const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2, jam: 12, knot: 9 };
+const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, run: 2.5, most: 12, room: 10, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2, jam: 12, knot: 9 };
 function bAutoRound(car, near, off, half, dt) {
   const R = B_AUTO_ROUND;
   const myLat = (car.x - near.x) * near.dz - (car.z - near.z) * near.dx;       // m left of the middle of the road
@@ -14109,12 +14109,14 @@ function bAutoRound(car, near, off, half, dt) {
   const was = bAuto.jammed || [];
   const still = [];                                                            // what stands ahead: [it, m ahead, m left of the middle, width, length]
   const keptJam = [];
+  let behind = Infinity;                                                       // m of free road behind its tail, in its line
   for (const o of vehicles) {
     if (o === car) continue;
     const dx = o.x - near.x;
     const dz = o.z - near.z;
     const ahead = dx * near.dx + dz * near.dz + 1;                             // `near` is a metre ahead of the car
     const lat = dx * near.dz - dz * near.dx;
+    if (ahead < 0 && Math.abs(lat - myLat) < (car.t.wid + o.t.wid) / 2 + 0.5) behind = Math.min(behind, -ahead - (car.t.len + o.t.len) / 2);
     if (ahead > from + R.clear || Math.abs(lat) > half + 2.5) continue;
     // one with a driver that has not moved for as long as the car has stood (R.jam), and stays one until it moves or is passed
     const jammed = o.driver && !o.dead && Math.hypot(o.vx, o.vz) < 0.5 && (bAuto.jam > R.jam || was.includes(o));
@@ -14185,8 +14187,18 @@ function bAutoRound(car, near, off, half, dt) {
       // not beside it yet: no faster than it can still stop behind it, and too close to pull out it backs up first
       if (inLine && stoodAt > 0.5) {
         bAuto.cap = Math.min(R.pace, Math.sqrt(2 * R.ease * Math.max(0, room - 1)));
-        // squeezing by on the verge it has further to go sideways, so it starts from further back
-        if (room < (squeeze ? R.pull * 2.4 : R.pull) && Math.abs(car.vf) < 0.4 && bAuto.back <= 0) bAuto.back = R.back;
+        // squeezing by on the verge it has further to go sideways, so it starts from further back. And the further
+        // it has to go sideways, the more road it needs for it (R.run m for each metre, R.most at most): with 4.2 m
+        // to go and 5.5 m of room it set off, stopped a metre short, backed up and tried again, four times over
+        // (56 s for a knot of two riders, 60 s once on GitHub's computer). It now backs up before it sets off,
+        // straight back along the road, when nobody is within R.room m behind its tail.
+        const togo = Math.abs(off + want - myLat);
+        const least = squeeze ? R.pull * 2.4 : R.pull;
+        const pull = behind > R.room ? Math.max(least, Math.min(R.most, R.run * togo)) : least;
+        if (room < pull && Math.abs(car.vf) < 0.4 && bAuto.back <= 0) {
+          bAuto.back = R.back;
+          bAuto.straight = true;
+        }
       }
     } else if (inLine) {
       bAuto.cap = Math.sqrt(2 * R.ease * Math.max(0, room - 3));               // no room, or somebody comes: it waits behind it
@@ -14309,11 +14321,17 @@ function bAutopilot(car, dt) {
   if (bAuto.still > 3) {
     bAuto.still = 0;
     bAuto.back = 1.4;
+    bAuto.straight = false;
   }
   if (bAuto.back > 0) {
     bAuto.back -= dt;
     keys.KeyS = true;
-    touch.sx = -touch.sx;
+    if (bAuto.straight) {
+      // backing up to pull out round something: straight back along the road. With the wheel turned the other way
+      // (below), 2.2 s of it took the tail 0.8 m off the tarmac, and twice in a row 5 m.
+      const lean = clamp(wrapPi(Math.atan2(near.dx, near.dz) - car.h) * 2.2, -1, 1);
+      touch.sx = Math.sign(lean) * Math.pow(Math.abs(lean), 2 / 3);
+    } else touch.sx = -touch.sx;                                                // stuck: the wheel the other way, as in a turn in three
     return;
   }
   // to stand is to stand: the car creeps at 1.4 m/s with no pedal down, and crept into what it was waiting behind

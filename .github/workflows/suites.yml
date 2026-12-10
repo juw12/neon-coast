@@ -65,9 +65,11 @@ jobs:
   # The second map has a pass line of its own (test/batam.py): roads and landmarks against raw OpenStreetMap
   # positions, a scripted drive from the ferry terminal to the Barelang bridge, the frame rate of an emulated
   # phone against the build of main, the game with the network off. Its fifth check hands ten screenshots
-  # without labels to a judge: tools/batam_judge.py, a vision model of GitHub Models asked one picture a call
-  # with the list of the eight places (on 2026-12-08 the same service answered every request with the two
-  # letters OK; an answer that names no place counts as no answer, and the check then says NOT RUN).
+  # without labels to a judge: tools/batam_judge.py, a vision model asked one picture a call with the list of
+  # the eight places. Which model: the repository variable BATAM_JUDGE_URL (a chat-completions address that
+  # takes pictures), the secret BATAM_JUDGE_KEY and the variable BATAM_JUDGE_MODEL. None is set yet, and the
+  # default, GitHub Models, answers every request with the two letters OK (2026-12-08, and runs 48463597411
+  # and 48474486218), so the check says NOT RUN and why. A person can judge: tools/batam_judge_page.py.
   batam:
     name: batam (this commit)
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam' }}
@@ -80,6 +82,9 @@ jobs:
       PYTHONUTF8: "1"
       NEON_FPS_UNCAPPED: "1"
       BATAM_JUDGE: python ${{ github.workspace }}/tools/batam_judge.py {files}
+      BATAM_JUDGE_URL: ${{ vars.BATAM_JUDGE_URL }}
+      BATAM_JUDGE_KEY: ${{ secrets.BATAM_JUDGE_KEY }}
+      BATAM_JUDGE_MODEL: ${{ vars.BATAM_JUDGE_MODEL }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
