@@ -697,6 +697,91 @@ much is not settled by these figures. The setting is a button, is kept over a re
 the numbers back. The gates check that the game does what its table says; nothing checks the table against
 Batam, because there is nothing measured to check it against.
 
+### A height for each building, and live traffic that waits for a key (run 23)
+
+Juwen: "fix all the limits, make key urself u can do it bfr, use google cause momentarily this no sell".
+
+**The key was not made.** A key for traffic belongs to an account at TomTom, HERE or Google, and an account
+is a person's: a name, an e-mail address that can be read to confirm it, a password its owner keeps, and at
+Google a payment card. What was done "before" (GitHub, Cloudflare) went through accounts that were already
+signed in on this computer; there is no traffic account among them, and the only mailbox here is the one of
+Juwen's employer, which is not this project's to use. Everything around the key is built and waits for it:
+sign up at developer.tomtom.com (free), then in `server/` run `npx wrangler secret put TOMTOM_KEY` and paste
+it. Until then the server answers `503 no_key` and the game says so.
+
+**Google, again.** That the game is not sold at the moment does not lift Google's terms: the Map Tiles API
+may not be stored, used offline or have shapes taken out of it whatever the use, and it needs a Google Cloud
+account with billing, which is Juwen's to open. What Google does publish for anyone is used instead:
+**Open Buildings 2.5D Temporal V1** (Google Research, CC BY 4.0), which holds a height for each building.
+
+**Heights.** `python tools/batam_heights.py build` reads the 2023 layer of that data over Batam at 4 m a dot
+(3,676,570 dots read) and writes one height per building, in half metres, into
+`src/hd/02-batam-heights.js` (166,562 bytes). In the bigger build a building is as high as that says, and its
+floors are counted from it; the small build carries no heights and is as it was.
+
+| of 264,589 buildings in the bigger build | how many |
+|---|---|
+| get a height from the data (114,440 of OpenStreetMap's, 101,394 of the further ones) | 215,834 |
+| the data reads under 2.5 m: they keep the guess by kind | 48,553 |
+| floors or a height counted by a person in OpenStreetMap: they keep that | 202 |
+
+The middle height is 4.5 m, the highest 94.0 m, and 676 are 20 m or more. **What it is not**: a survey. It is
+an estimate a model makes from Sentinel-2 pictures (Google gives a mean error of about 1.5 m), for 2023, and
+it is unreliable on towers: the Balmoral Tower, 35 floors in OpenStreetMap, reads 0 m. That is why a
+building somebody counted keeps its count. Whether the data lies where the map does was checked before it was
+used: of 3,000 building centres of OpenStreetMap 2,580 read 2.5 m or more, against 1,391 at points 90 m away.
+The buildings are still plain boxes: the right height, no real front.
+
+**Live traffic.** The setting *Traffic* has a third choice, **Live**. With it the game asks the sync server
+(`GET /v1/traffic`, the same Cloudflare Worker that keeps the saves) how fast twelve of Batam's main roads are
+now against how fast they are when empty: Jalan Jenderal Sudirman, Jenderal Ahmad Yani, Raja Haji
+Fisabilillah, Yos Sudarso, Duyung, Laksamana Bintan, Gajah Mada, Soeprapto, Brigjen Katamso, Pangeran
+Diponegoro, Hang Tuah and Trans Barelang. Each point is the middle node of the longest OpenStreetMap way of
+that name, or, where a side road joins within 25 m of it (seven of the twelve), the nearest node or half-way
+point of the way where none does. Within 2.5 km of a point the drivers go at the measured share of their
+speed, and the number kept near the player is the clock's level times (1 + (1 - share)): a road at half its
+free speed is half as full again. **That link between a speed and a crowd is an assumption** (a straight
+line), not a measurement. The server keeps one answer for half an hour, so a month costs at most
+12 x 48 x 31 = 17,856 questions of the 20,000 TomTom gives free (a figure read on its price page, not
+tested), and stops asking at 18,000. Nothing is fetched unless *Live* is chosen; with no key, no connection or
+an answer older than an hour and a half the game runs by the clock and the pause menu says which.
+**It has never run against TomTom**: there is no key. The checks use a stand-in on this computer that answers
+in the same shape and is labelled "a stand-in, not measured" wherever it shows.
+
+**Two smaller limits of run 22.** Public holidays now take the table of a Sunday: 17 days of 2026 and 18 of
+2027, from the government's joint decree as read in December 2026 (the days of joint leave are not in it, and
+a year that is not listed has none). And on a phone the busiest hour is held to 1.15 of steady (30 vehicles,
+not 35), because the frame rate there is worth more than five vehicles; on a computer the ceiling is 1.6.
+
+**Two faults of this run, found by its own checks.** The first push of the heights did not open at all in the
+bigger build (the table of floor heights was set further down the file than it was first used); `test/batam_hd.py`
+stopped at H1 here and showed it, after the push, because the suite had not been run before it. And B9 failed
+twice on GitHub: five of the twelve points sat exactly where a side road without a name joins, so at three of
+them the game's nearest road was the side road. The points were moved 27 to 67 m along their own road, in the
+game and on the server.
+
+**Checked.** GitHub run 48578933091 on `1f008e7`: GitHub gave no macOS computer to three of the Batam jobs, twice ("The job was not acquired by Runner of type hosted even after multiple attempts"), so they ran on a third and a fourth start of the same run. `test/batam_busy.py`: **the first attempt failed, 8 of 9: B5, the emulated phone at the busiest hour, 90 against 112 frames a second (0.80, limit 0.90); the second attempt passed 9 of 9 with 101 against 107.** It is the third run in a row in which B5 fails first and passes second. The six pairs of this run give 0.88, 0.88, 0.80, 1.11, 0.97 and 0.94 (middle 0.91): the busiest hour costs a phone about a tenth, which is the limit itself, so **this gate passes by its second attempt and not firmly**. B9: 12 of 12 points within 15 m of the road they are named after, the furthest 0.9 m. `test/batam.py` 5 of 6, check 5 not run (no judge there): 200 of 200 road points, worst 0.75 m; landmarks worst 14.8 m; the drive arrived 21 m from the bridge; 135 against 109 frames a second. batam jobs 7 of 7. `test/batam_hd.py` 12 of 12 at the first attempt (H11: 215,834
+of 264,589 buildings carry a height in the bigger build and none in the small one; H12: of 300 buildings by lot
+none stands elsewhere or at another height than the tool read, and 60 that a person counted are unchanged;
+H7: 140 against 136 frames a second). `test/batam_resume.py` 14 of 14 at the first attempt; batam map, batam
+physics, batam look and batam police passed. On this Windows computer, which was about 85 % busy with other
+work: `server/test_server.mjs` 37 of 37; B8 and B9 of `test/batam_busy.py` pass (12 of 12 points on the road
+they are named after) and an earlier whole run passed B1 to B4 and B6 to B8 and **failed B5** (38 against 47
+frames a second); `test/batam_hd.py` 11 of 12 with **H7 failed** (78 against 91, while other checks ran on the
+same computer), and a second run stopped at a picture of the screen that took over 30 s. Frame rates measured
+here are not worth much; they are given because they were measured.
+
+**The Traffic row on a phone held sideways** (844 x 390) lies below the edge of the pause menu. It was tried
+with an emulated finger (real touch events, not a script moving the page): one stroke moves the menu its
+whole 149 dots, the row comes up, a tap on *Live* chooses it. Not tried on a real phone.
+
+**Still limits.** No key, so live traffic has never run against TomTom; the link between a speed and a crowd
+is an assumption; twelve points are not an island. The heights are an estimate, the buildings plain boxes
+without a real front, a terrace often one block, the picture from above from 2016 and 2017. The clock table
+is an assumption. B5 passes by its second attempt (see above). Nobody overtakes, there is no rule for a roundabout. Not played by hand,
+and not on a real phone. By the builder's own count it is still about 5 to 6 % of what GTA 6 is.
+
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a

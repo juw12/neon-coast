@@ -2268,6 +2268,89 @@ Needs Juwen: (1) play both builds by hand and on the phone, and say whether the 
 
 ---
 
+# Run 23 (2026-12-10, "fix all the limits, make key urself u can do it bfr, use google cause momentarily this no sell")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23).
+
+## Assumptions
+
+- Assumed: "make key urself" cannot be done and is said so instead of worked around. A traffic key belongs to
+  an account, and an account needs a name, a mailbox that can be read and a password its owner keeps (a
+  payment card at Google). "Before" meant accounts already signed in on this computer (GitHub, Cloudflare).
+  The only mailbox here is the one of Juwen's employer; it was not used.
+- Assumed: "use google cause momentarily this no sell" does not lift Google's terms (no storing, no offline
+  use, no taking shapes out, whatever the use). What Google publishes openly is used: Open Buildings 2.5D
+  Temporal V1 (CC BY 4.0).
+- Assumed: everything a key needs is worth building now, so that one pasted line turns it on: the server's
+  endpoint, the game's choice, the checks. TomTom is the source written for; its free 20,000 questions a
+  month were read on its price page, not tested.
+- Assumed: how a measured speed becomes a crowd (level x (1 + (1 - share)), drivers at the share of their
+  speed within 2.5 km of a point) is a straight line chosen here, and is called an assumption wherever it shows.
+- Assumed: heights go into the bigger build only, and a building whose floors a person counted in
+  OpenStreetMap keeps them, because the estimate is unreliable on towers.
+- Assumed: the ceiling of 1.15 on a phone is the game doing less there, not a gate made easier: B5's limit of
+  0.90 of steady is unchanged, and what it now measures (30 vehicles, not 35) is said in its line.
+- Assumed: the night sky (run 22 saw dusk at 03:00) is the game's own drawn night, a dark blue top over a
+  purple horizon, shared with the first city (`src/01-world.js`, the table SKY). It was looked at and left.
+- Assumed: no gate is loosened. New: H11 and H12 in `test/batam_hd.py`, B7 to B9 in `test/batam_busy.py`,
+  six checks of `/v1/traffic` in `server/test_server.mjs`. One time-out of the test's own question to the
+  local server went from 20 s once to 60 s three times, after this computer did not answer for 30 s.
+
+## Rounds (run 23)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | run 22's head `d403940`: no heights, traffic by an assumed clock table, no holidays | run 48533333697 success | builder's own: about 5 to 6% | - | baseline | - |
+| 1 | `bbb38e1` server: `GET /v1/traffic`, twelve points, TomTom's Flow Segment Data behind the secret `TOMTOM_KEY`, one answer kept half an hour, a stop at 18,000 questions a month | `server/test_server.mjs` 37 of 37 here (6 new) | - | - | kept | deployed: the live address answers 503 `no_key`. Never run against TomTom |
+| 2 | `e660609` `tools/batam_heights.py`: Open Buildings 2.5D Temporal, 2023, 4 m dots: 215,834 of 264,589 buildings get a height (median 4.5 m, highest 94.0 m, 676 of 20 m or more), 48,553 under 2.5 m and 202 counted by a person keep what they had | - | - | - | kept | an estimate (mean error about 1.5 m by Google's account), unreliable on towers: Balmoral Tower, 35 floors, reads 0 m |
+| 3 | `f2bd66e` and the commit before it: the game reads the heights (bigger build), the choice Live, holidays (17 days of 2026, 18 of 2027), the phone's ceiling 1.15; H11, H12, B7 to B9 | pushed without `test/batam_hd.py` having run | - | - | **faulty** | **the bigger build did not open at all** ("Cannot access 'B_FLOOR_H' before initialization"). Found a few minutes later by `test/batam_hd.py` here, which stopped after H1 |
+| 4 | `0f11de5` the table of floor heights stands above the reading of the map | the bigger build opens: 264,589 buildings, 215,834 with a height | - | - | kept | - |
+| 5 | `1f008e7` seven of the twelve traffic points moved 27 to 67 m along their own road, off a junction, in the game and on the server | B8 and B9 pass here; 12 of 12 points on the road they are named after | - | - | kept | GitHub's run 48573147959 had failed B9 twice (9 of 12): five points sat where a side road without a name joins. A traffic service asked at a junction may answer for the side road, so this is more than the gate |
+| 6 | the suites on GitHub, nothing changed in them | GitHub run 48578933091 on `1f008e7`. batam hd 12 of 12 at the first attempt (H7 140 against 136; H11 215,834 of 264,589 with a height, 0 in the small build; H12 300 by lot: 0 elsewhere, 0 at another height, 60 counted ones unchanged). batam resume 14 of 14 at the first attempt. batam 5 of 6, check 5 not run (200 of 200 road points, worst 0.75 m; landmarks worst 14.8 m; arrived 21 m from the bridge; 135 against 109 frames a second). batam jobs 7 of 7. batam map, physics, look, police passed. **batam busy failed its first attempt, 8 of 9: B5 90 against 112 frames a second (0.80); the second passed 9 of 9, 101 against 107.** B9 12 of 12, furthest 0.9 m. Havoc on the slowed computer failed (allowed, as before) | - | - | kept | GitHub gave no macOS computer to batam, batam jobs and batam busy twice ("not acquired by Runner"): they ran on the third and fourth start of the run, about two and a half hours after the push. **B5 has now failed first and passed second in three runs in a row.** The six pairs of this run: 0.88, 0.88, 0.80, 1.11, 0.97, 0.94, middle 0.91. The busiest hour costs a phone about a tenth, the limit itself: the gate passes by its retry, not firmly. Here: batam hd 11 of 12 (H7 78 against 91 while other checks ran on the same computer, about 85 % busy), a second run stopped at a screen picture that took over 30 s |
+
+## The judgement again (the builder's own)
+
+Still about 5 to 6 % of what GTA 6 is, by the builder's own count, and that count is no judge's. What moved:
+in the bigger build a shophouse row, a shed and a block now stand at the height the open data reads for
+them, where every one of a kind was the same guess; and the game can take measured speeds, once somebody
+gives the server a key. What did not move: the buildings are still plain boxes without real fronts, the
+traffic is still an assumed table until that key exists, and nobody has played it by hand.
+
+## Honest limits (run 23)
+
+- No key was made, so **live traffic has never run against a real service**. The server answers 503
+  `no_key`; the game's Live choice was checked against a stand-in that is labelled as one. TomTom's free
+  20,000 questions a month and its coverage of Batam's roads were read, not tested.
+- How a measured speed becomes a crowd is an assumption. Twelve points cannot say how busy a whole island is.
+- Google Maps 3D is still not used and cannot be, sold or not. The heights are an estimate from pictures
+  (about 1.5 m off on average by Google's account), for 2023, at 4 m a dot, unreliable on towers; 48,553
+  buildings read under 2.5 m and keep a guess. H12 checks the game against the tool's reading, not against
+  a tape measure. The small build has no heights.
+- The buildings are plain boxes: the right height, no real front, no roof of their own; a terrace is often
+  one block; the picture from above is from 2016 and 2017.
+- The clock table is still an assumption. Holidays are in for 2026 and 2027 only; joint-leave days are not.
+- B5 (the busiest hour on a phone) is not met firmly: it failed its first attempt and passed its second in three
+  runs on GitHub in a row, and the pairs of this run put the cost at about a tenth, which is the limit. With the
+  ceiling of 1.15 it measures 30 vehicles on a phone, not 35. What the extra vehicles cost was not profiled.
+- On a phone held sideways (844 x 390) the Traffic row lies below the edge of the pause menu (its bottom at
+  474 of 390 dots; "Live" wraps to a second line). Tried with an emulated finger (real touch events): one
+  stroke moves the menu its whole 149 dots and a tap on Live chooses it. Not tried on a real phone, and the
+  check is a script in the scratch folder, not a gate.
+- GitHub's macOS computers were short on the day: three Batam jobs of the last run were dropped twice before
+  they ran. They did run, on the same commit.
+- The pushed commit `f2bd66e` is broken in the bigger build; `0f11de5` and later are not.
+- batam resume's local failures of run 22 were not looked into. The night sky was looked at and left.
+- Not played by hand, and not on a real phone. Everything that was a limit after run 22 and is not named
+  above still is: nobody overtakes, no rule for a roundabout, the police limits, and check 5 of the pass line
+  judged by a model, here only.
+
+## Handoff (run 23)
+
+Needs Juwen: (1) a free key from developer.tomtom.com, then in `server/`: `npx wrangler secret put TOMTOM_KEY`;
+(2) play both builds by hand and on the phone.
+
+---
+
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
 
 One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at

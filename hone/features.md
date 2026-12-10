@@ -362,3 +362,20 @@
   second at the busiest hour; on GitHub's computer that gate failed once, 97 against 117, and passed on the
   second attempt, 108 against 101). Live traffic needs a key from TomTom or HERE and a server: not built. Not
   played by hand.
+- Batam map, a height for each building and live traffic that waits for a key (run 23, same branch, not
+  released): `tools/batam_heights.py` reads Google Research's Open Buildings 2.5D Temporal V1 (CC BY 4.0, the
+  2023 layer, 4 m a dot) and writes one height per building into `src/hd/02-batam-heights.js` (166,562 bytes).
+  In the bigger build 215,834 of 264,589 buildings stand as high as that reads (middle 4.5 m, highest 94.0 m,
+  676 of 20 m or more); 48,553 read under 2.5 m and keep the guess, 202 counted by a person in OpenStreetMap
+  keep their count. An estimate from pictures, not a survey, and unreliable on towers; still plain boxes.
+  Google Maps 3D is not used: its terms forbid it whether the game is sold or not. `NeonCoastHD.html` is
+  5,825,870 bytes, `NeonCoast.html` 3,038,402 and carries no heights. The setting Traffic has a third choice,
+  Live: the game asks the sync server (`GET /v1/traffic`) for the speed now against the free speed at twelve
+  points of Batam's main roads and makes the roads near a slow point fuller and slower. **There is no key**
+  (a TomTom account is a person's to open), so the server answers 503 `no_key`, the game says so and runs by
+  the clock; Live was checked against a labelled stand-in only, never against TomTom, and how a speed becomes
+  a crowd is an assumption. Public holidays of 2026 and 2027 count as a Sunday; a phone keeps the busiest hour
+  at 1.15 of steady. `test/batam_hd.py` 12 of 12 on GitHub at the first attempt (H11, H12 new);
+  `test/batam_busy.py` 9 of 9 at the second attempt (B7 to B9 new; the first failed B5, 90 against 112 frames
+  a second, as in the two runs before: that gate passes by its retry, not firmly); `server/test_server.mjs`
+  37 of 37 here. Not played by hand.
