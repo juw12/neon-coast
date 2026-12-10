@@ -418,6 +418,7 @@ function bYield(v) {
 const B_FOLLOW = {
   reach: 95,               // m around it that it looks at: 30 m and its speed to what stands, and 45 m beyond that for who comes the other way
   gap: 2.5,                // m between two bumpers when both stand
+  nose: 30, same: 0.5,     // m straight ahead of its nose it looks for one on another road; the least cosine between the two headings
   ease: 4,                 // m/s2 it slows with behind another
   side: 0.35,              // m beyond the two half widths within which the one in front is in its lane
   pass: 0.8, least: 2.7,   // m of air it leaves beside something that stands; m between the two centres at the least (the city's box is 2.3 m to each side)
@@ -601,7 +602,25 @@ function bFollow(v) {
         }
       } else if (b.e === ne && b.fwd === nfwd) {
         ahead = remain + (nfwd ? b.s : m.eLen[ne] - b.s);
-      } else continue;
+      } else {
+        // on another road: one that runs along this one and into its width (the carriageways and slip roads of
+        // Jalan Jenderal Ahmad Yani are drawn 7 to 18 m wide and overlap), or the tail of one that has just turned
+        // off. Straight ahead of v's nose and not coming towards it, it is followed like any other.
+        // Only one that goes v's way (within 60 degrees), and of two that are each ahead of the other's nose only the
+        // one further back follows: with 'not coming towards it' as the test, two riders crossing at a junction each
+        // had the other ahead of the nose and stood for good, and the checks' driver behind them (two trips of four
+        // ended after 45 game minutes at the same crossing of Jalan Jenderal Ahmad Yani).
+        const front = dx * hx + dz * hz;
+        const ox = Math.sin(o.h);
+        const oz = Math.cos(o.h);
+        if (front <= 0.5 || front > F.nose || Math.abs(dz * hx - dx * hz) > need + F.side || ox * hx + oz * hz < F.same) continue;
+        const back = -(dx * ox + dz * oz);                           // m that v is ahead of o's nose
+        if (back > 0.5 && back >= front) continue;
+        const room = front - (v.t.len + o.t.len) / 2 - F.gap;
+        const with_ = Math.max(0, o.vx * hx + o.vz * hz);
+        cap = Math.min(cap, Math.sqrt(with_ * with_ * F.ease / (o.t.brake || 10) + 2 * F.ease * Math.max(0, room)));
+        continue;
+      }
       lat = b.lat;
       pace = Math.max(0, o.vf);
     } else {
@@ -855,13 +874,31 @@ if (BATAM) {
   // the city's box ahead of a driver's nose, but what the driver is on its way round is not in it: with it in,
   // the driver stood 7 s behind a wreck it had the room to pass, and then pushed into it
   const bBlockedCity = blockedAhead;
+  const bSkipX = [];
   blockedAhead = function (v, range) {
-    const skip = v.ai ? v.ai.round : v === player.car ? bAuto.round : null;
-    if (!skip) return bBlockedCity(v, range);
+    if (v === player.car) {                                                          // a car taken from the traffic keeps its `ai`
+      // the checks' driver may be on its way round a knot of several (two bikes down after a knock, two that wait for each other)
+      const knot = bAuto.round ? bAuto.rounds : null;
+      if (!knot || !knot.length) return bBlockedCity(v, range);
+      for (let k = 0; k < knot.length; k++) {
+        bSkipX[k] = knot[k].x;
+        knot[k].x += 1e6;                                                            // out of the box for this look
+      }
+      const got = bBlockedCity(v, range);
+      for (let k = 0; k < knot.length; k++) knot[k].x = bSkipX[k];
+      return got;
+    }
+    const skip = v.ai ? v.ai.round : null;
+    if (!skip) {
+      const got = bBlockedCity(v, range);
+      if (v.ai) v.ai.boxed = got ? 1 : 0;                                            // for the recorder of the trips
+      return got;
+    }
     const x = skip.x;
-    skip.x += 1e6;                                                                   // out of the box for this look
+    skip.x += 1e6;
     const got = bBlockedCity(v, range);
     skip.x = x;
+    v.ai.boxed = got ? 1 : 0;
     return got;
   };
   clearLine = bClearLine;
@@ -871,14 +908,17 @@ if (BATAM) {
     if (chase) return bChaseFollow(v);
     bFollowTraffic(v);
     if (v.driver === 'cop' && v.call > 0 && !v.ai.lost) v.ai.want *= B_CALL_PACE;     // on a call: siren on, past the traffic's pace
+    v.ai.why = 0;                                                                     // what holds it, for the recorder of the trips: 1 gives way, 2 follows
     const cap = bYield(v);
     if (cap < v.ai.want) {
       v.ai.want = cap;
+      v.ai.why = 1;
       bTraffic.gaveWay++;                                                             // steps, for the checks
     }
     const behind = bFollow(v);
     if (behind < v.ai.want) {
       v.ai.want = behind;
+      v.ai.why |= 2;
       bTraffic.kept++;                                                                // steps, for the checks
     }
     if (v.ai.rev > 0 && v.ai.round) {
