@@ -516,6 +516,8 @@ function bLoad() {
   return m;
 }
 
+// floor height by kind: house, ruko (shophouse), shed, block, tower, mosque, civic, canopy (above bLoad: it counts floors from a height)
+const B_FLOOR_H = [3.1, 3.6, 4.5, 3.6, 3.4, 4.2, 3.8, 4.5];
 const BM = BATAM ? bLoad() : null;
 
 // ---------- questions the rest of the game asks the map ----------
@@ -781,8 +783,6 @@ function bWallNear(x, z, r) {
   return -1;
 }
 
-// floor height by kind: house, ruko (shophouse), shed, block, tower, mosque, civic, canopy
-const B_FLOOR_H = [3.1, 3.6, 4.5, 3.6, 3.4, 4.2, 3.8, 4.5];
 const bBuildingHeight = (i) => (BM.bH && BM.bH[i]
   ? BM.bH[i] * BM.bHUnit
   : BM.bFloors[i] * B_FLOOR_H[BM.bKind[i]] + (BM.bKind[i] === 2 ? 2.5 : 0.4));
