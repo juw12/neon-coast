@@ -19,6 +19,8 @@ Settings (environment):
   BATAM_OLD       path of the build to compare the frame rate with (default: NeonCoast.html of origin/main)
   BATAM_JUDGE     skip, or a command with {prompt} and {files} in it; default: the first of claude, codex,
                   gemini, opencode that is installed. Without a judge check 5 says NOT RUN, which is not a pass.
+                  "python <repo>/tools/batam_judge.py {files}" asks a vision model of GitHub Models, one picture
+                  a call (needs a GitHub token that may read models, and a network that lets it through).
   NEON_WINDOW, NEON_CHROME_ARGS, NEON_FPS_UNCAPPED as in the other suites.
 """
 import gzip
@@ -582,7 +584,9 @@ def check_judge(browser):
     command = template.format(prompt=prompt, files=" ".join(files), attach=" ".join(f"-f {name}" for name in files))
     # Not subprocess.run(timeout=...): on Windows that ends the shell and then waits for ever on the judge the shell
     # started, which still holds the pipes (seen with opencode on 2026-12-09: this suite stood still for an hour).
-    judge = subprocess.Popen(command, cwd=room, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    # a judge that is a program of this repo (tools/batam_judge.py) gets the list of places this way; it holds no answers
+    judge = subprocess.Popen(command, cwd=room, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                             env=dict(os.environ, BATAM_JUDGE_PLACES=json.dumps(PLACES)))
     try:
         said, complained = judge.communicate(timeout=900)
         reply = said + "\n" + complained

@@ -65,17 +65,22 @@ jobs:
   # The second map has a pass line of its own (test/batam.py): roads and landmarks against raw OpenStreetMap
   # positions, a scripted drive from the ferry terminal to the Barelang bridge, the frame rate of an emulated
   # phone against the build of main, the game with the network off. Its fifth check hands ten screenshots
-  # without labels to a judge. A GitHub computer has none (GitHub Models was tried on 2026-12-08: it answered
-  # every request with the two letters OK), so there it says NOT RUN and the pictures are kept.
+  # without labels to a judge: tools/batam_judge.py, a vision model of GitHub Models asked one picture a call
+  # with the list of the eight places (on 2026-12-08 the same service answered every request with the two
+  # letters OK; an answer that names no place counts as no answer, and the check then says NOT RUN).
   batam:
     name: batam (this commit)
     if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam' }}
     runs-on: macos-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      models: read
     env:
       PYTHONUTF8: "1"
       NEON_FPS_UNCAPPED: "1"
-      BATAM_JUDGE: skip
+      BATAM_JUDGE: python ${{ github.workspace }}/tools/batam_judge.py {files}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
