@@ -418,6 +418,7 @@ function bYield(v) {
 const B_FOLLOW = {
   reach: 95,               // m around it that it looks at: 30 m and its speed to what stands, and 45 m beyond that for who comes the other way
   gap: 2.5,                // m between two bumpers when both stand
+  nose: 30,                // m straight ahead of its nose it looks for one on another road
   ease: 4,                 // m/s2 it slows with behind another
   side: 0.35,              // m beyond the two half widths within which the one in front is in its lane
   pass: 0.8, least: 2.7,   // m of air it leaves beside something that stands; m between the two centres at the least (the city's box is 2.3 m to each side)
@@ -601,7 +602,17 @@ function bFollow(v) {
         }
       } else if (b.e === ne && b.fwd === nfwd) {
         ahead = remain + (nfwd ? b.s : m.eLen[ne] - b.s);
-      } else continue;
+      } else {
+        // on another road: one that runs along this one and into its width (the carriageways and slip roads of
+        // Jalan Jenderal Ahmad Yani are drawn 7 to 18 m wide and overlap), or the tail of one that has just turned
+        // off. Straight ahead of v's nose and not coming towards it, it is followed like any other.
+        const front = dx * hx + dz * hz;
+        if (front <= 0.5 || front > F.nose || Math.abs(dz * hx - dx * hz) > need + F.side || Math.sin(o.h) * hx + Math.cos(o.h) * hz < -0.2) continue;
+        const room = front - (v.t.len + o.t.len) / 2 - F.gap;
+        const with_ = Math.max(0, o.vx * hx + o.vz * hz);
+        cap = Math.min(cap, Math.sqrt(with_ * with_ * F.ease / (o.t.brake || 10) + 2 * F.ease * Math.max(0, room)));
+        continue;
+      }
       lat = b.lat;
       pace = Math.max(0, o.vf);
     } else {
@@ -856,7 +867,7 @@ if (BATAM) {
   // the driver stood 7 s behind a wreck it had the room to pass, and then pushed into it
   const bBlockedCity = blockedAhead;
   blockedAhead = function (v, range) {
-    const skip = v.ai ? v.ai.round : v === player.car ? bAuto.round : null;
+    const skip = v === player.car ? bAuto.round : v.ai ? v.ai.round : null;        // a car taken from the traffic keeps its `ai`
     if (!skip) return bBlockedCity(v, range);
     const x = skip.x;
     skip.x += 1e6;                                                                   // out of the box for this look

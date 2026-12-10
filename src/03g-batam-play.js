@@ -1391,7 +1391,7 @@ function bUpdate(dt, realDt, shown) {
 }
 
 // ---------- a driver for the checks: follows the route, on the left ----------
-const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1, shift: 0, cap: Infinity, round: null, wait: 0, squeezed: false };
+const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1, shift: 0, cap: Infinity, round: null, wait: 0, squeezed: false, jam: 0, jammed: null, sees: false };
 const B_DRIVER = { side: 3.5, brake: 5 };          // m/s2 the driver of the checks asks of the real car
 // the point `dist` metres further along the found way than piece `i`, position `u` on it
 function bAlongRoute(i, u, dist, out) {
@@ -1453,7 +1453,10 @@ function bDriverSees(car, range) {
 // checks goes round it as the traffic does (part 3j), on the side that needs less, through the other half only when
 // nobody comes or stands there within B_AUTO_ROUND.clear m. Before run 20 it stood behind it for good: one trip in
 // eight ended after 20 minutes behind a fallen motorbike on Jalan Trans Barelang, with the queue behind it.
-const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2 };
+// The same for one that has a driver and still does not move: nose to nose with a rider who waits for the car that
+// waits for it (193 s in a trip of run 20), the driver gives it B_AUTO_ROUND.jam s, longer than anybody gives way
+// (7 s), and then goes round it too.
+const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2, jam: 12 };
 function bAutoRound(car, near, off, half, dt) {
   const R = B_AUTO_ROUND;
   const myLat = (car.x - near.x) * near.dz - (car.z - near.z) * near.dx;       // m left of the middle of the road
@@ -1463,6 +1466,8 @@ function bAutoRound(car, near, off, half, dt) {
   let stoodWid = 0;
   let stoodLen = 0;
   let oncoming = Infinity;
+  let oncomingStands = false;
+  let kept = false;
   const from = R.from + Math.abs(car.vf);
   for (const o of vehicles) {
     if (o === car) continue;
@@ -1471,7 +1476,10 @@ function bAutoRound(car, near, off, half, dt) {
     const ahead = dx * near.dx + dz * near.dz + 1;                             // `near` is a metre ahead of the car
     const lat = dx * near.dz - dz * near.dx;
     if (ahead > from + R.clear || Math.abs(lat) > half + 2.5) continue;
-    if (o.dead || !o.driver) {
+    // one with a driver that has not moved for as long as the car has stood (R.jam), and stays that one until it moves or is passed
+    const jammed = o.driver && !o.dead && Math.hypot(o.vx, o.vz) < 0.5 && (bAuto.jam > R.jam || bAuto.jammed === o);
+    if (o === bAuto.jammed && jammed && ahead > -12 && ahead <= from + R.clear) kept = true;
+    if (o.dead || !o.driver || jammed) {
       // what it takes of the road as it lies there: a bike on its side across the lane is 2 m wide, not 0.8
       const cross = Math.abs(Math.sin(o.h) * near.dz - Math.cos(o.h) * near.dx);
       const along = Math.abs(Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz);
@@ -1485,7 +1493,10 @@ function bAutoRound(car, near, off, half, dt) {
       stoodWid = wid;
       stoodLen = len;
     } else if (ahead > 0 && Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz < -0.5) {
-      oncoming = Math.min(oncoming, ahead);                                    // it comes, or stands, facing this way
+      if (ahead < oncoming) {
+        oncoming = ahead;                                                      // it comes, or stands, facing this way
+        oncomingStands = Math.hypot(o.vx, o.vz) < 0.5;
+      }
     }
   }
   let want = 0;
@@ -1514,7 +1525,8 @@ function bAutoRound(car, near, off, half, dt) {
       }
     } else if (inLine) {
       bAuto.cap = Math.sqrt(2 * R.ease * Math.max(0, room - 3));               // no room, or somebody comes: it waits behind it
-      if (Math.abs(car.vf) < 0.5 && oncoming > Math.max(0, stoodAt) + R.clear) bAuto.wait += dt;
+      // nobody comes, or who is there stands as well: its patience runs
+      if (Math.abs(car.vf) < 0.5 && (oncomingStands || oncoming > Math.max(0, stoodAt) + R.clear)) bAuto.wait += dt;
     }
     if (want !== 0) {
       bAuto.squeezed = squeeze;
@@ -1524,6 +1536,8 @@ function bAutoRound(car, near, off, half, dt) {
     bAuto.wait = 0;
     bAuto.squeezed = false;
   }
+  if (stood && stood.driver && !stood.dead) bAuto.jammed = stood;
+  else if (!kept) bAuto.jammed = null;
   bAuto.round = want !== 0 ? stood : null;                                     // the box ahead of its nose does not hold it for this one
   bAuto.shift += clamp(want - bAuto.shift, -R.slide * dt, R.slide * dt);
   return bAuto.shift;
@@ -1555,7 +1569,8 @@ function bAutopilot(car, dt) {
   const speed = Math.abs(car.vf);
   const start = { x: car.x, z: car.z, dx: Math.sin(car.h), dz: Math.cos(car.h), e: pts[i + 1][2] };
   const near = bAlongRoute(i, u, 1, Object.assign({}, start));
-  const aim = bAlongRoute(i, u, 6 + speed * 0.45, Object.assign({}, start));
+  // on its way round something it aims nearer its nose: from 12 m behind a thing it got to three quarters of the way over
+  const aim = bAlongRoute(i, u, (bAuto.round ? 3.5 : 6) + speed * 0.45, Object.assign({}, start));
   // keep left: the left half of a two-way road, the left lane of a wide one-way road
   const half = BM.eHalf[aim.e];
   const keep = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
@@ -1588,7 +1603,8 @@ function bAutopilot(car, dt) {
     }
     if (route.length < 45) want = Math.min(want, 5);
     if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
-    if (bDriverSees(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7))) want = 0;
+    bAuto.sees = bDriverSees(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7));
+    if (bAuto.sees) want = 0;
     want = Math.min(want, bAuto.cap);
   } else {
     for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
@@ -1603,6 +1619,9 @@ function bAutopilot(car, dt) {
   }
   if (speed < 0.5 && want > 0) bAuto.still += dt;
   else bAuto.still = Math.max(0, bAuto.still - dt);
+  // how long it has stood because something is in its way (it runs down at the same pace once it moves)
+  if (speed < 0.5 && want < 0.3) bAuto.jam += dt;
+  else bAuto.jam = Math.max(0, bAuto.jam - dt);
   if (bAuto.still > 3) {
     bAuto.still = 0;
     bAuto.back = 1.4;
