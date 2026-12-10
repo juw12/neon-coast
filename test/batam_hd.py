@@ -3,7 +3,9 @@ real Chrome: python test/batam_hd.py
 
 NeonCoast.html stays the one small file; build.py writes the bigger one beside it when src/hd/00-batam-aerial.js
 is there (tools/batam_aerial.py makes that from EOxCloudless 2016, CC BY 4.0) with src/hd/01-batam-houses.js
-(tools/batam_houses.py: the buildings OpenStreetMap does not have, from Overture Maps, ODbL). Gates H1 to H10:
+(tools/batam_houses.py: the buildings OpenStreetMap does not have, from Overture Maps, ODbL) and
+src/hd/02-batam-heights.js (tools/batam_heights.py: a height for each building from Google Research's Open
+Buildings 2.5D Temporal, CC BY 4.0, an estimate from satellite pictures and not a survey). Gates H1 to H12:
 
 H1  the two files: the small one carries no picture, the bigger one does; both sizes are printed
 H2  the bigger build opens with the network off, asks for nothing outside the page, logs no error, and has
@@ -26,6 +28,13 @@ H9  they stand where the download has them: 200 footprints drawn by lot from the
     and 190 of the 200 inside one
 H10 they do not stand in the roads more than the map's own buildings do: the share with a corner on a drawn
     road, after the game has drawn the walls back, is no higher than that share of OpenStreetMap's buildings
+H11 the heights are in the bigger build and only there: as many buildings with one as the tool wrote
+    (test/batam-heights-facts.json); the small build has none and guesses by kind as before
+H12 each building stands as high as the tool read for it: 300 buildings with a height drawn by lot by the
+    tool, each found by its number with the middle of its box where the tool had it (within 0.1 m), its height
+    in the game equal to the tool's; and the buildings whose floors a person counted in OpenStreetMap (up to 60
+    by lot) carry no estimate and keep those floors, the same height as in the small build.
+    This holds the game against the tool's reading, not against a tape measure: the source is an estimate.
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
 Pictures go to test/shots/batam/hd-*.png, the figures to test/batam-hd-result.json.
@@ -57,6 +66,8 @@ WAIT = int(150_000 * PATIENCE)
 MARK = "const BATAM_AERIAL = {"
 HOUSES_MARK = "const BATAM_HOUSES = {"
 HOUSES_REF = ROOT / "test" / "batam-houses-ref.json.gz"
+HEIGHTS_MARK = "const BATAM_HEIGHTS = {"
+HEIGHTS_REF = ROOT / "test" / "batam-heights-facts.json"
 
 rows = {}
 facts = {}
@@ -208,6 +219,34 @@ MEASURE = """() => new Promise(done => {
 
 FINE = "() => [...document.querySelectorAll('p.fine')].map((p) => p.textContent).join(' ')"
 
+# [the tool's sample: [number, x, z, half metres], those counted by a person: [number, x, z]] -> what the game has
+HEIGHTS = """([sample, counted]) => {
+  const m = NEON.batam.map;
+  const mid = (i) => [(m.bBox[i * 4] + m.bBox[i * 4 + 2]) / 2, (m.bBox[i * 4 + 1] + m.bBox[i * 4 + 3]) / 2];
+  const out = { has: !!m.bH, high: m.nbHigh || 0, count: m.nb, checked: 0, moved: 0, wrong: 0, lowest: 1e9, highest: 0, list: [],
+    countedChecked: 0, countedMoved: 0, countedWithEstimate: 0, countedList: [] };
+  for (const [i, x, z, half] of sample) {
+    out.checked++;
+    const [cx, cz] = mid(i);
+    if (Math.hypot(cx - x, cz - z) > 0.1) out.moved++;
+    const h = NEON.batam.heightOf(i);
+    out.list.push(h);
+    if (m.bH) {
+      if (m.bH[i] !== half || Math.abs(h - half * 0.5) > 1e-6) out.wrong++;
+      out.lowest = Math.min(out.lowest, h);
+      out.highest = Math.max(out.highest, h);
+    }
+  }
+  for (const [i, x, z] of counted) {
+    out.countedChecked++;
+    const [cx, cz] = mid(i);
+    if (Math.hypot(cx - x, cz - z) > 0.1) out.countedMoved++;
+    if (m.bH && m.bH[i]) out.countedWithEstimate++;
+    out.countedList.push(NEON.batam.heightOf(i));
+  }
+  return out;
+}"""
+
 PHONE = {"viewport": {"width": 844, "height": 390}, "has_touch": True, "is_mobile": True, "device_scale_factor": 2}
 DESK = {"viewport": {"width": 1280, "height": 720}}
 
@@ -259,6 +298,8 @@ def main():
         reference = json.loads(gzip.decompress(HOUSES_REF.read_bytes()))
         drawn = random.Random(20261210).sample(reference["sample"], 200)
         houses_big = page.evaluate(HOUSES, [drawn, NEAR])
+        heights_ref = json.loads(HEIGHTS_REF.read_text(encoding="utf-8"))
+        heights_big = page.evaluate(HEIGHTS, [heights_ref["sample"], heights_ref["counted"]])
         page.close()
         context.close()
 
@@ -268,6 +309,7 @@ def main():
         plain_colours = page.evaluate(COLOURS)
         credits_small = page.evaluate(FINE)
         houses_small = page.evaluate(HOUSES, [drawn, NEAR])
+        heights_small = page.evaluate(HEIGHTS, [heights_ref["sample"], heights_ref["counted"]])
         page.close()
         context.close()
         facts["colours"] = {"big": hd_colours, "small": plain_colours, "follows": follows}
@@ -278,12 +320,13 @@ def main():
              f"{plain_colours['colours']} on {plain_colours['size'][0]} x {plain_colours['size'][1]} in the small one")
 
         want = ["EOxCloudless", "EOX IT Services GmbH", "Copernicus Sentinel data 2016", "CC BY 4.0",
-                "Overture Maps Foundation", "ODbL", "Google Open Buildings", "Microsoft ML Buildings"]
+                "Overture Maps Foundation", "ODbL", "Google Open Buildings", "Microsoft ML Buildings",
+                "Open Buildings 2.5D Temporal"]
         missing = [w for w in want if w not in credits_big]
         osm = "OpenStreetMap contributors"
         gate(5, "credits", not missing and osm in credits_big and osm in credits_small and "EOxCloudless" not in credits_small
-             and "Overture" not in credits_small,
-             ("the credits and licences of the picture and of the further buildings and the OpenStreetMap credit are in the bigger build; "
+             and "Overture" not in credits_small and "2.5D" not in credits_small,
+             ("the credits and licences of the picture, of the further buildings and of the heights and the OpenStreetMap credit are in the bigger build; "
               "the small build names only what it carries" if not missing else f"missing in the bigger build: {missing}"))
 
         context = browser.new_context(**PHONE)
@@ -338,10 +381,31 @@ def main():
              f"({share_more:.2%}) against {houses_big['ownInRoad']:,} of {houses_big['own']:,} of OpenStreetMap's ({share_own:.2%}); "
              f"walls the game could not draw back: {left_all - left_own} further, {left_own} own")
 
+        facts["heights"] = {"big": {k: v for k, v in heights_big.items() if k != "list"},
+                            "small": {k: v for k, v in heights_small.items() if k != "list"},
+                            "tool": {k: v for k, v in heights_ref.items() if k not in ("sample", "counted")}}
+        gate(11, "the heights are in the bigger build only",
+             heights_big["count"] == heights_ref["count"] and heights_big["high"] == heights_ref["with"] and not heights_small["has"]
+             and heights_small["high"] == 0 and HEIGHTS_MARK in big and HEIGHTS_MARK not in small,
+             f"{heights_big['high']:,} of {heights_big['count']:,} buildings have a height in the bigger build (the tool wrote "
+             f"{heights_ref['with']:,} of {heights_ref['count']:,}: median {heights_ref['median']:.1f} m, highest {heights_ref['highest']:.1f} m, "
+             f"{heights_ref['over20']:,} of 20 m or more; {heights_ref['under']:,} under 2.5 m and {heights_ref['outside']:,} with no data keep "
+             f"the guess by kind); {heights_small['high']} in the small build")
+        same_as_small = sum(1 for a, b in zip(heights_big["list"], heights_small["list"]) if abs(a - b) < 0.05)
+        gate(12, "each building stands as high as the tool read",
+             heights_big["checked"] == len(heights_ref["sample"]) >= 250 and heights_big["moved"] == 0 and heights_big["wrong"] == 0
+             and heights_big["countedChecked"] == len(heights_ref["counted"]) and heights_big["countedMoved"] == 0
+             and heights_big["countedWithEstimate"] == 0 and heights_big["countedList"] == heights_small["countedList"],
+             f"{heights_big['checked']} by lot: {heights_big['moved']} not where the tool had them, {heights_big['wrong']} with another height "
+             f"({heights_big['lowest']:.1f} to {heights_big['highest']:.1f} m in the sample; {same_as_small} of them as high as the guess in the "
+             f"small build); {heights_big['countedChecked']} with floors counted by a person: {heights_big['countedWithEstimate']} carry an "
+             f"estimate, {heights_big['countedMoved']} moved, heights {'the same as' if heights_big['countedList'] == heights_small['countedList'] else 'NOT the same as'} "
+             f"in the small build")
+
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-hd-result.json").write_text(json.dumps({"rows": rows, "facts": facts}, indent=1), encoding="utf-8")
     print(f"BATAM HD {passed}/{len(rows)}", flush=True)
-    return 0 if passed == len(rows) == 10 else 1
+    return 0 if passed == len(rows) == 12 else 1
 
 
 if __name__ == "__main__":

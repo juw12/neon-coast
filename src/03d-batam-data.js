@@ -458,6 +458,27 @@ function bLoad() {
     m.bBox.set([x0, z0, x1, z1], i * 4);
   }
   m.bo[nb] = at;
+  // The bigger build may carry a height for each building (tools/batam_heights.py: Google's Open Buildings 2.5D
+  // Temporal, an estimate from pictures, in half metres, 0 where there is none). Where there is one the building
+  // is that high and its floors are counted from it; where there is none the guess by kind stays.
+  m.bH = null;
+  m.nbHigh = 0;
+  const high = typeof BATAM_HEIGHTS !== 'undefined' ? BATAM_HEIGHTS : null;
+  if (high && high.count === nb) {
+    const highText = atob(high.data);
+    const highPacked = new Uint8Array(highText.length);
+    for (let k = 0; k < highText.length; k++) highPacked[k] = highText.charCodeAt(k);
+    m.bH = bInflate(highPacked, nb);
+    m.bHUnit = high.unit;
+    high.data = '';
+    for (let i = 0; i < nb; i++) {
+      if (!m.bH[i]) continue;
+      m.nbHigh++;
+      const kind = m.bKind[i];
+      const floors = Math.round((m.bH[i] * high.unit - (kind === 2 ? 2.5 : 0.4)) / B_FLOOR_H[kind]);
+      m.bFloors[i] = Math.max(1, Math.min(32, floors));
+    }
+  }
   // buildings by the chunk their middle is in (drawing), and by every 64 m cell they touch (walls)
   const group = (size, w, h, whole) => {
     const start = new Uint32Array(w * h + 1);
@@ -762,4 +783,6 @@ function bWallNear(x, z, r) {
 
 // floor height by kind: house, ruko (shophouse), shed, block, tower, mosque, civic, canopy
 const B_FLOOR_H = [3.1, 3.6, 4.5, 3.6, 3.4, 4.2, 3.8, 4.5];
-const bBuildingHeight = (i) => BM.bFloors[i] * B_FLOOR_H[BM.bKind[i]] + (BM.bKind[i] === 2 ? 2.5 : 0.4);
+const bBuildingHeight = (i) => (BM.bH && BM.bH[i]
+  ? BM.bH[i] * BM.bHUnit
+  : BM.bFloors[i] * B_FLOOR_H[BM.bKind[i]] + (BM.bKind[i] === 2 ? 2.5 : 0.4));

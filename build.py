@@ -19,6 +19,10 @@ PARTS = ["00-batam-data.js", "01-world.js", "01b-look.js", "02-entities.js", "03
          "05-batam-resume.js", "06-account.js"]
 # what only the bigger build carries, put in front of the game
 HD_PARTS = ["00-batam-aerial.js", "01-batam-houses.js"]
+# the heights are read off the built game (tools/batam_heights.py), so the bigger build is made without them first
+HD_HEIGHTS = "02-batam-heights.js"
+HD_HEIGHTS_CREDIT = (" Building heights: Google Research, Open Buildings 2.5D Temporal V1 (2023), CC BY 4.0;"
+                     " an estimate from Sentinel-2 pictures, not a survey.")
 HD_CREDIT = (" The picture of Batam from above: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH "
              "(Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0."
              " The buildings OpenStreetMap does not have: Overture Maps Foundation (ODbL), footprints of"
@@ -50,8 +54,13 @@ def main():
     if all(path.exists() for path in hd):
         if CREDIT_END not in template:
             raise SystemExit("the credits have moved: the bigger build has nowhere to name its picture")
+        credit = HD_CREDIT
+        heights = ROOT / "src" / "hd" / HD_HEIGHTS
+        if heights.exists():
+            hd.append(heights)
+            credit += HD_HEIGHTS_CREDIT
         extra = "\n".join(path.read_text(encoding="utf-8") for path in hd)
-        page = template.replace(CREDIT_END, CREDIT_END[:-4] + HD_CREDIT + "</p>")
+        page = template.replace(CREDIT_END, CREDIT_END[:-4] + credit + "</p>")
         page = page.replace("/*__THREE__*/", three).replace("/*__GAME__*/", extra + "\n" + game)
         out = ROOT / "NeonCoastHD.html"
         with open(out, "w", encoding="utf-8", newline="\r\n") as handle:
