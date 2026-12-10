@@ -4372,8 +4372,8 @@ const lookCarMats = {
   rim: new T.MeshStandardMaterial({ color: '#c9ced8', roughness: 0.22, metalness: 1, envMapIntensity: 2.1 }),
   shade: new T.MeshBasicMaterial({ map: radialTexture('rgba(0,0,0,0.62)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }),
   // what is seen through the glass: dim, and with some of the sky on it, as through a tinted pane
-  cabin: new T.MeshStandardMaterial({ color: '#544c42', roughness: 0.3, metalness: 0.35, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
-  wheel: new T.MeshStandardMaterial({ color: '#2a2b30', roughness: 0.4, metalness: 0.3, envMapIntensity: 1.0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+  cabin: new T.MeshStandardMaterial({ color: '#3a352f', roughness: 0.55, metalness: 0.1, envMapIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+  wheel: new T.MeshStandardMaterial({ color: '#17181c', roughness: 0.5, metalness: 0.2, envMapIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
 };
 const lookCarCache = {};
 
@@ -4443,13 +4443,14 @@ function lookCarParts(type) {
   lookPatch(bins.seam, surf, half, hoodZ, hoodZ + 0.014, -3.9, 3.9, 1, 16, 0.002);                         // hood, at the windshield
   // Behind the glass: the backs of the seats with their head rests, the shelf under the rear window, the
   // steering wheel on the right (Indonesia drives on the left). The body is one closed skin with the glass laid
-  // on it, so the cabin is laid on the glass in its turn: a rounded patch is three patches, the outer two narrower.
+  // on it, so the cabin is laid on the glass in its turn: a rounded patch is eight strips, narrower towards its ends.
   const seat = (z0, z1, v0, v1) => {
-    const dz = (z1 - z0) * 0.2;
-    const dv = (v1 - v0) * 0.2;
-    lookPatch(bins.cabin, surf, half, z0, z0 + dz, v0 + dv, v1 - dv, 1, 3, 0.0075);
-    lookPatch(bins.cabin, surf, half, z0 + dz, z1 - dz, v0, v1, 2, 4, 0.0075);
-    lookPatch(bins.cabin, surf, half, z1 - dz, z1, v0 + dv, v1 - dv, 1, 3, 0.0075);
+    for (let q = 0; q < 8; q++) {
+      const end = Math.abs((q + 0.5) / 4 - 1);                           // 0 in the middle of the patch, 1 at an end
+      const share = end <= 0.5 ? 1 : Math.sqrt(1 - ((end - 0.5) / 0.56) ** 2);
+      const inset = ((v1 - v0) * (1 - share)) / 2;
+      lookPatch(bins.cabin, surf, half, lerp(z0, z1, q / 8), lerp(z0, z1, (q + 1) / 8), v0 + inset, v1 - inset, 1, 3, 0.0075);
+    }
   };
   const shield = (k) => lerp(d.glass.front[0], d.glass.front[1], k);     // 0 at the roof, 1 at the hood
   for (const side of [-1, 1]) {
