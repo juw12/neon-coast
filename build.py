@@ -1,4 +1,8 @@
-"""Bundle the game into one offline HTML file: NeonCoast.html."""
+"""Bundle the game into one offline HTML file: NeonCoast.html.
+
+When src/hd/ holds the picture of Batam from above (tools/batam_aerial.py writes it), a second, bigger file is
+built beside it: NeonCoastHD.html, the same game with that picture inside. It is not committed.
+"""
 import urllib.request
 from pathlib import Path
 
@@ -12,6 +16,11 @@ THREE_FILE = ROOT / "vendor" / "three.min.js"
 PARTS = ["00-batam-data.js", "01-world.js", "01b-look.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js",
          "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "03h-batam-physics.js", "03i-batam-jobs.js", "03j-batam-police.js", "04-main.js",
          "05-batam-resume.js", "06-account.js"]
+# what only the bigger build carries, put in front of the game
+HD_PARTS = ["00-batam-aerial.js"]
+HD_CREDIT = (" The picture of Batam from above: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH "
+             "(Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0.")
+CREDIT_END = "heights from NASA SRTM.</p>"
 
 
 def main():
@@ -26,13 +35,25 @@ def main():
         if "</script" in code.lower():
             raise SystemExit(f"{label} contains a closing script tag and cannot be inlined")
 
-    page = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
-    page = page.replace("/*__THREE__*/", three).replace("/*__GAME__*/", game)
+    template = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
+    page = template.replace("/*__THREE__*/", three).replace("/*__GAME__*/", game)
     out = ROOT / "NeonCoast.html"
     # the same bytes whichever system builds it: the file has had Windows line ends since 1.0
     with open(out, "w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(page)
     print(f"{out}  {out.stat().st_size / 1024:.0f} KB, game code {len(game.splitlines())} lines")
+
+    hd = [ROOT / "src" / "hd" / name for name in HD_PARTS]
+    if all(path.exists() for path in hd):
+        if CREDIT_END not in template:
+            raise SystemExit("the credits have moved: the bigger build has nowhere to name its picture")
+        extra = "\n".join(path.read_text(encoding="utf-8") for path in hd)
+        page = template.replace(CREDIT_END, CREDIT_END[:-4] + HD_CREDIT + "</p>")
+        page = page.replace("/*__THREE__*/", three).replace("/*__GAME__*/", extra + "\n" + game)
+        out = ROOT / "NeonCoastHD.html"
+        with open(out, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(page)
+        print(f"{out}  {out.stat().st_size / 1024:.0f} KB, with the picture from above")
 
 
 if __name__ == "__main__":

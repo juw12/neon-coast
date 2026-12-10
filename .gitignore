@@ -4,3 +4,4 @@ test/drive-result-*.json
 __pycache__/
 tools/.batam-cache/
 server/.wrangler/
+NeonCoastHD.html
