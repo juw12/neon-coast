@@ -563,6 +563,11 @@ nine runs takes 60.0 s. The look is not the cause: the base without it fails its
 line, and the base's green second attempt is one in which the knot had been taken off the map before the car
 came (the car's middle 0.01 m from the van's, no health lost; `hone/refine_log.md` says why). With `?look=0`
 the same run took 57.8 s once. The gate and the driver belong to the base; nothing is loosened here.
+The base then changed its driver (`2bb2635`: it backs up straight before it pulls out), merged here a sixth
+time at `8d1d1e7`. Full run 48495155139: 27 green, the 4 red are the old v2.1.0 release, every job of this
+commit green. In that run the knot had been removed again, so the police job was run once more (48499307418):
+P21 with its knot on the road and the look on takes 22.7 to 41.3 s against 60 s, the same nine figures as the
+base without the look (run 48486464763). The removal is still in the base's test (issue 27).
 
 A second rubric version, BL2 (`hone/rubric-batam-look-2.md`), written before its results and after BL1's,
 looks at the same sixteen pictures from closer (two more sheets of eight fixed boxes). Under it round 10

@@ -2520,15 +2520,41 @@ runs, each to be passed within 60 s). What the runs say:
 - Not changed here: the gate, its limit and the driver belong to the session that owns `agent/batam-map`.
   A gate is not loosened on this branch to get a green run. Written up for that session in issue 27.
 
+## Sixth merge: the base's driver passes the knot, and the look changes nothing in it
+
+- `agent/batam-map` moved to `2bb2635` while the section above was written: its driver backs up straight
+  before it pulls out. Merged at `8d1d1e7`, no conflict, `NeonCoast.html` is the build of the merged `src/`.
+- Full run 48495155139 on `8d1d1e7`: 27 green, 4 red, 1 not started (the live app, by hand only). The 4 red
+  are the old release v2.1.0. Every job of this commit is green.
+- The police job's green in that run does not count for P21: its six runs with a driven thing took 18.1 s
+  with the car's middle 0.01 to 0.80 m from the thing's. The knot had been removed again.
+- So the police job was run once more on `8d1d1e7`, run 48499307418, look on:
+
+| attempt | P20 (a van nose to nose) | P21 (the knots) | POLICE |
+|---|---|---|---|
+| 1 | red: 17.9 s, stood 0.1 s. The van had been removed, and P20 asks for 10 s of waiting | 22.7 to 41.3 s, nearest 2.22 to 2.89 m | 20/21 |
+| 2 | 40.1 to 40.7 s, stood 14.0 to 14.1 s | 22.7 to 41.3 s, nearest 2.22 to 2.89 m | 21/21 |
+
+- P21 with its knot on the road and the look on: the slowest run 41.3 s against 60 s. Its nine runs are the
+  base's nine runs at `2bb2635` (run 48486464763) to a tenth of a second, all of them. The look changes
+  nothing in this drive.
+- The removal of a `lost` car inside one `page.evaluate` is still there in the base's test. Seen in 3 of the
+  9 attempts looked at: it made P21 green without its knot twice (48474486218 attempt 2, 48495155139) and
+  P20 red without its van once (48499307418 attempt 1). "1 start in 32" above is what the code says for a
+  page whose frames run evenly; the count seen is higher. Issue 27 has it.
+
 ## Handoff
 
-- The pull request (26) holds round 10 and five merges of the base. Draft, nothing merged to main, nobody
+- The pull request (26) holds round 10 and six merges of the base. Draft, nothing merged to main, nobody
   has played it.
 - Best under BL1 7.10 of 10 (v0 5.5); best under BL2 6.63. DONE_SCORE 8.5 not reached under either. Rounds
   11 and 12 are on their own branches. Three rounds in a row were not kept: the item is at its plateau.
-- `batam police (this commit)` is red at P21 on this branch and, with its knot on the road, on the base.
-  It stays red here until the base's driver passes the knot in time or its limit is set anew by its owner.
-  The runs, the figures and the lines of code are in issue 27 (https://github.com/juw12/neon-coast/issues/27).
+- Every job of this commit is green on `8d1d1e7` (run 48495155139); the 4 red are the old release. P21
+  passes with its knot on the road and the look on (run 48499307418, 41.3 s of 60 s).
+- Open in the base's test, not here: a `lost` car more than 70 m ahead can be removed inside one
+  `page.evaluate`, which turns P21 green without its knot or P20 red without its van. Issue 27
+  (https://github.com/juw12/neon-coast/issues/27). Until it is closed, a green police job has to be read in
+  `test/batam-police-result.json`: `facts.knot.rows[].nearest` over 2 m means the knot was there.
 - The frame rate on the ASUS is still unmeasured (its processor was at 100% each time it was looked at).
 - To get past 7: not more parts of the same kind. A different picture (lighting with shadows that fall on
   the ground, textures on the walls, a nearer camera) is a new item with its own rubric version.
