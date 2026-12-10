@@ -3786,6 +3786,84 @@ function buildLookIsland() {
   shopMat.needsUpdate = true;
   LOOK.islandShops = LOOK_ISLAND_SHOPS.length;
   LOOK.glass = true;
+  lookBuildClouds();
+}
+// ---------- the island's clouds ----------
+// The city's clouds are flat sheets high over the city: over the island they are out of sight, and its sky was a
+// bare fade from one colour to another. With the look on the island has heaped clouds of its own: pictures that
+// stand in a ring round the eye, far off and low over the horizon, lit from above, grey underneath with a flat
+// base, in the colour of the hour.
+const LOOK_CLOUDS = 28;
+const LOOK_CLOUD_FAR = 1500;
+const lookClouds = { group: new T.Group(), mats: [] };
+function lookCloudPicture(seed) {
+  const c = mkCanvas(256, 256);
+  const g = c.getContext('2d');
+  const rnd = seeded(seed);
+  const base = 170;
+  const puffs = 9 + Math.floor(rnd() * 4);
+  for (let k = 0; k < puffs; k++) {
+    const t = (k + 0.5) / puffs;
+    const mid = 1 - Math.abs(t - 0.5) * 2;                 // 0 at the ends of the heap, 1 in its middle
+    const r = 18 + 30 * mid * (0.6 + 0.4 * rnd()) + 6 * rnd();
+    const x = 44 + t * 168 + (rnd() - 0.5) * 12;
+    const y = base - r * (0.55 + 0.5 * rnd() * mid);
+    const grad = g.createRadialGradient(x, y, r * 0.55, x, y, r);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  // the flat underside
+  g.globalCompositeOperation = 'destination-out';
+  const cut = g.createLinearGradient(0, base - 8, 0, base + 4);
+  cut.addColorStop(0, 'rgba(0,0,0,0)');
+  cut.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = cut;
+  g.fillRect(0, base - 8, 256, 256 - base + 8);
+  // light from above, grey underneath
+  g.globalCompositeOperation = 'source-atop';
+  const shade = g.createLinearGradient(0, base - 70, 0, base);
+  shade.addColorStop(0, 'rgba(96,112,140,0)');
+  shade.addColorStop(1, 'rgba(96,112,140,0.6)');
+  g.fillStyle = shade;
+  g.fillRect(0, 0, 256, 256);
+  return new T.CanvasTexture(c);
+}
+function lookBuildClouds() {
+  const rnd = seeded(4127);
+  for (let k = 0; k < 3; k++) {
+    // a cloud leaves the sky's "no glow here" mark as it is: the glow pass does not bloom a white cloud at noon
+    lookClouds.mats.push(new T.SpriteMaterial({
+      map: lookCloudPicture(77 + k * 13), transparent: true, depthWrite: false, fog: false,
+      blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+    }));
+  }
+  for (let k = 0; k < LOOK_CLOUDS; k++) {
+    const a = ((k + rnd() * 0.7) / LOOK_CLOUDS) * Math.PI * 2;
+    const wide = 340 + rnd() * 520;
+    const up = Math.pow(rnd(), 1.6) * 0.24;                // how far over the horizon, most of them low
+    const cloud = new T.Sprite(lookClouds.mats[k % 3]);
+    cloud.scale.set(wide, wide * 0.8, 1);
+    // the flat base is 0.13 of the width under the middle of the picture: no base under 50 m over the eye
+    cloud.position.set(Math.cos(a) * LOOK_CLOUD_FAR, 50 + wide * 0.14 + Math.tan(up) * LOOK_CLOUD_FAR, Math.sin(a) * LOOK_CLOUD_FAR);
+    cloud.renderOrder = -1;
+    lookClouds.group.add(cloud);
+  }
+  LOOK.clouds = LOOK_CLOUDS;
+}
+function updateLookClouds() {
+  // the island is put in after the look is built and takes everything else out of the scene: join it here
+  if (lookClouds.group.parent !== scene) scene.add(lookClouds.group);
+  lookClouds.group.position.copy(camera.position);
+  const white = 0.9 - 0.65 * glowAmount - 0.1 * nightAmount;     // white at noon, the sky's own colour at dusk, dim at night
+  for (const material of lookClouds.mats) {
+    material.color.copy(skyBot).lerp(tmpColor.set('#ffffff'), white);
+    material.opacity = 0.5 + 0.45 * (1 - nightAmount);
+  }
 }
 // ---------- the island's ground ----------
 // The ground of the island is painted at one dot a metre, so near the car it is a smear. With the look on, a
@@ -3836,6 +3914,7 @@ function updateLookIsland() {
   const mirror = LOOK_GLASS * (1 - nightAmount);
   buildingMat.reflectivity = mirror;
   shopMat.reflectivity = mirror;
+  updateLookClouds();
 }
 
 function updateLookEnv() {
@@ -4292,6 +4371,9 @@ const lookCarMats = {
   tyre: new T.MeshStandardMaterial({ color: '#0f1013', roughness: 0.92, metalness: 0, envMapIntensity: 0.35 }),
   rim: new T.MeshStandardMaterial({ color: '#c9ced8', roughness: 0.22, metalness: 1, envMapIntensity: 2.1 }),
   shade: new T.MeshBasicMaterial({ map: radialTexture('rgba(0,0,0,0.62)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }),
+  // what is seen through the glass: dim, and with some of the sky on it, as through a tinted pane
+  cabin: new T.MeshStandardMaterial({ color: '#544c42', roughness: 0.3, metalness: 0.35, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+  wheel: new T.MeshStandardMaterial({ color: '#2a2b30', roughness: 0.4, metalness: 0.3, envMapIntensity: 1.0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
 };
 const lookCarCache = {};
 
@@ -4301,7 +4383,7 @@ function lookCarParts(type) {
   const d = LOOK_CARS[type];
   const half = t.len / 2;
   const surf = lookCarSurface(t, d);
-  const bins = { paint: lookBin(), glass: lookBin(), seam: lookBin(), stripe: lookBin(), dark: lookBin(), chrome: lookBin(), front: lookBin(), tail: lookBin(), sign: lookBin() };
+  const bins = { paint: lookBin(), glass: lookBin(), seam: lookBin(), stripe: lookBin(), dark: lookBin(), chrome: lookBin(), front: lookBin(), tail: lookBin(), sign: lookBin(), cabin: lookBin(), wheel: lookBin() };
   const hoodZ = d.glass.front[1] + 0.055;                 // where the hood meets the windshield
   const roofZ = d.deck.reduce((best, p) => (p[1] > best[1] ? p : best))[0];
   const roofY = surf(roofZ, 0)[1];
@@ -4359,6 +4441,47 @@ function lookCarParts(type) {
     if (d.panel) lookPatch(bins.seam, surf, half, d.doors[1], d.doors[0], side * 8.15, side * 13.2, 24, 10, 0.0035);
   }
   lookPatch(bins.seam, surf, half, hoodZ, hoodZ + 0.014, -3.9, 3.9, 1, 16, 0.002);                         // hood, at the windshield
+  // Behind the glass: the backs of the seats with their head rests, the shelf under the rear window, the
+  // steering wheel on the right (Indonesia drives on the left). The body is one closed skin with the glass laid
+  // on it, so the cabin is laid on the glass in its turn: a rounded patch is three patches, the outer two narrower.
+  const seat = (z0, z1, v0, v1) => {
+    const dz = (z1 - z0) * 0.2;
+    const dv = (v1 - v0) * 0.2;
+    lookPatch(bins.cabin, surf, half, z0, z0 + dz, v0 + dv, v1 - dv, 1, 3, 0.0075);
+    lookPatch(bins.cabin, surf, half, z0 + dz, z1 - dz, v0, v1, 2, 4, 0.0075);
+    lookPatch(bins.cabin, surf, half, z1 - dz, z1, v0 + dv, v1 - dv, 1, 3, 0.0075);
+  };
+  const shield = (k) => lerp(d.glass.front[0], d.glass.front[1], k);     // 0 at the roof, 1 at the hood
+  for (const side of [-1, 1]) {
+    seat(shield(0.16), shield(0.4), side * 1.05, side * 2.35);           // a head rest
+    seat(shield(0.46), shield(0.93), side * 0.8, side * 2.7);            // the back of a front seat
+    if (d.glass.rear) {
+      const rear = (k) => lerp(d.glass.rear[1], d.glass.rear[0], k);     // 0 at the roof, 1 at the trunk
+      seat(rear(0.3), rear(0.56), side * 1.05, side * 2.3);
+    }
+    // through a door: the front seat stands at the pillar end of the glass, its head rest over it
+    const doorLen = d.glass.door[1] - d.glass.door[0];
+    seat(d.glass.door[0] + doorLen * 0.1, d.glass.door[0] + doorLen * 0.3, side * 4.8, side * 5.5);
+    seat(d.glass.door[0] + doorLen * 0.06, d.glass.door[0] + doorLen * 0.36, side * 5.75, side * 7.7);
+    if (d.glass.quarter && !d.bed) {
+      const quarterLen = d.glass.quarter[1] - d.glass.quarter[0];
+      seat(d.glass.quarter[0] + quarterLen * 0.22, d.glass.quarter[0] + quarterLen * 0.6, side * 5.6, side * 7.7);
+    }
+  }
+  if (d.glass.rear) {
+    const rear = (k) => lerp(d.glass.rear[1], d.glass.rear[0], k);
+    lookPatch(bins.cabin, surf, half, rear(0.64), rear(0.94), -2.9, 2.9, 3, 10, 0.0075);                   // the shelf and the top of the rear seat
+  }
+  {
+    const right = surf(shield(0.7), 1.75)[0] < 0 ? 1 : -1;               // the car looks along +z: its right is -x
+    const at = surf(shield(0.7), right * 1.75);
+    const next = surf(shield(0.7) + 0.02, right * 1.75);
+    const slope = Math.atan2(at[1] - next[1], next[2] - at[2]);          // how far the windshield leans back
+    const ring = new T.TorusGeometry(0.15, 0.017, 6, 22).scale(1, 1, 0.3);
+    lookSolid(bins.wheel, ring, at[0], at[1] + 0.012 * Math.cos(slope), at[2] + 0.012 * Math.sin(slope), -(Math.PI / 2 - slope), 0, 0);
+    lookSolid(bins.wheel, new T.BoxGeometry(0.28, 0.03, 0.008), at[0], at[1] + 0.012 * Math.cos(slope), at[2] + 0.012 * Math.sin(slope), -(Math.PI / 2 - slope), 0, 0);
+  }
+  LOOK.cabins = (LOOK.cabins || 0) + 1;
   if (d.glass.rear && !d.bed) lookPatch(bins.seam, surf, half, d.glass.rear[0] - 0.1, d.glass.rear[0] - 0.087, -3.7, 3.7, 1, 16, 0.002);   // trunk lid
   // a pickup: the load bed is a dark well between the painted sides
   if (d.bed) lookPatch(bins.seam, surf, half, d.bed[0], d.bed[1], -3.35, 3.35, 12, 8, 0.004);
@@ -4460,6 +4583,7 @@ function lookCar(type, colorHex) {
   const materials = {
     paint: lookPaint(colorHex), glass: lookCarMats.glass, seam: lookCarMats.seam, stripe: lookCarMats.stripe, dark: lookCarMats.dark,
     chrome: lookCarMats.chrome, front: glowMat('#fff6d8'), tail: glowMat('#ff2a2a'), sign: glowMat('#ffe36b'),
+    cabin: lookCarMats.cabin, wheel: lookCarMats.wheel,
   };
   const painted = [];
   for (const name in parts.geos) {
@@ -4581,7 +4705,9 @@ LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirro
   shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0,
   shops: LOOK.islandShops || 0, doors: LOOK.doors || 0, sills: LOOK.sills || 0,
   towers: LOOK.towers || 0, ground_dots: LOOK.groundDots || 1, road_grain: !!LOOK.roadGrain,
-  reveals: LOOK.reveals || 0, eaves: LOOK.eaves || 0, coolers: LOOK.coolers || 0, canopies: LOOK.canopies || 0 });
+  reveals: LOOK.reveals || 0, eaves: LOOK.eaves || 0, coolers: LOOK.coolers || 0, canopies: LOOK.canopies || 0,
+  kerbs: LOOK.kerbs || 0, limbs: LOOK.limbs || 0, bands: LOOK.bands || 0,
+  clouds: LOOK.clouds || 0, cabins: LOOK.cabins || 0, curtains: LOOK.curtains || 0 });
 
 if (LOOK.on) startLook();
 
@@ -10621,6 +10747,40 @@ function bLamp(b, glow, cx, cz, nx, nz, half, x0, z0) {
 }
 const B_UP = [1, 1, 1];
 const B_SHOP_LOW = [0.8, 0.8, 0.8];             // the foot of a shop front with the look on
+// ---------- with the look on: a kerb stone along both sides of a street that has a verge ----------
+// 13 cm above the tarmac, half a metre wide, its face to the road in shade. It stops short of a junction (the
+// widest road that meets there plus 3 m), so no stone lies across the mouth of a side road.
+const B_KERB_TOP = bRGB('#d3d0c5');
+const B_KERB_FACE = bRGB('#9a978d');
+const B_KERB_H = 0.13;
+const bNodeWide = (n) => {
+  let r = 0;
+  for (let q = BM.incStart[n]; q < BM.incStart[n + 1]; q++) r = Math.max(r, BM.eHalf[BM.inc[q] >> 1]);
+  return r;
+};
+// a face of four corners that is seen from the side (fx, fy, fz) points to, whichever way its corners turn
+function bFacing(b, p0, p1, p2, p3, fx, fy, fz, col) {
+  const nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
+  const ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
+  const nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+  if (nx * fx + ny * fy + nz * fz < 0) bQuad(b, p3, p2, p1, p0, col);
+  else bQuad(b, p0, p1, p2, p3, col);
+}
+// from (ax, az) to (bx, bz) on the middle line of the road; (aox, aoz) and (box, boz) the way out to the left at each end
+function bKerbStone(b, ax, az, aox, aoz, bx, bz, box, boz, half, x0, z0) {
+  for (const side of [1, -1]) {
+    const ya = bTerrain(ax + aox * side * (half + 0.3), az + aoz * side * (half + 0.3)) + 0.1;
+    const yb = bTerrain(bx + box * side * (half + 0.3), bz + boz * side * (half + 0.3)) + 0.1;
+    const pa = (out, up) => [ax + aox * side * (half + out) - x0, ya + up, az + aoz * side * (half + out) - z0];
+    const pb = (out, up) => [bx + box * side * (half + out) - x0, yb + up, bz + boz * side * (half + out) - z0];
+    const fx = ((aox + box) / 2) * side;
+    const fz = ((aoz + boz) / 2) * side;
+    bFacing(b, pa(0.02, -0.03), pb(0.02, -0.03), pb(0.05, B_KERB_H), pa(0.05, B_KERB_H), -fx, 0.2, -fz, B_KERB_FACE);
+    bFacing(b, pa(0.05, B_KERB_H), pb(0.05, B_KERB_H), pb(0.52, B_KERB_H), pa(0.52, B_KERB_H), 0, 1, 0, B_KERB_TOP);
+    bFacing(b, pa(0.52, B_KERB_H), pb(0.52, B_KERB_H), pb(0.58, -0.25), pa(0.58, -0.25), fx, 0.2, fz, B_KERB_FACE);
+  }
+  LOOK.kerbs = (LOOK.kerbs || 0) + 2;
+}
 function bRoadMesh(ci, cj, x0, z0, extras, glow) {
   const m = BM;
   const buf = bBuf();
@@ -10639,6 +10799,8 @@ function bRoadMesh(ci, cj, x0, z0, extras, glow) {
     const len = m.eLen[e];
     const plainA = bDegree(m.ea[e]) >= 3 ? half + 5 : 0;
     const plainB = bDegree(m.eb[e]) >= 3 ? half + 5 : 0;
+    const kerbA = bDegree(m.ea[e]) >= 3 ? bNodeWide(m.ea[e]) + 3 : 0;
+    const kerbB = bDegree(m.eb[e]) >= 3 ? bNodeWide(m.eb[e]) + 3 : 0;
     let pnx = 0;
     let pnz = 0;
     for (let i = first; i < last; i++) {
@@ -10707,6 +10869,17 @@ function bRoadMesh(ci, cj, x0, z0, extras, glow) {
           bVert(buf, cx - ox - x0, Math.max(dy, bTerrain(cx - ox, cz - oz) + 0.1), cz - oz - z0, 0, 1, 0, u1, s / 8, B_UP);
         }
         buf.i.push(base, base + 1, base + 3, base, base + 3, base + 2);
+        if (LOOK.on && extras && !deck && cls <= 5) {
+          const k0 = Math.max(s0, kerbA);
+          const k1 = Math.min(s1, len - kerbB);
+          if (k1 - k0 > 0.4) {
+            const cutA = k0 > s0 || j > 0;
+            const cutB = k1 < s1 || j < parts - 1;
+            const ta = (k0 - m.ps[i]) / seg;
+            const tb = (k1 - m.ps[i]) / seg;
+            bKerbStone(extras, ax + dx * ta, az + dz * ta, cutA ? nx : sx, cutA ? nz : sz, ax + dx * tb, az + dz * tb, cutB ? nx : ex, cutB ? nz : ez, half, x0, z0);
+          }
+        }
         if (deck && extras) bDeckSides(extras, e, cx0(ax, dx, t0), cx0(az, dz, t0), cx0(ax, dx, t1), cx0(az, dz, t1), nx, nz, half, s0, s1, x0, z0);
         if (glow && extras && !deck && cls < 5 && kind >= 1) {
           // a lamp every B_LAMP_GAP metres along the road, clear of its junctions: on the kerb side of a one-way
@@ -10937,7 +11110,7 @@ function bCrown(b, cx, cy, cz, r, ry, col, turn) {
 }
 function bTreeLook(b, x, y, z, r, h, col) {
   const turn = x * 0.7 + z;
-  const top = y + h * 0.44;
+  const top = y + h * 0.4;
   const thick = Math.max(0.16, r * 0.1);
   const base = b.count;
   for (let k = 0; k < 4; k++) {
@@ -10952,16 +11125,26 @@ function bTreeLook(b, x, y, z, r, h, col) {
     const q = base + ((k + 1) % 4) * 2;
     b.i.push(p + 1, q, p, p + 1, q + 1, q);
   }
-  bCrown(b, x, y + h * 0.66, z, r, h * 0.36, col, turn);
-  // smaller heads of leaves round the first one, each at its own height and in its own green: two, and a
-  // third on a tall tree
-  const heads = h > 8.5 ? 3 : 2;
+  // Three builds, by where the tree stands: round, tall and narrow, wide and flat like a rain tree. The trunk
+  // divides at the fork and a limb runs to every head of leaves. The heads are layered: the low ones hang out
+  // further and are in shade, the high ones are lit, one head closes the top.
+  const kind = Math.floor(bLeafNoise(x, z, 7) * 3);
+  const rr = r * (kind === 1 ? 0.78 : kind === 2 ? 1.24 : 1);
+  const deep = h * (kind === 2 ? 0.15 : 0.2);
+  const heads = kind === 1 ? 4 : 5;
+  bCrown(b, x, y + h * (kind === 1 ? 0.8 : kind === 2 ? 0.7 : 0.74), z, rr * 0.66, deep * 1.15, bTint(col, 1.08), turn);
   for (let k = 0; k < heads; k++) {
-    const a = turn * 1.7 + k * 2.3;
-    const out = r * (0.56 + 0.1 * k);
-    bCrown(b, x + Math.cos(a) * out, y + h * (0.5 + 0.09 * k), z + Math.sin(a) * out, r * (0.62 - 0.07 * k), h * (0.22 - 0.02 * k),
-      bTint(col, 0.88 + 0.12 * k), turn + 1 + k);
+    const a = turn * 1.7 + (k / heads) * Math.PI * 2 + bLeafNoise(x + k, z, 8) * 0.8;
+    const low = k & 1;
+    const out = rr * (low ? 0.66 : 0.46);
+    const hr = rr * (0.46 + 0.14 * bLeafNoise(x, z + k, 9));
+    const hx = x + Math.cos(a) * out;
+    const hz = z + Math.sin(a) * out;
+    const hy = y + h * (kind === 1 ? 0.48 + 0.07 * k : (low ? 0.52 : 0.62) + 0.05 * bLeafNoise(x + k, z + k, 10));
+    bBeam(b, x, top - 0.25, z, hx, hy - deep * 0.2, hz, thick * 0.5, thick * 0.22, B_BARK_LOW);
+    bCrown(b, hx, hy, hz, hr, deep, bTint(col, low ? 0.7 + 0.08 * bLeafNoise(x + k, z, 11) : 0.94 + 0.14 * bLeafNoise(x + k, z, 11)), turn + 1 + k);
   }
+  LOOK.limbs = (LOOK.limbs || 0) + heads;
   LOOK.trees = (LOOK.trees || 0) + 1;
 }
 // the wall of a flat roof carried up past it, with a pale coping, and its inner face
@@ -11117,10 +11300,12 @@ const B_STEP = bRGB('#9c9c9c');
 const B_PANE = [0.96, 0.96, 0.96];
 const B_AC = [0.84, 0.85, 0.84];
 const B_RECESS = 0.13;
+const B_DADO = [0.5, 0.49, 0.46];
+const B_CURTAIN = ['#e8e2d2', '#c9b79c', '#9fb4c4', '#d9a9a0', '#b9c7a4', '#f3efe6', '#c7a24f'].map(bRGB);
 // `detail` is the colour of the roof when the wall is one near the player: then every window is an opening in the
 // wall with its pane 13 cm back, the sides of the opening, a stone sill that stands out of the wall; the door has
 // a small roof over it and one wall in three carries the outdoor box of an air conditioner.
-function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door, detail) {
+function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door, detail, style) {
   const dx = bx - ax;
   const dz = bz - az;
   const len = Math.hypot(dx, dz) || 1;
@@ -11183,6 +11368,29 @@ function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low
           bQuad(b, pt(o0, yt, -B_RECESS), pt(o1, yt, -B_RECESS), pt(o1, yt, 0), pt(o0, yt, 0), bTint(jamb, 0.6));
           bQuad(b, pt(o0 - 0.06, yb, 0.07), pt(o1 + 0.06, yb, 0.07), pt(o1 + 0.06, yb, -B_RECESS), pt(o0 - 0.06, yb, -B_RECESS), B_FRAME);
           board(o0 - 0.06, o1 + 0.06, yb - 0.09, yb, 0.07, bTint(B_FRAME, 0.86));
+          // in the opening, by the window: a pair of curtains drawn back, one drawn to a side, a blind let down a
+          // third of the way, or bare glass. The cloth hangs in folds: three strips, the middle one in shade.
+          const drape = (hash * 7 + k * 5 + f * 3) % 4;
+          if (drape < 3) {
+            const cloth = B_CURTAIN[(hash + k * 3 + f) % B_CURTAIN.length];
+            const hang = -B_RECESS + 0.02;
+            const wide = o1 - o0;
+            const fold = (s0, s1) => {
+              for (let q = 0; q < 3; q++) {
+                board(s0 + ((s1 - s0) * q) / 3, s0 + ((s1 - s0) * (q + 1)) / 3, yb + 0.02, yt, hang, bTint(cloth, q === 1 ? 0.84 : 1), bTint(cloth, q === 1 ? 0.7 : 0.82));
+              }
+            };
+            if (drape === 0) {
+              fold(o0, o0 + wide * 0.2);
+              fold(o1 - wide * 0.2, o1);
+            } else if (drape === 1) {
+              if (k % 2) fold(o1 - wide * 0.34, o1);
+              else fold(o0, o0 + wide * 0.34);
+            } else {
+              board(o0, o1, yt - (yt - yb) * 0.36, yt, hang, cloth, bTint(cloth, 0.84));
+            }
+            LOOK.curtains = (LOOK.curtains || 0) + 1;
+          }
           s = o1;
         }
         piece(s, len, sill, head, 0.01, 0.01, 0.01, 0.01);
@@ -11240,6 +11448,23 @@ function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low
     if (detail && top - ground >= 3.2) {
       bAwning(b, ax + ux * (mid - 0.95), az + uz * (mid - 0.95), ax + ux * (mid + 0.95), az + uz * (mid + 0.95), ground + 2.95, detail);
     }
+  }
+  // Near the player no two neighbours are painted alike. By the house: a band of darker paint round the foot of
+  // its walls (the roof's colour, or stone grey), a pale band under the eaves, both, or neither.
+  if (detail && style !== undefined) {
+    const kind = (style >>> 5) % 4;
+    if (kind === 1 || kind === 3) {
+      const paint = kind === 1 ? bTint(detail, 0.7) : B_DADO;
+      const shade = bTint(paint, 0.72);
+      if (hasDoor) {
+        board(0, 0.25, base, ground + 0.72, 0.04, paint, shade);
+        board(1.55, len, base, ground + 0.72, 0.04, paint, shade);
+      } else {
+        board(0, len, base, ground + 0.72, 0.04, paint, shade);
+      }
+    }
+    if (kind === 2 || kind === 3) board(0, len, top - 0.36, top - 0.05, 0.04, B_FRAME, bTint(B_FRAME, 0.86));
+    if (kind) LOOK.bands = (LOOK.bands || 0) + 1;
   }
 }
 // a concrete slab standing out over a shop front, with its underside in shade
@@ -11355,7 +11580,7 @@ function bBuildingMeshes(ci, cj, x0, z0, nearOnly) {
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.2) continue;
       if (nearOnly) {
-        if (houseWalls && !(shopFront && len >= 4)) bHouseWall(houses, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n, roofCol);
+        if (houseWalls && !(shopFront && len >= 4)) bHouseWall(houses, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n, roofCol, hash);
         continue;
       }
       if (!windows) {
