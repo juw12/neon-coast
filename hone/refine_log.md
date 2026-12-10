@@ -2408,3 +2408,55 @@ touch, chase, smoke) as in every run before.
   work large enough to read at that distance or a new rubric version with closer views, written before the
   next result.
 - The frame rate on the ASUS is still unmeasured.
+
+## Round 12 (not kept)
+
+What changed (`66b4e9e` on `try/batam-look-r12`): round 11's parts on the merged base, and three things the
+judges named after round 10 that are large enough to read in the frozen views.
+
+- Heaped clouds round the island's horizon (28 of them), lit from the sun's side.
+- Seats, head rests, a rear shelf and a steering wheel behind the glass of the cars (7 kinds of car).
+- Curtains and blinds in the windows of the houses near the car (9925 windows at the start).
+- Gate K10 counts all three; with `?look=0` it counts 0, 0, 0. Frame rate with the look against without: 0.71.
+
+| Version | Scorings | Mean | Pair | Gates | Kept |
+|---|---|---|---|---|---|
+| round 10 (best) | 7.10, 7.00, 7.20 | 7.10 | won against merged, 6-0-9 | green | yes |
+| round 11 | 6.75, 7.00, 6.75 | 6.83 | against round 10: 15 ties | green | no |
+| round 12 | 6.9, 7.0, 7.0 | 6.97 | against round 10: 0 for, 0 against, 15 ties | build 48469539705 green, batam look 10 of 10 in 48469527272, physics 48469550694 green, batam 48469564217 red (see below) | no |
+
+- In one order alone the judges chose round 12 eleven times, round 10 once, and tied 18 times. Every one of
+  those choices turned into a tie when the two pictures changed sides, so none counts: the rule that a vote
+  must survive the swap was written before the result and was left as it was.
+- Mean 6.97 is below 7.10 + 0.3. Both conditions of the keep rule failed. Not kept.
+- The red batam job is not the look: the base fails the same check the same way (next section).
+- It is on `try/batam-look-r12` (`98dc2b2`) with its sheets, pairs and scorings in `hone/judge/bl-r12-*`.
+
+## After round 12: the base moved twice, merged twice
+
+- Fourth merge, `1421f4e`, of `agent/batam-map` at `85f6321` (traffic along a road, gates P15 to P19,
+  buildings standing back from the road). One conflict in `src/03g-batam-play.js`, both sides kept. Full run
+  48465095906: 26 jobs green, 5 red. Four are the old v2.1.0 release (gates, touch, chase, smoke) as before.
+  The fifth is `batam (this commit)`: check 3, the drive from the ferry terminal to the Barelang bridge,
+  counts 1 sample with the car's middle off the tarmac (sample 24 at (3638, -5000), on the ferry terminal's
+  road) in each of three attempts. The base alone fails it at the same sample (run 48463597411 on `85f6321`),
+  and there check 5 was not run because its judge gave no answer. It came in with the merge; the look does
+  not move the car or the roads.
+- Fifth merge, `202dac4`, of `agent/batam-map` at `940dc29` (gate P21, the trips recorder, check 5 says why
+  its judge gave no answer). No conflict. `NeonCoast.html` is the build of the merged `src/`.
+
+## Plateau
+
+Two rounds in a row (11 and 12) passed their gates and were not kept. On the frozen views the two steady
+judges give 7 on every criterion whatever is added, and the third swings between 4.35 and 7.0 on the same
+pictures. The item "the picture to 8.5 under BL1" stops here at 7.10. The run goes on with what is left.
+
+## Handoff
+
+- The pull request (26) holds round 10 and five merges of the base. Draft, nothing merged to main, nobody
+  has played it.
+- Best 7.10 of 10 (v0 5.5), DONE_SCORE 8.5 not reached. Rounds 11 and 12 are on their own branches.
+- `batam (this commit)` is red on the base and so here: check 3, one sample off the tarmac at the ferry
+  terminal. It belongs to the session that owns the driver and the roads.
+- A further result needs a new rubric version (closer views, a steadier third judge) written before it.
+- The frame rate on the ASUS is still unmeasured.

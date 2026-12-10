@@ -543,15 +543,21 @@ rider of round 9. Only within 110 m of the player, so the frame rate holds.
 | Round 6, the best before | 6.28 (6.65, 6.15, 6.05) | - |
 | Round 10 (`a68fadf`), **kept, in this branch** | 7.10 (7.10, 7.00, 7.20) | against the branch before: for 6, against 0, ties 9 |
 | Round 11 (`1b46e5b`): kerb stones, trees with limbs, painted bands on houses | 6.83 (6.75, 7.00, 6.75) | against round 10: 15 ties |
+| Round 12 (`66b4e9e`): round 11 with clouds, seats behind car glass, curtains in house windows | 6.97 (6.9, 7.0, 7.0) | against round 10: 15 ties (one order alone: for 11, against 1, ties 18; none survived the swap of sides) |
 
 Round 11 passed every check and no judge could tell it from round 10, so it is not here; it is on the branch
-`try/batam-look-r11`. The pass mark is 8.5 and is not reached. One judge of the three swings by more than two
+`try/batam-look-r11`. Round 12 passed its own checks (10 of 10) and did not win either; it is on
+`try/batam-look-r12`. Two rounds without a keep: under this rubric the picture stops at 7.10. The pass mark is 8.5 and is not reached. One judge of the three swings by more than two
 points on the same pictures, so 7.10 is a median that held three times, not a measurement to two decimals.
 Checked at `a68fadf`: build, `python test/batam_look.py` 8 of 8 (K8: 13402 window openings, 1712 roof slopes
 with eaves round the start; none with `?look=0`), the city's look 5 of 5, batam physics, batam, all green
 (runs 48448276815, 48448289990, 48448304226, 48448393156). Frame rate with the look against without: 0.64 in
 that run (the line is 0.5). After merging `agent/batam-map` again (`ce2701e`) the full run 48453852632: 27 jobs green, the 4 red
-are the old v2.1.0 release ones, as in every run before. Nobody has played it. The frame rate on the ASUS is not measured.
+are the old v2.1.0 release ones, as in every run before. After the fourth merge (`1421f4e`) the full run
+48465095906: 26 green, 5 red. The fifth red is `batam (this commit)`, check 3: on the drive from the ferry
+terminal to the Barelang bridge one sample has the car's middle off the tarmac at the terminal. The base
+fails it at the same sample without the look (run 48463597411). A fifth merge (`202dac4`) followed.
+Nobody has played it. The frame rate on the ASUS is not measured.
 
 ### The street on the Batam map, and a score against GTA (run 18)
 

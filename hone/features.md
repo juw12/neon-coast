@@ -307,7 +307,8 @@
   door, air conditioner boxes, concrete canopies over shop fronts), with the walls, shop fronts and ground of
   round 8 and the person and rider of round 9. Judged 7.10 (mean of three scorings), pair won 6-0-9, kept.
   Round 11 (kerb stones, trees with limbs, painted bands) tied 15 of 15 with it and sits on
-  `try/batam-look-r11`. Pass mark 8.5 not reached.
+  `try/batam-look-r11`. Round 12 (those, with clouds round the horizon, seats behind car glass and curtains
+  in house windows) scored 6.97 and tied 15 of 15; it sits on `try/batam-look-r12`. Pass mark 8.5 not reached.
 - Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
   (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
   a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.
