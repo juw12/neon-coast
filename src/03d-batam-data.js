@@ -151,14 +151,14 @@ function bLoad() {
   const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headLen)));
   const body = 4 + headLen;
   // a reader over one section: u = unsigned varint, s = signed (zigzag), b = one byte
-  const read = (name) => {
-    let p = body + head.sections[name][0];
-    const end = p + head.sections[name][1];
+  const readFrom = (src, from, length) => {
+    let p = from;
+    const end = p + length;
     const u = () => {
       let v = 0;
       let shift = 0;
       for (;;) {
-        const byte = bytes[p++];
+        const byte = src[p++];
         v += (byte & 127) * Math.pow(2, shift);
         if (byte < 128) return v;
         shift += 7;
@@ -170,10 +170,11 @@ function bLoad() {
         const v = u();
         return v % 2 ? -(v + 1) / 2 : v / 2;
       },
-      b: () => bytes[p++],
+      b: () => src[p++],
       more: () => p < end,
     };
   };
+  const read = (name) => readFrom(bytes, body + head.sections[name][0], head.sections[name][1]);
   const m = { head, X0: head.x0, Z0: head.z0, X1: head.x1, Z1: head.z1 };
   m.COLS = Math.ceil((m.X1 - m.X0) / B_CHUNK);
   m.ROWS = Math.ceil((m.Z1 - m.Z0) / B_CHUNK);
@@ -367,26 +368,48 @@ function bLoad() {
   }
 
   // ----- buildings: every footprint as a ring of points, anticlockwise seen from above with north up -----
-  const nb = head.buildings.count;
+  // The bigger build carries the buildings OpenStreetMap does not have (tools/batam_houses.py), in the same seven
+  // streams. They come after the map's own, so a building's number is the same in both builds.
+  const more = typeof BATAM_HOUSES !== 'undefined' ? BATAM_HOUSES : null;
+  const nbOwn = head.buildings.count;
+  const nb = nbOwn + (more ? more.count : 0);
   m.nb = nb;
+  m.nbOwn = nbOwn;
   m.bo = new Uint32Array(nb + 1);
-  m.bx = new Float32Array(head.buildings.rects * 4 + head.buildings.polyPoints);
+  m.bx = new Float32Array((head.buildings.rects + (more ? more.rects : 0)) * 4 + head.buildings.polyPoints + (more ? more.polyPoints : 0));
   m.bz = new Float32Array(m.bx.length);
   m.bKind = new Uint8Array(nb);
   m.bFloors = new Uint8Array(nb);
   m.bBox = new Float32Array(nb * 4);
-  const rh = read('bHead');
-  const rx = read('bX');
-  const rz = read('bZ');
-  const rs = read('bSide');
-  const rang = read('bAngle');
-  const rk = read('bKind');
-  const rp = read('bPoly');
+  let rh = read('bHead');
+  let rx = read('bX');
+  let rz = read('bZ');
+  let rs = read('bSide');
+  let rang = read('bAngle');
+  let rk = read('bKind');
+  let rp = read('bPoly');
   let fx = 0;
   let fz = 0;
   let step = 0;
   at = 0;
   for (let i = 0; i < nb; i++) {
+    if (i === nbOwn) {
+      const moreText = atob(more.data);
+      const morePacked = new Uint8Array(moreText.length);
+      for (let k = 0; k < moreText.length; k++) morePacked[k] = moreText.charCodeAt(k);
+      const moreBytes = bInflate(morePacked, more.size);
+      more.data = '';
+      let from = 0;
+      const stream = more.sections.map((length) => {
+        const reader = readFrom(moreBytes, from, length);
+        from += length;
+        return reader;
+      });
+      [rh, rx, rz, rs, rang, rk, rp] = stream;
+      fx = 0;
+      fz = 0;
+      step = 0;
+    }
     fx += rx.s();
     fz += rz.s();
     const kind = rk.b();
