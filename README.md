@@ -528,6 +528,31 @@ bike with bent elbows and knees, both made of four new turned shapes. The counci
 preferred the old picture (2 for, 0 against, 13 ties), but the rule set before the result asks for 0.3 on
 the whole score, so it is not on this pull request. It is on the branch `try/batam-look-r9`.
 
+#### Round 10, houses with depth (run 20): judged, kept
+
+Near the player the houses are modelled, not pictures: every window is an opening with the pane set back,
+its sides and a stone sill; the roofs have eaves, courses, a fascia and a ridge; there is a small roof over
+the door, the outdoor box of an air conditioner on some walls, and a concrete canopy over shop fronts without
+an awning. It also carries the house walls, shop fronts, finer ground and trees of round 8 and the person and
+rider of round 9. Only within 110 m of the player, so the frame rate holds.
+
+![Round 10, the housing street](hone/judge/bl-r10-sheet-b.jpg)
+
+| Version | Score of 10 (mean of three scorings) | Side by side |
+|---------|--------------------------------------|--------------|
+| Round 6, the best before | 6.28 (6.65, 6.15, 6.05) | - |
+| Round 10 (`a68fadf`), **kept, in this branch** | 7.10 (7.10, 7.00, 7.20) | against the branch before: for 6, against 0, ties 9 |
+| Round 11 (`1b46e5b`): kerb stones, trees with limbs, painted bands on houses | 6.83 (6.75, 7.00, 6.75) | against round 10: 15 ties |
+
+Round 11 passed every check and no judge could tell it from round 10, so it is not here; it is on the branch
+`try/batam-look-r11`. The pass mark is 8.5 and is not reached. One judge of the three swings by more than two
+points on the same pictures, so 7.10 is a median that held three times, not a measurement to two decimals.
+Checked at `a68fadf`: build, `python test/batam_look.py` 8 of 8 (K8: 13402 window openings, 1712 roof slopes
+with eaves round the start; none with `?look=0`), the city's look 5 of 5, batam physics, batam, all green
+(runs 48448276815, 48448289990, 48448304226, 48448393156). Frame rate with the look against without: 0.64 in
+that run (the line is 0.5). After merging `agent/batam-map` again (`ce2701e`) the full run 48453852632: 27 jobs green, the 4 red
+are the old v2.1.0 release ones, as in every run before. Nobody has played it. The frame rate on the ASUS is not measured.
+
 ### The street on the Batam map, and a score against GTA (run 18)
 
 With the look on (a computer; not a phone, not `?look=0`) the island's roads of two lanes and more have

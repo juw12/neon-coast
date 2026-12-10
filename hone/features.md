@@ -302,7 +302,12 @@
   people, a rounded motorbike and rider. Judged under `hone/rubric-batam-look.md` by a council of three:
   5.5 before, 6.28 after (mean of three scorings), pass mark 8.5 not reached. Rounds 7 and 8 (authored shop
   fronts, tall walls, finer ground) passed their checks but did not move the score and sit on
-  `try/batam-look-r8`. The roads are as they were.
+  `try/batam-look-r8`. The roads are as they were. Run 20, round 10 (`a68fadf`): houses near the player are
+  modelled (windows that are openings with the pane set back and a sill, eaves, roof courses, a roof over the
+  door, air conditioner boxes, concrete canopies over shop fronts), with the walls, shop fronts and ground of
+  round 8 and the person and rider of round 9. Judged 7.10 (mean of three scorings), pair won 6-0-9, kept.
+  Round 11 (kerb stones, trees with limbs, painted bands) tied 15 of 15 with it and sits on
+  `try/batam-look-r11`. Pass mark 8.5 not reached.
 - Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
   (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
   a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.

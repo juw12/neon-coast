@@ -2314,3 +2314,97 @@ While round 9 was under the judge the other session put the police on the island
 files are untouched. Full run on the merge (48292568996): 27 jobs green, 4 red, the four of the old v2.1.0 release
 (gates, touch, chase, smoke) as in every run before. The picture of this merge was not put under the judge again:
 the merge adds no look code.
+
+# Run 20, the judged look carried on (2026-12-10): "continue"
+
+Same rubric (BL1, frozen), same council, same pictures, same keep rule as runs 18 and 19 (gates pass AND the
+mean of three scorings at least the best + 0.3 AND the pair won). Two rounds. Round 10 is kept: the first
+since round 6. Round 11 is not.
+
+## Run queue
+
+| # | Item | State |
+|---|---|---|
+| 1 | Buildings with depth (C2) | done as round 10: judged, kept, on the pull request |
+| 2 | Trees, kerbs, houses that differ (C3, C2), what the judges asked for after round 10 | done as round 11: judged, not kept, on `try/batam-look-r11` |
+| 3 | The base moved (`agent/batam-map` at `3c6d119`) | done: merged at `ce2701e`, one conflict in this log, both sides kept |
+| 4 | A steadier judge | not done: one judge gave round 10 7.0, 6.5, 5.6 and round 11 4.1, 5.45, 4.7. The median of three judges and the mean of three scorings carry it, no more |
+| 5 | Frame rate on the ASUS | blocked: its processor is at 100 percent, nothing can be measured there |
+
+## Assumptions
+
+- Assumed: "continue" means the queue the last report left, the buildings first (C2 weighs most and stood lowest).
+- Assumed: rounds 8 and 9 put together with new work are a new candidate. Each alone was judged and not kept;
+  nothing says their parts may not be tried again in one version. The rule was applied to the whole as written.
+- Assumed: the modelled houses may be built only near the player (within 110 m, dropped at 150 m), one square
+  of the map per step, so the frame rate holds.
+- The keep rule was not rewritten after any result.
+
+## Round 10 (kept)
+
+What changed (`a68fadf`, only where the look is on; `?look=0` and phones are as they were):
+
+- The parts of round 8 (house walls, authored shop fronts, ground at two dots a metre, fuller trees) and of
+  round 9 (the person and the rider).
+- New: houses near the player are modelled. Every window is an opening with the pane 13 cm back, the sides
+  and head of the opening, a stone sill that stands out; roofs have eaves of 0.45 m, courses, a fascia, a
+  soffit and a ridge; a small roof over the door; the outdoor box of an air conditioner on one wall in three
+  without a door; a concrete canopy over shop fronts that have no awning.
+- Gate K8 in `test/batam_look.py`: with the look on 13402 openings, 1712 roof slopes with eaves, 933 boxes,
+  472 canopies round the start; with `?look=0` none.
+
+| Version | Scorings | Mean | C2 medians | C3 medians | Pair | Kept |
+|---|---|---|---|---|---|---|
+| round 6 (best before) | 6.65, 6.15, 6.05 | 6.28 | 6, 5, 5 | 7, 6, 6 | won against v0, 7-0-8 | yes |
+| merged (pull request head before) | 6.65, 5.80 | 6.23 | -, 5 | -, 5 | 15 ties with round 6 | yes |
+| round 10 | 7.10, 7.00, 7.20 | 7.10 | 7, 7, 7 | 7, 7, 7 | won against merged, 6-0-9 | yes |
+
+- 7.10 against 6.28: a gain of 0.82, the rule asks 0.3. The pair is won (6 for, 0 against, 9 ties; sheets
+  c and e by two judges of three). Gates at `a68fadf`: build (48448276815), batam look 8 of 8 and the city's
+  5 of 5 (48448289990), batam physics (48448304226), batam (48448393156), all green on the first attempt.
+- Frame rate with the look against without, same run: 0.64 on the island (92 against 144), 59 percent in the
+  city suite. The line is 0.5. It was 0.92 and 0.77 at round 9: the modelled houses cost, on that Mac. The
+  next run of the same code path (round 11) gave 0.86 and 75 percent, so a good part of it is the machine
+  GitHub hands out.
+- Said plainly: the scores of round 10 are near 7 on every criterion from two judges, which is what a judge
+  gives when it sees nothing wrong and nothing excellent. The gain is real by the rule, and the pair agrees
+  with it, but 7.10 is not a measurement to two decimals.
+
+## Round 11 (not kept)
+
+What changed (`1b46e5b`, on round 10): what all three judges named after round 10.
+
+- Kerb stones modelled along the streets that have a verge: 13 cm above the tarmac, half a metre wide, the
+  face in shade, stopping short of every junction.
+- Trees in three builds (round, tall and narrow, wide and flat like a rain tree). The trunk divides into
+  limbs, one to each head of leaves; the low heads hang further out and are in shade.
+- Houses near the player painted by the house: a darker band round the foot of the walls, a pale band under
+  the eaves, both, or neither.
+- Gate K9: 17790 lengths of kerb stone, 4047 limbs, 2632 house walls with a band; with `?look=0` none.
+
+| Version | Scorings | Mean | Pair | Gates | Kept |
+|---|---|---|---|---|---|
+| round 10 (best) | 7.10, 7.00, 7.20 | 7.10 | won against merged, 6-0-9 | green | yes |
+| round 11 | 6.75, 7.00, 6.75 | 6.83 | against round 10: 15 ties | green (build 48454818871, batam look 9 of 9 in 48454840441, physics 48454859608, batam 48454876234) | no |
+
+- No judge on any sheet could tell round 11 from round 10. In the frozen views the kerb is a thin line, the
+  trees are small and far, and the bands are low on walls mostly in shade. The work is there (K9 counts it)
+  and the pictures do not show it. Not kept, as the rule says.
+- It is on `try/batam-look-r11` (`adce2a0`) with its sheets, pairs and scorings in `hone/judge/bl-r11-*`.
+
+## After round 10: the base moved, merged again
+
+`agent/batam-map` had gone on to `3c6d119` (traffic that gives way, gate P14, trips, a fix in the resume
+test). Merged at `ce2701e`: one conflict, this log, both sides kept; the look's own files are untouched by the
+merge and `NeonCoast.html` is the build of the merged `src/`. Full run on the merge (48453852632): 27 jobs green, 4 red, the four of the old v2.1.0 release (gates,
+touch, chase, smoke) as in every run before.
+
+## Handoff
+
+- The pull request (26) holds round 10 and the merge. Draft, nothing merged to main, nobody has played it.
+- Best 7.10 of 10 (v0 5.5), DONE_SCORE 8.5 not reached. What the judges still name: depth behind shop glass
+  and less repeated window grids on the long blocks, seats behind car glass, faces and hands, wet patches.
+- The frozen views cannot show a change to kerbs, trees or house paint. A round about those needs either
+  work large enough to read at that distance or a new rubric version with closer views, written before the
+  next result.
+- The frame rate on the ASUS is still unmeasured.
