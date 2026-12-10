@@ -1,7 +1,8 @@
 """Bundle the game into one offline HTML file: NeonCoast.html.
 
-When src/hd/ holds the picture of Batam from above (tools/batam_aerial.py writes it), a second, bigger file is
-built beside it: NeonCoastHD.html, the same game with that picture inside. It is not committed.
+When src/hd/ holds the picture of Batam from above (tools/batam_aerial.py writes it) and the buildings
+OpenStreetMap does not have (tools/batam_houses.py), a second, bigger file is built beside it:
+NeonCoastHD.html, the same game with both inside. It is not committed.
 """
 import urllib.request
 from pathlib import Path
@@ -17,9 +18,11 @@ PARTS = ["00-batam-data.js", "01-world.js", "01b-look.js", "02-entities.js", "03
          "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "03h-batam-physics.js", "03i-batam-jobs.js", "03j-batam-police.js", "04-main.js",
          "05-batam-resume.js", "06-account.js"]
 # what only the bigger build carries, put in front of the game
-HD_PARTS = ["00-batam-aerial.js"]
+HD_PARTS = ["00-batam-aerial.js", "01-batam-houses.js"]
 HD_CREDIT = (" The picture of Batam from above: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH "
-             "(Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0.")
+             "(Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0."
+             " The buildings OpenStreetMap does not have: Overture Maps Foundation (ODbL), footprints of"
+             " Google Open Buildings and Microsoft ML Buildings.")
 CREDIT_END = "heights from NASA SRTM.</p>"
 
 
@@ -53,7 +56,7 @@ def main():
         out = ROOT / "NeonCoastHD.html"
         with open(out, "w", encoding="utf-8", newline="\r\n") as handle:
             handle.write(page)
-        print(f"{out}  {out.stat().st_size / 1024:.0f} KB, with the picture from above")
+        print(f"{out}  {out.stat().st_size / 1024:.0f} KB, with the picture from above and the further buildings")
 
 
 if __name__ == "__main__":
