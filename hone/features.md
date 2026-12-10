@@ -318,4 +318,18 @@
   14 of 14 gates in the built game. `test/batam_trips.py` (a recorder, not a gate) drives the pass-line trip
   many times: 14 trips, 0 stars on the way (before: 2 of 14, one ending in an arrest). Nobody has played a chase there yet; cruisers do not brake for walkers; with the traffic
   on, the city's rule that officers shoot at a car under 8 m/s is harsh on Batam's bends.
+- Batam map, the traffic along a road (run 20, same branch, not released): a driver follows the one in front
+  along its road, round a bend and onto the next road; two that run into one road at a fork take turns; what
+  stands in the lane with nobody driving it is gone round (the other half when nobody comes, or the verge).
+  Buildings stand back from the road: 33,609 of 120,962 had a corner in a road and are drawn back to the kerb
+  (3.6 m at most), 154 are left; a wall within 1.2 m of a spot where a driver keeps 2.62 % -> 0.23 %. The
+  checks' driver (not the player) goes round a wreck, a driver who stands nose to nose (after 12 s) and a knot
+  of two, and does not cut the bend out of the ferry terminal. `test/batam_police.py`: 21 of 21 gates in the
+  built game (P15 to P21 new). 16 recorded trips on the last build: 15 arrived in 27.8 to 30.0 game min, one
+  was 5.3 km short after 30 (cause not known); none stood for good, longest stand 26.8 s, 18 knocks, 4 of them
+  against the car itself. Check 5 of the pass line is still not judged: the model service answers "OK" to
+  everything; `tools/batam_judge.py` says so and takes another service from `BATAM_JUDGE_URL`,
+  `BATAM_JUDGE_KEY`, `BATAM_JUDGE_MODEL`; `tools/batam_judge_page.py` makes a page for a person to judge the
+  ten pictures. Not played by hand; bikes queue behind cars, nobody overtakes, no rule for a roundabout; the
+  rules cost about 0.3 ms a game step (0.2 ms before).
 

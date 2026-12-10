@@ -534,11 +534,38 @@ Break the law on the island and the stars come up as they do in the city (`src/0
   rule, 14 with it). `test/batam_trips.py` is the recorder that measured it; clean trips do not prove a
   rare fault gone.
 
-`test/batam_police.py` checks this in the built game: 14 of 14 gates. What it does not show: nobody has
-played a chase yet, the traffic's rule has no word for bends, roundabouts or two going the same way and
-costs 0.05 ms a game step, cruisers do not brake for walkers, and with the traffic on the city's rule that
-officers shoot at a car under 8 m/s is harsh on Batam's bends. The full list is in `hone/refine_log.md`
-under run 19.
+- **The traffic along a road (run 20):** a driver follows the one in front of it along its road, round a
+  bend and onto the next road, two that run into one road at a fork take turns, and what stands in the lane
+  with nobody driving it (a wreck, a bike without its rider, your parked car) is gone round, by the other
+  half of the road when nobody comes or by the verge. Staged against the build before: a van that stops for
+  good in a queue of three, 1 of 3 past it in 40 s -> 3 of 3 in 16 s; a fork, one hit -> none.
+- **Buildings stand back from the road (run 20):** OpenStreetMap outlines of houses reach into the width the
+  roads are drawn at. Of 120,962 buildings 33,609 had a corner in a road; each such corner is drawn back to
+  the kerb (3.6 m at most), 154 are left as mapped. A wall within 1.2 m of a spot where a driver keeps:
+  2.62 % of 5,681 spots before, 0.23 % now.
+- **The checks' driver gets past things (run 20):** the scripted driver of the pass line goes round a wreck,
+  a driver who stands nose to nose with it (after 12 s) and a knot of two that stand together, and no longer
+  cuts the inside of the bend out of the ferry terminal; when it has too little room to pull out it backs up
+  first, straight along the road. This is the driver of the tests, not something a player feels. 16 recorded
+  trips on the last build: 15 arrived in 27.8 to 30.0 game minutes, one was still 5.3 km short after 30 (the
+  car moving; why it was late is not known). No star, none stood for good, longest stand 26.8 s, 18 knocks to
+  the traffic near the car (4 of them against the car itself, one at 18 m/s into a turning van). A rule of
+  this run made two crossing riders wait for each other for good in 2 of 4 trips; the recorder found it and
+  the rule was narrowed.
+
+`test/batam_police.py` checks this in the built game: 21 of 21 gates. What it does not show: nobody has
+played a chase or driven the island by hand yet, the gates are staged scenes (one road, one start each),
+bikes queue behind cars and nobody overtakes, a roundabout has no rule, the traffic's rules cost about
+0.3 ms a game step (0.2 ms before run 20), cruisers do not brake for walkers, and with the traffic on the
+city's rule that officers shoot at a car under 8 m/s is harsh on Batam's bends. The full list is in
+`hone/refine_log.md` under runs 19 and 20.
+
+**Check 5 of the pass line (ten unlabelled pictures, a separate judge) has still not been judged.** The
+model service the job asked (GitHub Models) answers every request with the two letters "OK", so
+`tools/batam_judge.py` now stops and says so, and takes another service from the repository's
+`BATAM_JUDGE_URL`, `BATAM_JUDGE_KEY` and `BATAM_JUDGE_MODEL` (none is set). Until then a person can judge:
+`python tools/batam_judge_page.py test/shots/batam <folder>` makes a page with the ten pictures and the
+eight places to choose from, and says how many are right (8 of 10 pass).
 
 ### How the car drives on the Batam map
 

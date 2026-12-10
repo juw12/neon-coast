@@ -8,6 +8,8 @@ it prints the looks before it: the car, the patrol cars, the walkers and everyth
 It also says how long the car stood still (in all, and the longest stand with what was around it 15 s and 60 s in, what holds each of
 them and what the checks' driver made of it), and
 for a trip that ran out of time where the car was and the last looks.
+BATAM_TRIPS_PROGRESS=<game seconds> prints where the car is that often (metres to go, road, speed, seconds
+stood so far): a trip that is late without one long stand shows where it lost its time.
 
     python test/batam_trips.py [trips=8] [game seconds a trip may take=1800] [game seconds per call=10] [setup js]
 
@@ -28,6 +30,7 @@ TRIPS = int(sys.argv[1]) if len(sys.argv) > 1 else 8
 LIMIT = float(sys.argv[2]) if len(sys.argv) > 2 else 1800
 SETUP = sys.argv[4] if len(sys.argv) > 4 else ""
 BATCH_SECONDS = float(sys.argv[3]) if len(sys.argv) > 3 else 10
+PROGRESS = float(os.environ.get("BATAM_TRIPS_PROGRESS") or 0)
 
 START = """([setup]) => {
     const B = NEON.batam, m = B.map;
@@ -244,8 +247,13 @@ with sync_playwright() as p:
         result = None
         peak = 0
         trip_crimes = 0
+        next_progress = PROGRESS
         while time.time() - began < 500:
             result = page.evaluate(BATCH, [BATCH_SECONDS])
+            if PROGRESS and result["t"] >= next_progress:
+                next_progress += PROGRESS
+                print(f"      at {result['t']:.0f} s: {result['toGo']} m to go as the crow flies, on {result['road']!r}, "
+                      f"v {result['v']}, stood {result['stand']['total']} s so far", flush=True)
             peak = max(peak, result["stars"])
             if result["gap"] and result["gap"]["pts"] > 0.9:
                 print(f"   CRIME BETWEEN TWO CALLS in trip {trip} at {result['t']:.1f} s: {result['gap']}", flush=True)

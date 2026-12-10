@@ -2024,6 +2024,117 @@ The order that would move it most towards GTA, largest first:
 
 ---
 
+# Run 20 (2026-12-10, "continue fix all the limits")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23). "The limits" are taken as the ones
+run 19 ended with: traffic that has no rule along a road (bends, forks, two going the same way), knocks with
+nothing on wheels near, long stands of the checks' driver, the thin frame-rate margin of check 4, check 5
+never judged, and nobody having played it by hand.
+
+## Assumptions
+
+- Assumed: "all the limits" are those of run 19's list that a build can change. Two cannot be closed from
+  here: playing it by hand and on his phone (that is Juwen), and a separate judge for check 5 (no model can
+  be reached without a key of his).
+- Assumed: no gate is loosened. Seven gates are new (P15 to P21); each was run against the build before the
+  change it guards and fails there.
+- Assumed: OpenStreetMap's building outlines stay the data; a corner that stands in a drawn road is drawn
+  back to the kerb when the building is first drawn (3.6 m at most), never moved in the map block.
+- Assumed: the rules for getting past a wreck, a jam and a knot belong to the driver of the checks
+  (`bAutopilot`); a player steers for himself. The rules of following, merging and going round belong to
+  the traffic.
+- Assumed: a page where a person names the ten pictures is an honest stand-in for the judge of check 5 as
+  long as that person is not the builder; it does not turn check 5 into "run" in `test/batam.py`.
+
+## Rounds (run 20)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| v0 | run 19's head `cad868b`: give-way at crossings only | run 48388938225 success; police 14 of 14 | builder's own: about 5 to 6% | - | baseline | 2.6 to 2.7 knocks a trip, longest stand 17 s, one trip of eight stood 20 minutes behind a fallen motorbike |
+| 1 | `bdda1b0` the traffic along a road: a driver follows the one in front on its edge and the next (before: a box straight ahead of its nose, which points off the road in a bend); a fork or a ring takes turns (a siren, the bigger road, who drives straighter on, who is there sooner); what stands with nobody driving it is gone round, by the verge or the other half when nobody comes within 45 m; a driver knows its next turn 45 m ahead (16 before) | staged, before -> after: a van that stops for good in a queue of three, 1 of 3 past in 40 s and health lost -> 3 of 3 in 16 s, none lost; a fork, one hit and 3.0 s held up -> no hit, 0.5 s; a car standing in the lane, the van 39 s -> 12 to 25 s | - | - | kept | P14 reads as before |
+| 2 | `eb535f8` gates P15 (a queue round a 90 degree bend behind a slow van, then the van stops for good), P16 (a fork of two class 5 roads, 8 meetings), P17 (a car standing in the lane, alone and with a driver coming the other way) | 17 of 17; the build of `cad868b` fails all three in the same scenes | - | - | kept | - |
+| 3 | `ac2e661` the recorder names a wreck and gives the place (x, z) of every knock | read in the logs | - | - | kept | this found round 4: the knocks "with nothing on wheels near" were two houses |
+| 4 | `871dcab` buildings stand back from the road: of 120,962 buildings 33,609 had a corner in a drawn road; each is drawn back to the kerb plus 0.3 m (3.6 m at most; left as mapped when it would lose half its ground, turn inside out or dent a four-corner roof), 154 left. The checks' driver goes round what stands with nobody driving it, backs up when too close, and holds the brake when it stands (before: it crept at 1.4 m/s into what it waited behind) | a wall within 1.2 m of 149 of 5,681 lane spots (2.62%) -> 13 (0.23%); a motorbike, a car, a van across the lane at three places: 4 of 9 past in 60 s and all pushed 1.8 to 8.9 m -> 9 of 9 in 19 to 43 s, nothing touched | - | - | kept | - |
+| 5 | `98cbab8` gates P18 (the nine runs of round 4) and P19 (no wall in a lane: 3,000 road points, at most 0.5% of lane spots with a wall within 1.2 m, judged by the test's own index and outline test) | 19 of 19; `cad868b` fails both (4 of 9; 2.62%) | - | - | kept | - |
+| 6 | `85f6321` `tools/batam_judge.py`: check 5 gets a judge to ask on GitHub's computer (one unlabelled picture a request, a vision model of GitHub Models) | run 48463597411: check 5 NOT RUN three times with no reason kept; the batam job failed all three attempts on check 3 (round 9); check 4 there 125 against 111, 122 against 114, 172 against 159 | - | - | kept, reworked in rounds 12 and 13 | from this computer the proxy answers 502 for the service |
+| 7 | `c1dedf1` nose to nose: a trip stood 193 s on Jalan Reformasi with an oncoming rider 3.8 m ahead, each waiting for the other. The checks' driver gives one that has a driver and does not move 12 s, then goes round it. The box ahead of the nose never left out what the driver was going round when the car came from the traffic (it keeps its `ai`): fixed, the likely cause of the 20-minute stand too. The traffic follows one on another road straight ahead of its nose (the carriageways of Jalan Jenderal Ahmad Yani are drawn 7 to 18 m wide and overlap; 4 of 5 knocks of three trips were there) | staged, a motorbike, a car, a van with a driver nose to nose at three places: `cad868b` 2 of 9 past in 60 s, all nine pushed 0.2 to 6.2 m; now 9 of 9 in 37 to 39 s after standing 14 s, nothing touched | - | - | kept, part (4) narrowed in round 9 | - |
+| 8 | `87bcb02` gate P20 (the nine runs of round 7; the driver must stand at least 10 s first) | 20 of 20; `cad868b` 2 of 9 | - | - | kept | every run of P18 and P20 starts with the driver's memory cleared |
+| 9 | `7dc4896` three faults, two of them mine: (1) round 7's follow rule made two crossing riders wait for each other for good: 2 of 4 full trips stood 2070 s and 2600 s at the crossing (3299, -4304). It now follows one on another road only when it goes the same way (cosine over 0.5), and of two each ahead of the other's nose only the one further back follows. (2) the driver went round the first of two that stand together and had the second in its box: it goes round the knot in one go. (3) check 3 failed three times on GitHub: one sample with the middle of the car 0.1 m off the tarmac at (3638, -5000), the inside of the 70 degree bend of the 4 m one-way out of the ferry terminal. `cad868b` cuts the same corner; its sample had not fallen there. The driver now aims nearer its nose when the straight line to its aim would leave the tarmac less 0.5 m | three knots at three places: `87bcb02` 0 of 9 past in 60 s -> 9 of 9 in 20.8 to 57.8 s; the first 300 s of the trip, 3,000 samples: 1 off the tarmac and 10 within 0.5 m of the edge -> 0 and 0; `test/batam.py` here (seed 877199): check 3 passes, 0 of 5,313 samples off the tarmac, health 100, no stars | - | - | kept | the deadlock was found by the recorder, the corner by GitHub's job, neither by a gate of mine |
+| 10 | `ebc35e6` gate P21 (a knot of two: two riders who wait for each other, a motorbike down and the car it ran into, a van nose to nose and a rider beside it, each at three places) | 21 of 21 here; `87bcb02` 0 of 9 | - | - | kept | the slowest run takes 57.8 s of the 60 s the gate allows |
+| 11 | `0a1f0d0` the recorder says what holds each vehicle near a long stand, the state of the checks' driver, takes a second look 60 s into the longest stand, and can run another build (`BATAM_TRIPS_HTML`) | eight trips on the build of round 9: none stood for good, longest stand 11.5 s, 5 knocks, no crime, 158 game min; four arrived in 28.0 to 28.8 game min (knocks 4, 0, 0, 1), four were cut by the script's real-time clock after 9.7 to 13.0 game min on a busy computer, the car moving | - | - | kept | the total line calls the four "out of time"; that is the clock of the script, not a stand |
+| 12 | `940dc29` check 5 says why its judge gave no answer and the job keeps the reply | run 48474486218: every picture "Expecting value: line 1 column 1" = the service answers 200 with the two letters OK | - | - | kept | - |
+| 13 | `618e5cf` `tools/batam_judge.py` stops at the first such reply (exit 3, one line of reason) and takes another service from `BATAM_JUDGE_URL`, `BATAM_JUDGE_KEY`, `BATAM_JUDGE_MODEL`; `tools/batam_judge_page.py` makes a page for a person: ten unlabelled pictures, eight places to choose from, the answers as salted hashes | against a server on this computer: "OK" -> exit 3, nothing named; a model's answer -> the pictures named. The page in a 390 x 844 window: ten pictures load, all right reads "10 of 10 right: PASS", three wrong "7 of 10 FAIL", no page error | - | - | kept | a web search says GitHub Models was retired on 2026-07-30; not checked against GitHub's own notice |
+| 14 | what the rules cost: `NEON.batam.police.run(600)`, the best of four, five rounds, this build and `cad868b` in turn, twice (36 vehicles, 25 to 26 driven) | a game step 0.20 ms (0.195 to 0.243) before, 0.28 to 0.36 ms now: 0.1 to 0.15 ms more, about 2% of a 7 ms frame | - | - | no change of its own | not trimmed: the rule loops over every vehicle within 95 m for every driver |
+| 15 | GitHub's police job on `940dc29` failed P21 on its first attempt (1 of 9 not past in 60 s, 22.7 to 60.0 s) and passed on its second. Traced here: with 4.2 m to go sideways and 5.5 m of room the driver set off, stopped a metre short, backed up with the wheel turned the other way (which threw it 2 m to the wrong side) and tried again, four times over. It now backs up before it sets off when it has less than 2.5 m of road for each metre sideways (12 m at most) and nobody is within 10 m behind its tail, and it backs straight along the road | the nine knots staged with a trace: 19.9 to 56.9 s and up to 1.09 m off the tarmac -> 19.9 to 38.0 s and up to 0.29 m; police 21 of 21 here: P18 19.1 to 33.2 s (41.8 before), at most 0.98 m off; P20 39.9 to 40.5 s, 0.00 m off (1.17 before); P21 26.7 to 39.1 s, at most 0.29 m off; `test/batam.py` (seed 882348): check 3 passes, 20.7 km in 30.2 game min, 0 of 5,439 samples off the tarmac, health 100, no stars | - | - | kept | a first try backed up with the wheel turned as before: 4.7 and 5.3 m off the tarmac in two of nine, thrown away. No limit of the gate was changed |
+| 16 | the recorder can say where the car is every so many game seconds (`BATAM_TRIPS_PROGRESS`), for a trip that is late without one long stand; 16 full trips on the last build (4, 6, and 6 with the progress lines and a clock of 45 game min) | 15 of 16 arrived in 27.8 to 30.0 game min; one was still 5.3 km from the bridge when the recorder's clock ran out at 30.2 game min, the car moving at 11 m/s in a line of bikes on Jalan Trans Barelang, about 10 minutes behind the others at that spot (it had stood 157.5 s in all and had run into a turning van at 18 m/s, 18 health). No star and no crime of a point or more in 16; health 100 in 12, 99, 99, 97 and 82; 18 knocks to the traffic within 150 m (0 to 4 a trip, 2.6 to 2.7 a trip at v0); the longest stand 26.8 s (a queue of four on Jalan Trans Barelang with a patrol car in it), none stood for good | - | - | kept | where the late trip lost its ten minutes is not known: it did not happen again in the six trips with the progress lines |
+
+Local on the last build (3,022,312 bytes, round 15), each suite alone: police 21 of 21 (P18: 9 runs past in 19.1 to 33.2 s, stood at most 8.7 s, pushed 0.00 m, at most 0.98 m off the tarmac; P20: 39.9 to 40.5 s after standing 13.9 to 14.0 s, 0.00 m off; P21: 26.7 to 39.1 s, stood at most 14.2 s, at most 0.29 m off; P19: 13 of 5,681, 0.23%). The pass line of `test/batam.py` (seed 882348): 5 of 6 and one not run. 1) 200 of 200 road points within 15 m, the worst 0.93 m; 2) every landmark within 14.8 m; 3) ferry terminal to the Barelang bridge, arrived 22 m from it, 20.7 km in 30.2 minutes of the game, 0 of 5,439 samples off the tarmac (7 with a corner over the edge), 0 on the wrong side, health 100, no stars; 4) 81 frames a second (69, 108, 81) against 77 (90, 75, 77) for `main` at `f8a45b5`, on a busy computer; 5) NOT RUN: the judge this computer has (the OpenCode command line) did not answer in 15 minutes, as in run 19; 6) opens with the network off. On the build of round 9 (3,020,798 bytes, seed 877199) the same line read: check 3 with 0 of 5,313 samples off the tarmac in 29.5 game minutes, check 4 with 110 (123, 96, 110) against 78 (72, 86, 78).
+
+GitHub: run 48463597411 on `85f6321` failed (the batam job three times on check 3, round 9). Run 48474486218 on `940dc29` ended in success: 26 jobs passed, the 4 comparison jobs against v2.1.0 (gates, touch, smoke, chase) and "havoc on a slow computer" failed as they do on every run, the live-app job skipped. Its batam job passed on the second attempt: the first had checks 1, 2, 3 and 6 pass and check 4 fail with 150 frames a second (129, 150, 184) against 153 (117, 153, 179); the second 178 (142, 185, 178) against 158 (158, 163, 138). Check 3 there: 0 of 5,225 samples off the tarmac, health 95, no stars, 29.0 game min. Police there: 20 of 21 on the first attempt (P21, round 15), 21 of 21 on the second.
+
+Run 48481666080 on `618e5cf` was cancelled by the next push; before that its batam job had passed on its first attempt, 5 of 6 and one not run (seed 881489): check 3 with 0 of 5,170 samples off the tarmac, health 100, no stars, 28.7 game min; check 4 with 136 frames a second (136, 133, 136) against 128 (128, 130, 120); check 5 NOT RUN with its reason in the line: "no judge: https://models.github.ai/inference/chat/completions answered 'OK', which is not a model's answer".
+
+Run 48486464763 on `2bb2635` (the last build, round 15) ended in success on its first attempt: 26 jobs passed, the same 5 failed (gates, touch, smoke and chase against v2.1.0, havoc on a slow computer), the live-app job skipped. Police 21 of 21 on the first attempt: P18 19.1 to 33.2 s and at most 0.98 m off the tarmac, P20 40.1 to 40.7 s, P21 22.7 to 41.3 s and at most 0.29 m off. The batam job passed on its first attempt, 5 of 6 and one not run: check 3 with 0 of 5,215 samples off the tarmac, health 100, no stars; check 4 with 171 frames a second (131, 173, 171) against 124 (124, 124, 104); check 5 NOT RUN with the same reason. Map, jobs, physics, look and resume passed.
+
+## The judgement again (the builder's own)
+
+| part | run 19 | run 20 |
+|---|---|---|
+| traffic on Batam | gives way at crossings; no rule along a road | follows along the road, takes turns at a fork, goes round what stands. GTA's traffic overtakes, filters, changes lanes, honks, panics and has a rule for every junction |
+| overall | about 5 to 6% | about 5 to 6%: nothing a player sees first changed. 100% is out of reach for one offline file of 3 MB |
+
+## Honest limits (run 20)
+
+- Still nobody has driven the island by hand, and not on Juwen's phone. Every number is a scripted driver
+  in a headless browser.
+- Check 5 is still not judged. The service the job asked answers "OK" to everything, no other model can be
+  reached without a key, and this computer's proxy blocks the service anyway. The page of round 13 lets a
+  person judge; nobody has yet.
+- Check 4 passes on GitHub only on some attempts (150 against 153 failed, 178 against 158 passed; before
+  that 125 against 111, 122 against 114, 172 against 159; the last two runs passed on the first attempt
+  with 136 against 128 and 171 against 124). The margin over `main` is inside the noise of a
+  shared runner, and the job's retry hides a failed attempt. The traffic rules now cost about 0.3 ms a game
+  step against 0.2 ms before this run; that was measured and not trimmed, and not measured on a phone.
+- A rule of this run (round 7, part 4) made two riders wait for each other for good in 2 trips of 4, and
+  the pass line failed three times on GitHub on a corner older builds cut as well. Both were found by the
+  recorder and by GitHub's job, not by a gate written beforehand.
+- The gates are staged scenes: one road and one start each. P21 failed once on GitHub (60.0 s against a
+  limit of 60 s) before round 15; its slowest run is now 39.1 s here and 41.3 s on GitHub, which has run that build
+  once (21 of 21 on the first attempt). P7 failed once and P12 once in earlier police runs of this run and passed in later
+  ones; why is not known.
+- The trips are few: 16 full ones on the last build. One of the 16 did not reach the bridge in the
+  recorder's 30 game minutes (5.3 km short, the car moving); where it lost about ten minutes is not
+  known. The checks' driver still runs into the traffic or is run into: 4 of the 18 knocks were against
+  the car itself, one at 18 m/s into a turning van. One stand lasted 26.8 s (17 s was the longest at v0).
+  0 stood for good in 16 does not rule out 1 in 30. Check 3 itself has no clock of 30 minutes, so a late
+  trip passes it.
+- The rules for a wreck, a jam, a knot and the corner are the checks' driver's. Two riders of the traffic
+  nose to nose still wait for each other; only the checks' driver gets past after 12 s.
+- A rider that gives way can still stand in the car's box at the crossings (3299, -4299) and (3150, -3985):
+  12 to 21 s lost there in the short trips.
+- Bikes queue behind cars instead of filtering, nobody overtakes slow traffic, and a roundabout has no rule.
+- The rule for one on another road ahead of the nose uses a straight line, which is wrong in a bend. The
+  overlapping carriageways of Jalan Jenderal Ahmad Yani are left as OpenStreetMap draws them.
+- 154 buildings still stand in a road and 0.23% of lane spots have a wall within 1.2 m. Buildings pulled
+  back differ from their OpenStreetMap outline by up to 3.6 m; check 2 (landmarks within 25 m) still reads
+  14.8 m at worst.
+- A pass by the verge takes the car up to 0.98 m off the tarmac in the staged scenes (the gates allow
+  1.5 m). The driver backs up to 8 m before it pulls out; it looks 10 m behind its tail before the long
+  back-up and not at all before the short one (as before this run).
+- The limits of run 19 about the police (a one-star tail that never gives up, cruisers that do not brake
+  for walkers, shooting below 8 m/s) are untouched.
+
+## Handoff (run 20)
+
+Needs Juwen: drive it by hand and on the phone; name the ten pictures on the judge page (or set
+`BATAM_JUDGE_URL`, `BATAM_JUDGE_KEY`, `BATAM_JUDGE_MODEL` for the job).
+
+The order that would move it most towards GTA is run 19's, unchanged: shophouse fronts and pavements, people
+with a shape, missions with characters, police that fit the island, authored landmarks. For the traffic:
+bikes that filter, overtaking, a rule for roundabouts, and a trim of the follow rule's cost.
+
+---
+
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
 
 One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at
