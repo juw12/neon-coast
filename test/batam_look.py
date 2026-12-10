@@ -1,6 +1,6 @@
 """The higher level of detail on the Batam map (on there; ?look=0#batam is without it), checked in real Chrome: python test/batam_look.py
 
-Gates K1 to K8. The built game runs at its own pace; the checks only seat the player in a car at the start
+Gates K1 to K9. The built game runs at its own pace; the checks only seat the player in a car at the start
 (NEON.batam.carAt), turn the camera and set the clock. Pictures go to test/shots/batam/look-*.png.
 
 K1  with ?look=0 the island is as it was: no sky light on the materials, the car at the start is boxes; and a
@@ -18,6 +18,8 @@ K7  the street is dressed with the look on and not without it: lamps along the r
     with a round crown, coconut palms; the lamps throw light after dark (nine in the evening) and none at noon
 K8  the houses near the car have depth with the look on and not without it: windows that are openings with
     the pane set back, eaves with roof courses, at least one square of houses swapped for its detailed mesh
+K9  kerbs, limbs and paint with the look on and not without it: kerb stones along the streets, trees whose
+    trunk divides into limbs, houses near the car with a painted band
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
 """
@@ -325,6 +327,13 @@ def main():
              f"{built.get('coolers', 0)} air conditioner boxes, {built.get('canopies', 0)} concrete canopies over shop fronts; "
              f"with ?look=0: {off.get('reveals', 0)} openings, {off.get('eaves', 0)} eaves")
 
+        # ---- K9: kerb stones, trees with limbs, houses with a painted band
+        new_parts = ("kerbs", "limbs", "bands")
+        gate(9, "kerb stones, limbs, painted bands", all(built.get(part, 0) > 0 for part in new_parts) and not any(off.get(part, 0) for part in new_parts),
+             f"with the look on: {built.get('kerbs', 0)} lengths of kerb stone, {built.get('limbs', 0)} limbs under the leaves, "
+             f"{built.get('bands', 0)} house walls with a painted band; "
+             f"with ?look=0: {off.get('kerbs', 0)}, {off.get('limbs', 0)}, {off.get('bands', 0)}")
+
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))
         gate(5, "clean console, nothing from outside", not unique and not page.asked,
@@ -355,7 +364,7 @@ def main():
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-look-result.json").write_text(json.dumps({"gates": rows, "facts": facts}, indent=2), encoding="utf-8")
     print(f"BATAM LOOK {passed}/{len(rows)}", flush=True)
-    return 0 if passed == 8 else 1
+    return 0 if passed == 9 else 1
 
 
 def listed(page):

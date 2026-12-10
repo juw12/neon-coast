@@ -1868,6 +1868,7 @@ LOOK.read = () => ({ on: LOOK.on, island: BATAM, sky: !!scene.environment, mirro
   shapes: Object.keys(lookShapes).length, trees: LOOK.trees || 0, parapets: LOOK.parapets || 0, awnings: LOOK.awnings || 0,
   shops: LOOK.islandShops || 0, doors: LOOK.doors || 0, sills: LOOK.sills || 0,
   towers: LOOK.towers || 0, ground_dots: LOOK.groundDots || 1, road_grain: !!LOOK.roadGrain,
-  reveals: LOOK.reveals || 0, eaves: LOOK.eaves || 0, coolers: LOOK.coolers || 0, canopies: LOOK.canopies || 0 });
+  reveals: LOOK.reveals || 0, eaves: LOOK.eaves || 0, coolers: LOOK.coolers || 0, canopies: LOOK.canopies || 0,
+  kerbs: LOOK.kerbs || 0, limbs: LOOK.limbs || 0, bands: LOOK.bands || 0 });
 
 if (LOOK.on) startLook();

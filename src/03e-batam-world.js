@@ -680,6 +680,40 @@ function bLamp(b, glow, cx, cz, nx, nz, half, x0, z0) {
 }
 const B_UP = [1, 1, 1];
 const B_SHOP_LOW = [0.8, 0.8, 0.8];             // the foot of a shop front with the look on
+// ---------- with the look on: a kerb stone along both sides of a street that has a verge ----------
+// 13 cm above the tarmac, half a metre wide, its face to the road in shade. It stops short of a junction (the
+// widest road that meets there plus 3 m), so no stone lies across the mouth of a side road.
+const B_KERB_TOP = bRGB('#d3d0c5');
+const B_KERB_FACE = bRGB('#9a978d');
+const B_KERB_H = 0.13;
+const bNodeWide = (n) => {
+  let r = 0;
+  for (let q = BM.incStart[n]; q < BM.incStart[n + 1]; q++) r = Math.max(r, BM.eHalf[BM.inc[q] >> 1]);
+  return r;
+};
+// a face of four corners that is seen from the side (fx, fy, fz) points to, whichever way its corners turn
+function bFacing(b, p0, p1, p2, p3, fx, fy, fz, col) {
+  const nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
+  const ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
+  const nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+  if (nx * fx + ny * fy + nz * fz < 0) bQuad(b, p3, p2, p1, p0, col);
+  else bQuad(b, p0, p1, p2, p3, col);
+}
+// from (ax, az) to (bx, bz) on the middle line of the road; (aox, aoz) and (box, boz) the way out to the left at each end
+function bKerbStone(b, ax, az, aox, aoz, bx, bz, box, boz, half, x0, z0) {
+  for (const side of [1, -1]) {
+    const ya = bTerrain(ax + aox * side * (half + 0.3), az + aoz * side * (half + 0.3)) + 0.1;
+    const yb = bTerrain(bx + box * side * (half + 0.3), bz + boz * side * (half + 0.3)) + 0.1;
+    const pa = (out, up) => [ax + aox * side * (half + out) - x0, ya + up, az + aoz * side * (half + out) - z0];
+    const pb = (out, up) => [bx + box * side * (half + out) - x0, yb + up, bz + boz * side * (half + out) - z0];
+    const fx = ((aox + box) / 2) * side;
+    const fz = ((aoz + boz) / 2) * side;
+    bFacing(b, pa(0.02, -0.03), pb(0.02, -0.03), pb(0.05, B_KERB_H), pa(0.05, B_KERB_H), -fx, 0.2, -fz, B_KERB_FACE);
+    bFacing(b, pa(0.05, B_KERB_H), pb(0.05, B_KERB_H), pb(0.52, B_KERB_H), pa(0.52, B_KERB_H), 0, 1, 0, B_KERB_TOP);
+    bFacing(b, pa(0.52, B_KERB_H), pb(0.52, B_KERB_H), pb(0.58, -0.25), pa(0.58, -0.25), fx, 0.2, fz, B_KERB_FACE);
+  }
+  LOOK.kerbs = (LOOK.kerbs || 0) + 2;
+}
 function bRoadMesh(ci, cj, x0, z0, extras, glow) {
   const m = BM;
   const buf = bBuf();
@@ -698,6 +732,8 @@ function bRoadMesh(ci, cj, x0, z0, extras, glow) {
     const len = m.eLen[e];
     const plainA = bDegree(m.ea[e]) >= 3 ? half + 5 : 0;
     const plainB = bDegree(m.eb[e]) >= 3 ? half + 5 : 0;
+    const kerbA = bDegree(m.ea[e]) >= 3 ? bNodeWide(m.ea[e]) + 3 : 0;
+    const kerbB = bDegree(m.eb[e]) >= 3 ? bNodeWide(m.eb[e]) + 3 : 0;
     let pnx = 0;
     let pnz = 0;
     for (let i = first; i < last; i++) {
@@ -766,6 +802,17 @@ function bRoadMesh(ci, cj, x0, z0, extras, glow) {
           bVert(buf, cx - ox - x0, Math.max(dy, bTerrain(cx - ox, cz - oz) + 0.1), cz - oz - z0, 0, 1, 0, u1, s / 8, B_UP);
         }
         buf.i.push(base, base + 1, base + 3, base, base + 3, base + 2);
+        if (LOOK.on && extras && !deck && cls <= 5) {
+          const k0 = Math.max(s0, kerbA);
+          const k1 = Math.min(s1, len - kerbB);
+          if (k1 - k0 > 0.4) {
+            const cutA = k0 > s0 || j > 0;
+            const cutB = k1 < s1 || j < parts - 1;
+            const ta = (k0 - m.ps[i]) / seg;
+            const tb = (k1 - m.ps[i]) / seg;
+            bKerbStone(extras, ax + dx * ta, az + dz * ta, cutA ? nx : sx, cutA ? nz : sz, ax + dx * tb, az + dz * tb, cutB ? nx : ex, cutB ? nz : ez, half, x0, z0);
+          }
+        }
         if (deck && extras) bDeckSides(extras, e, cx0(ax, dx, t0), cx0(az, dz, t0), cx0(ax, dx, t1), cx0(az, dz, t1), nx, nz, half, s0, s1, x0, z0);
         if (glow && extras && !deck && cls < 5 && kind >= 1) {
           // a lamp every B_LAMP_GAP metres along the road, clear of its junctions: on the kerb side of a one-way
@@ -996,7 +1043,7 @@ function bCrown(b, cx, cy, cz, r, ry, col, turn) {
 }
 function bTreeLook(b, x, y, z, r, h, col) {
   const turn = x * 0.7 + z;
-  const top = y + h * 0.44;
+  const top = y + h * 0.4;
   const thick = Math.max(0.16, r * 0.1);
   const base = b.count;
   for (let k = 0; k < 4; k++) {
@@ -1011,16 +1058,26 @@ function bTreeLook(b, x, y, z, r, h, col) {
     const q = base + ((k + 1) % 4) * 2;
     b.i.push(p + 1, q, p, p + 1, q + 1, q);
   }
-  bCrown(b, x, y + h * 0.66, z, r, h * 0.36, col, turn);
-  // smaller heads of leaves round the first one, each at its own height and in its own green: two, and a
-  // third on a tall tree
-  const heads = h > 8.5 ? 3 : 2;
+  // Three builds, by where the tree stands: round, tall and narrow, wide and flat like a rain tree. The trunk
+  // divides at the fork and a limb runs to every head of leaves. The heads are layered: the low ones hang out
+  // further and are in shade, the high ones are lit, one head closes the top.
+  const kind = Math.floor(bLeafNoise(x, z, 7) * 3);
+  const rr = r * (kind === 1 ? 0.78 : kind === 2 ? 1.24 : 1);
+  const deep = h * (kind === 2 ? 0.15 : 0.2);
+  const heads = kind === 1 ? 4 : 5;
+  bCrown(b, x, y + h * (kind === 1 ? 0.8 : kind === 2 ? 0.7 : 0.74), z, rr * 0.66, deep * 1.15, bTint(col, 1.08), turn);
   for (let k = 0; k < heads; k++) {
-    const a = turn * 1.7 + k * 2.3;
-    const out = r * (0.56 + 0.1 * k);
-    bCrown(b, x + Math.cos(a) * out, y + h * (0.5 + 0.09 * k), z + Math.sin(a) * out, r * (0.62 - 0.07 * k), h * (0.22 - 0.02 * k),
-      bTint(col, 0.88 + 0.12 * k), turn + 1 + k);
+    const a = turn * 1.7 + (k / heads) * Math.PI * 2 + bLeafNoise(x + k, z, 8) * 0.8;
+    const low = k & 1;
+    const out = rr * (low ? 0.66 : 0.46);
+    const hr = rr * (0.46 + 0.14 * bLeafNoise(x, z + k, 9));
+    const hx = x + Math.cos(a) * out;
+    const hz = z + Math.sin(a) * out;
+    const hy = y + h * (kind === 1 ? 0.48 + 0.07 * k : (low ? 0.52 : 0.62) + 0.05 * bLeafNoise(x + k, z + k, 10));
+    bBeam(b, x, top - 0.25, z, hx, hy - deep * 0.2, hz, thick * 0.5, thick * 0.22, B_BARK_LOW);
+    bCrown(b, hx, hy, hz, hr, deep, bTint(col, low ? 0.7 + 0.08 * bLeafNoise(x + k, z, 11) : 0.94 + 0.14 * bLeafNoise(x + k, z, 11)), turn + 1 + k);
   }
+  LOOK.limbs = (LOOK.limbs || 0) + heads;
   LOOK.trees = (LOOK.trees || 0) + 1;
 }
 // the wall of a flat roof carried up past it, with a pale coping, and its inner face
@@ -1176,10 +1233,11 @@ const B_STEP = bRGB('#9c9c9c');
 const B_PANE = [0.96, 0.96, 0.96];
 const B_AC = [0.84, 0.85, 0.84];
 const B_RECESS = 0.13;
+const B_DADO = [0.5, 0.49, 0.46];
 // `detail` is the colour of the roof when the wall is one near the player: then every window is an opening in the
 // wall with its pane 13 cm back, the sides of the opening, a stone sill that stands out of the wall; the door has
 // a small roof over it and one wall in three carries the outdoor box of an air conditioner.
-function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door, detail) {
+function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low, door, detail, style) {
   const dx = bx - ax;
   const dz = bz - az;
   const len = Math.hypot(dx, dz) || 1;
@@ -1300,6 +1358,23 @@ function bHouseWall(b, ax, az, bx, bz, base, ground, top, floors, hash, col, low
       bAwning(b, ax + ux * (mid - 0.95), az + uz * (mid - 0.95), ax + ux * (mid + 0.95), az + uz * (mid + 0.95), ground + 2.95, detail);
     }
   }
+  // Near the player no two neighbours are painted alike. By the house: a band of darker paint round the foot of
+  // its walls (the roof's colour, or stone grey), a pale band under the eaves, both, or neither.
+  if (detail && style !== undefined) {
+    const kind = (style >>> 5) % 4;
+    if (kind === 1 || kind === 3) {
+      const paint = kind === 1 ? bTint(detail, 0.7) : B_DADO;
+      const shade = bTint(paint, 0.72);
+      if (hasDoor) {
+        board(0, 0.25, base, ground + 0.72, 0.04, paint, shade);
+        board(1.55, len, base, ground + 0.72, 0.04, paint, shade);
+      } else {
+        board(0, len, base, ground + 0.72, 0.04, paint, shade);
+      }
+    }
+    if (kind === 2 || kind === 3) board(0, len, top - 0.36, top - 0.05, 0.04, B_FRAME, bTint(B_FRAME, 0.86));
+    if (kind) LOOK.bands = (LOOK.bands || 0) + 1;
+  }
 }
 // a concrete slab standing out over a shop front, with its underside in shade
 function bCanopy(b, ax, az, bx, bz, y, col) {
@@ -1413,7 +1488,7 @@ function bBuildingMeshes(ci, cj, x0, z0, nearOnly) {
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.2) continue;
       if (nearOnly) {
-        if (houseWalls && !(shopFront && len >= 4)) bHouseWall(houses, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n, roofCol);
+        if (houseWalls && !(shopFront && len >= 4)) bHouseWall(houses, ax, az, bx, bz, wallBase, g1, top, floors, hash + q * 3, col, low, q === hash % n, roofCol, hash);
         continue;
       }
       if (!windows) {
