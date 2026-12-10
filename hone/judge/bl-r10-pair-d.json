@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 displays enhanced building textures with colored storefronts on the ground floor, better satisfying C2 criteria for authored fronts compared to Version 1's plain openings, while also offering improved vehicle texture variety.",
+        "Version 1 demonstrates superior quality in C2 (Buildings) with distinct shop fronts and varied window details, whereas Version 2 features flat, repetitive textures. Additionally, Version 1 shows better vehicle material definition (C1) with realistic paint reflection compared to the flatter shading in Version 2."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially identical quality across all rubric criteria: boxy but recognizable vehicles, flat buildings with repeating windows, basic road markings, and similar lighting. The only differences are minor color variations on the pickup (dark vs white) and van (white vs blue), and slightly different clock times, which do not meaningfully affect any rubric category.",
+        "Both versions show essentially identical scenes with the same buildings, roads, lighting, and composition. The only differences are minor color variations on the pickup (white in V1, dark in V2) and van (blue in V1, white in V2), which are negligible against the rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The sheets are near-identical in vehicles, ground, light and framing, but Version 2's building fronts carry varied coloured sign/awning panels that break the repetitive window pattern and read as more authored shopfronts, scoring higher on C2 (the heaviest criterion); Version 1's uniform facades and the swapped van/pickup paint give no compensating gain.",
+        "Otherwise near-identical sheets; VERSION 2 shows small people on the sidewalks (C5) that VERSION 1 lacks, edging it ahead."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

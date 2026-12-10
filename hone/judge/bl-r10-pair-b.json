@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 demonstrates superior building fidelity with added window frames, roof trim, and doors, moving closer to the rubric's C2 criteria for authored fronts, whereas Version 1 buildings remain flat boxes with simple dark rectangles for windows.",
+        "Version 1 displays superior asset detail in buildings, specifically with distinct window frames and architectural depth, whereas Version 2 features flatter textures and less defined structures."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows slightly more shaped vehicles with visible wheels and body definition, and buildings with window frames and more architectural detail (visible door, window trim), edging ahead on C1 and C2 which carry the highest weights. Ground, lighting, and other criteria appear comparable between the two versions.",
+        "Both versions show essentially the same level of quality across all rubric criteria: simple boxy cars with basic wheels, flat-colored buildings with simple window textures, flat grey roads, and uniform daytime lighting. Neither version demonstrates meaningful advancement in vehicle detail, building depth, ground texture, or atmospheric lighting that would distinguish one from the other."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are near-identical on vehicles, ground, light and people, but Version 2's building fronts are more authored — consistently framed windows with sills, a door with steps, and visible roof-eave depth — which is exactly the C2 detail the rubric rewards; Version 1's nearer walls read as flatter dark glazing.",
+        "Both versions present the same scenes at the same rubric level: shaped cars with wheels, glass and lamps, buildings with roofs and windows, shadowed tarmac and a graded sky, with no clear gain in either on vehicles, buildings, ground, light or people. The visible differences (car paint colour, framed windows versus large glass panels, slight road mottling) are cosmetic and do not move either version up or down a criterion."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

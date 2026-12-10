@@ -2182,3 +2182,6 @@ While round 9 was under the judge the other session put the police on the island
 files are untouched. Full run on the merge (48292568996): 27 jobs green, 4 red, the four of the old v2.1.0 release
 (gates, touch, chase, smoke) as in every run before. The picture of this merge was not put under the judge again:
 the merge adds no look code.
+| 2026-12-10 08:52 | council score | 7.1 | split: - | Pega-Vision=7.2, Pega-Thinking=7.0, GLM-5.3-Flash=6.45 |
+| 2026-12-10 08:58 | council score | 7.0 | split: - | Pega-Vision=7.0, Pega-Thinking=6.5, GLM-5.3-Flash=7.1 |
+| 2026-12-10 09:00 | council score | 7.2 | split: C2 | Pega-Vision=7.2, Pega-Thinking=5.6, GLM-5.3-Flash=7.65 |

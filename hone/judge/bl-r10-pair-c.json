@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 achieves a significantly higher score on C2 (Buildings) by featuring authored shop fronts with signs and detailed ground-floor lighting, whereas Version 1 displays blank facades consistent with lower rubric criteria.",
+        "Version 1 displays authored building fronts with visible signage ('LAUNDRY', 'MINI MART') and better window reflections, meeting the level 10 criteria for Buildings (C2), whereas Version 2 lacks these specific details."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "VERSION 2 shows more authored building fronts with visible signs ('LAUNDRY', 'MINI MART') and shop front depth, directly addressing the C2 criterion about signs, awnings, and depth behind glass. Other criteria (vehicles, ground/roads, light/air) appear roughly equivalent between the two versions.",
+        "Both versions show nearly identical visual quality across all rubric criteria: boxy cars with minimal detail, flat-colored buildings with repeating windows, basic road markings with simple cone trees, and time-of-day lighting variations. The differences (slight clock times, minor color variations) are negligible."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The two versions are nearly identical in vehicles, ground, and lighting, but Version 2's buildings have authored shop fronts — signs (COFFEE, MINI MART, LAUNDRY), framed windows, lit interiors with depth, and a neon glow spilling at dusk — which scores clearly higher on C2 (w=0.25) and slightly on C4, where Version 1 shows only flat window-textured boxes.",
+        "The sheets are near-identical in lighting, roads and trees, but Version 1's commercial fronts keep authored signage (MINI MART/LAUNDRY bands, lit sign colours at night) with depth behind the glass, while Version 2's ground floors are plain unbranded glass; Version 1's car paint also picks up the dusk sky (purple sheen) where Version 2's stays the same teal at every hour, giving V1 the edge on C2 and slightly on C1/C4."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 2,
+    "tie": 1
+  },
+  "quorum": 3,
+  "b_wins": true,
+  "label": "council-judged (3 judges)"
+}
