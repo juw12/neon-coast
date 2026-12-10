@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates a clear improvement in Criterion C4 (Light and air) by adding clouds to the sky, which avoids the 'flat light' penalty present in Version 1's uniform blue sky. Additionally, the red vehicle in Version 2 offers better visual contrast and potential for sky reflection (C1) compared to the blue vehicle in Version 1.",
+        "The text descriptions for both versions are identical, and the provided images demonstrate the same graphical fidelity and rendering quality, differing only in asset colors (vehicle paint, clothing) rather than any visual quality metrics defined in the rubric."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions of both versions are essentially identical, and the images show the same scenes with only a negligible difference in car color (blue vs. red). Both versions meet the rubric criteria at comparable levels across vehicles, buildings, ground/roads/trees, light/air, and people.",
+        "Both versions have identical text descriptions and the visible images show essentially the same quality across all rubric criteria (vehicles, buildings, ground/roads/trees, light/air, people), with the only difference being the car color (red vs blue), which is negligible."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The renders are near-identical in buildings, ground and layout, but Version 2's car shows actual interiors through the glass (headrests/seats visible front and rear versus Version 1's opaque black glass), its sky has clouds that give the noon light a more graded, postcard-like read, and the rider's yellow helmet reads more clearly. That gives Version 2 a consistent edge on C1, C4 and marginally C5 with no compensating advantage for Version 1.",
+        "The visible pictures are near-identical except that Version 1's sedan has glass that reads as glass with a modeled interior visible through it and a rider whose yellow helmet reads at a glance, matching C1's higher anchors, while Version 2's opaque blue windows and dark-clad rider lose that; the other criteria show no meaningful difference."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

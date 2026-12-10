@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "A",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 1 demonstrates superior vehicle rendering quality with realistic window glass and paint reflections, whereas Version 2 exhibits blocky, low-resolution textures on the car's rear windows.",
+        "The text descriptions for both versions are identical, and the provided images show only minor asset variations (vehicle/pedestrian colors and a single tree trunk) without any discernible improvement in graphical fidelity or adherence to the rubric's high-score anchors."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions have identical text descriptions and show comparable quality across all rubric criteria. The minor visual differences (car color blue vs red, rider clothing green/dark helmet vs blue/yellow helmet) do not meaningfully impact scoring on C1-C5, as both show similarly basic vehicles, people, and environments at the same quality level.",
+        "Both versions have identical text descriptions and the images show essentially the same scene with only minor color differences (car color, rider's shirt and helmet). The quality against all five rubric criteria is indistinguishable."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "In the close-up sheets, Version 2's sedan shows interior seats/headrests through the glass (hitting C1's 'interiors' anchor where Version 1's windows are flat dark glass) and its rider's yellow helmet reads more clearly, while roads, grass, buildings, lighting and the standing person are essentially indistinguishable between the two.",
+        "The two versions are nearly identical scenes, but V1's car windows carry blocky grey blobs that read as decals rather than glass, while V2's windows are clean tinted glass and it also shows a tree trunk; V1's only edge (the rider's brighter helmet, the shirt stripe) is marginal, so V2 is slightly ahead on C1 and C3."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows significant improvement in building details (C2), featuring authored shop fronts with signs and awnings compared to Version 1's plainer facades, and slightly better vehicle material definition.",
+        "The text descriptions for both versions are identical, and the images demonstrate the same graphical fidelity, geometry, and lighting engine, differing only in asset colorization which does not significantly impact the rubric criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same level of quality across all rubric criteria: boxy vehicles, simple box buildings with repeating windows, basic cone trees and flat grass, and blocky humanoid figures. The only visible differences are cosmetic (car color, shirt color, clock times), with no meaningful distinction in C1-C5 scores.",
+        "Both versions show essentially the same scene with negligible visual differences (slight color variation on the car and motorbike). Against the rubric criteria, both display comparable quality: boxy vehicles, flat buildings with repeating windows, simple cone trees, flat lighting, and basic box-stack people. Neither version meaningfully exceeds the other on any criterion."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are near-identical in vehicles, ground, lighting and people, but Version 2's buildings have authored, varied shop fronts with coloured signs and awnings per neighbour, clearly scoring higher on C2 (w=0.25), where Version 1 shows mostly repeating windows with a plain base band.",
+        "The two versions share an essentially identical sheet — same buildings, shop fronts, roads, trees, lighting and standing figure — so C2–C5 are indistinguishable. The only differences are the car's paint hue and a minor motorbike/rider variant, and both cars and bikes read equally at a glance as their kinds (shaped bodies, round wheels, glass, lamps), leaving the weighted score negligible in difference."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

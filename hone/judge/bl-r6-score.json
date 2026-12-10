@@ -1,0 +1,148 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "shaped body, round wheels... paint that shows the sky",
+        "C2": "glass reads as glass by day and as lit rooms at night",
+        "C3": "road reads as tarmac with crisp markings",
+        "C4": "morning, noon, dusk and night each have their own light",
+        "C5": "a person is a stack of boxes"
+      },
+      "fixes": [
+        "Add authored details to building fronts (signs, awnings) and vary geometry so no two neighbours are alike (C2).",
+        "Replace primitive tree shapes with foliage that has modelled trunks and crowns with light and dark (C3).",
+        "Replace blocky character models with meshes that have rounded heads and human proportions (C5)."
+      ],
+      "total": 6.7,
+      "seconds": 51.9
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 4.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Cars have shaped bodies, round wheels, glass, and paint; pickup shows a bed, van is boxy, police car has a light bar. But no interiors visible, motorbike rider is a blocky figure, details like rims and lamps are minimal.",
+        "C2": "Large building is a box with a repeating window grid; smaller buildings in Sheet B are simple shapes with dark openings. No signage, awnings, doors, or authored fronts visible. Walls lack light/shade variation down their height.",
+        "C3": "Road reads as tarmac with white lane markings and crosswalks; grass has a surface and clean border to road. Trees have trunks and green crowns but are simple rounded/conical shapes. No wet patches, no modelled kerbs or verges.",
+        "C4": "Noon is bright with blue sky, dusk shows warm orange/pink tones, night is dark with lit windows and visible headlight glow on road. Shadows hold cars to ground. But distance fade is minimal and lighting is functional rather than postcard-grade.",
+        "C5": "Player character in Sheet A is a simple figure with pink top and dark pants, blocky proportions, no visible face, hands, or convincing anatomy. Better than a stack of boxes but far from shipped-game quality."
+      },
+      "fixes": [
+        "Buildings need authored facades: signage, awnings, doors, varied window patterns, and light/shade down wall heights instead of repeating window grids",
+        "Trees need more detailed foliage with light and dark variation in the crown, plus modelled kerbs and verges along roads",
+        "Player character needs human proportions with a rounded head, visible face, hands, and a walk that reads as a person rather than a blocky figure"
+      ],
+      "total": 5.05,
+      "seconds": 11.2
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 6.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup with open bed, van, police lightbar and the spoked 'Bebek' bike each read at a glance with glass and lamps; but windows are opaque black (no interiors) and the rider's arms are straight sticks, so primitives still show.",
+        "C2": "Housing shopfronts have recessed glass, mullions and varied wall/roof colours, and night shows lit rooms; but the office towers dominating sheets A/C/D are still 'boxes in one flat colour with a repeating window picture', and there are no signs, awnings or doors.",
+        "C3": "Crisp dashed markings, a readable road edge and clean grass/paving borders, trees have trunks; but crowns are single-tone blobs, the grass and the blotchy pale patches on road/verge read smeared, and kerbs/verges aren't modelled.",
+        "C4": "Noon, dusk and night each get their own grade — orange dusk walls, purple night with lit windows and a headlight pool, distance fading pale in sheet D — but noon grass stays flat and glow doesn't spill beyond the headlight pool.",
+        "C5": "Rounded head with hair, shirt vs trousers read as clothes; but the arms splay stiffly from the shoulders as bare capsules and there are no hands or face."
+      },
+      "fixes": [
+        "Author the building fronts (C2, w=0.25): add signs, awnings and doors, put visible depth behind the shopfront glass, break the repeating window grid on the office towers, and vary neighbours so no two fronts match.",
+        "Rebuild ground and trees (C3, w=0.25): model kerbs and verges at the road edge, give tree crowns layered light/dark clumps instead of one blob, replace the smeared blotches on road and verge with deliberate surface variation, and add wet patches that mirror.",
+        "Push vehicles toward the shipped-game anchor (C1, w=0.20): add interiors seen through the glass, bend the rider's arms/legs so they sit like a person, and strengthen the sky reflection in the paint."
+      ],
+      "total": 6.4,
+      "seconds": 120.6
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.2,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 6.0,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 4.0
+  },
+  "criterion_spread": {
+    "C1": 1.0,
+    "C2": 3.0,
+    "C3": 2.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C2"
+  ],
+  "judge_total_range": [
+    5.05,
+    6.7
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add authored details to building fronts (signs, awnings) and vary geometry so no two neighbours are alike (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace primitive tree shapes with foliage that has modelled trunks and crowns with light and dark (C3)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace blocky character models with meshes that have rounded heads and human proportions (C5)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Buildings need authored facades: signage, awnings, doors, varied window patterns, and light/shade down wall heights instead of repeating window grids"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Trees need more detailed foliage with light and dark variation in the crown, plus modelled kerbs and verges along roads"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Player character needs human proportions with a rounded head, visible face, hands, and a walk that reads as a person rather than a blocky figure"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts (C2, w=0.25): add signs, awnings and doors, put visible depth behind the shopfront glass, break the repeating window grid on the office towers, and vary neighbours so no two fronts match."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rebuild ground and trees (C3, w=0.25): model kerbs and verges at the road edge, give tree crowns layered light/dark clumps instead of one blob, replace the smeared blotches on road and verge with deliberate surface variation, and add wet patches that mirror."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Push vehicles toward the shipped-game anchor (C1, w=0.20): add interiors seen through the glass, bend the rider's arms/legs so they sit like a person, and strengthen the sky reflection in the paint."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

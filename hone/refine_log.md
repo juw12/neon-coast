@@ -2137,6 +2137,10 @@ bikes that filter, overtaking, a rule for roundabouts, and a trim of the follow 
 
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
 
+(Two sessions worked on this repository on 9 December and each called its run 16: the one above this section,
+on `agent/batam-map`, is the account and its saves; this one, on `agent/batam-look`, is the picture. Run 18
+below carries this one on.)
+
 One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at
 `89f8355`, so pull request 23 and whoever else pushes to it are left alone. No rubric was written and no judge
 scored anything in this run: it is an engineering step with gates, and it says so.
@@ -2193,3 +2197,475 @@ Next, in the order that buys most picture for the work:
 6. Run the pass line, place search, paid runs and resume suites at `172c20e` (last green at `4178951`), and the city suites (last run at `4e4e417`).
 7. The two checks that fail on the slowed-down computer with or without the look: havoc "bin hit at 15 m/s keeps more than 96% of speed" (0.95 to 0.96) and thrill "seen for only 4 s the getaway pays 40%" ($70 paid, $60 wanted).
 8. Smaller: the hint "City Cab: press T to pick up fares" stays on screen after changing into another car (seen in the pictures of run 48203595996, not caused by this run, not fixed).
+
+# Run 18, the judged look (2026-12-09, branch `agent/batam-look`): "do all unverified till done like automation stop saying next till 10/10", then "continue"
+
+(A second session worked on `agent/batam-map` the same day and called its run 18 too: the section "Run 18"
+further up, with street lamps, round trees and palms. This section is the picture under a judge. The two were
+merged in `agent/batam-look` at the end of this run: its lamps, palms and shop paints are in, and the tree is
+the one of round 6, the one the judge saw. Its round crown, `bTreeRound`, is still in the code and not called.)
+
+## Run queue
+
+| # | Item | State |
+|---|------|-------|
+| 1 | A rubric for the picture of the Batam map, frozen before any score | done: `hone/rubric-batam-look.md` (BL1), `2fd6b1d` |
+| 2 | A baseline photographed with the same views | done: branch `judge/bl-v0`, score 5.5 |
+| 3 | Round 6: trees, walls, people, motorbike | done, kept: `4d51d3c` |
+| 4 | Round 7: authored shop fronts and house walls | done, not kept: no gain in score |
+| 5 | Round 8: tall walls, ground at two dots a metre, road grain | done, not kept: no gain in score |
+| 6 | The resume check that failed on the page's clock (R10a) | done: `9508f74`, run 48237411759 green |
+| 7 | The bin check on the slowed-down computer (havoc) | changed in `9508f74`, read in the last full run (below) |
+| 8 | The getaway check on the slowed-down computer (thrill, $70 against $60) | not touched: it is a rule of the game, not of the look |
+| 9 | Frame rate on the ASUS | blocked: its processor is at 100%, no browser was run on it |
+
+## Assumptions
+
+- "do all unverified till done" = run every unverified item as a queue without asking. "10/10" = a judged loop
+  under the frozen rubric BL1 with the council as judge, never my own opinion.
+- "mengko" = Meng To; "the one i said in mac" = the Tideworks question of 8 December; "the app" = the Batam map.
+- Baseline v0 = the game at `2fd6b1d`, photographed with the same views (branch `judge/bl-v0`).
+- "One sheet" in the rubric is taken as the set of five sheets a to e (`hone/judge/bl-views.md`). Pairs are
+  judged sheet by sheet and the votes summed. Fixed before the first result.
+- Keep rule, fixed before the first result: the gates pass AND the score is at least the best so far + 0.3 AND
+  the pair against the best so far is won.
+- The score of a version is the mean of its scorings. Added after the first scorings of round 7, when the same
+  pictures scored twice came out 0.57 apart; applied to round 6 and round 8 alike (three scorings each).
+- Sign words on shop fronts are English trades, no brand names.
+
+## Rounds
+
+Gates: build, `batam-look` (K1 to K6 and the city's five), `batam-physics`. Judges: Pega-Vision, Pega-Thinking,
+GLM-5.3-Flash. GLM timed out in three scorings (both of round 7, one of round 8); those are medians of two.
+
+| Version | Commit | Gates | Scorings | Mean | Two judges present every time | Pair against | Kept |
+|---------|--------|-------|----------|------|-------------------------------|--------------|------|
+| v0 | `2fd6b1d` | 3/3 | 5.5 | 5.50 | 5.25 | - | baseline |
+| round 6 | `4d51d3c` | 3/3 (48234743698, 48234727248, 48234767570) | 6.65, 6.15, 6.05 | 6.28 | 5.93 | v0: for 7, against 0, ties 8, won | yes |
+| round 7 | `4afbeea` | 3/3 (48239247947, 48239274262, 48239292939) | 5.92, 5.35 (two judges) | 5.63 | 5.64 | round 6: for 4, against 0, ties 11, won | no |
+| round 8 | `b15c6bb` | 3/3 (48250645247, 48250661143, 48250675711) | 6.18, 5.30 (two judges), 6.55 | 6.01 | 5.62 | round 6: for 3, against 0, ties 12, won | no |
+
+Round 8 on its two full scorings alone is \(6.37\) against round 6's \(6.28\): a gain of \(0.09\), under 0.3.
+
+Criterion medians, best scoring of each: v0 C1 6, C2 5, C3 5, C4 7, C5 4. Round 6 C1 7, C2 6, C3 7, C4 7, C5 6.
+Round 8 C1 7, C2 6, C3 7, C4 7, C5 5.
+
+stop: plateau (2 rounds without a gain of 0.3). Best = round 6, 6.28. DONE is 8.5: not reached.
+
+What the numbers say, plainly:
+
+- Round 6 is a real step: +0.78 on the means, and no judge on any sheet preferred the baseline.
+- Rounds 7 and 8 are not worse. No judge on any sheet preferred round 6 to either of them, and 4 and 3 votes
+  of 15 went their way. But the score did not move by 0.3, and the keep rule needs both. They are on the
+  branch `try/batam-look-r8` (`b15c6bb`, gates green), one merge away.
+- The judge is noisier than the step it is asked to see. The same pictures scored again differ by up to 0.6
+  (6.65 and 6.05 for round 6). A gain of 0.3 cannot be read from one scoring.
+- What every judge keeps asking for is authored work: depth behind the glass of shops and cars, people with
+  hands and faces and human proportions, varied roofs. More procedure on the same shapes did not move the
+  score in two rounds. 8.5 needs models made by hand, or a different method (below).
+
+## Judge log
+
+| When | What | Score | Split | Judges |
+|------|------|-------|-------|--------|
+| 2026-12-09 12:43 | v0, four sheets | 5.5 | split: C2 | Pega-Vision=6.2, Pega-Thinking=4.5, GLM-5.3-Flash=5.6 |
+| 2026-12-09 12:46 | round 6, four sheets | 6.2 | split: C2 | Pega-Vision=6.7, Pega-Thinking=5.05, GLM-5.3-Flash=6.4 |
+| 2026-12-09 13:59 | v0 | 5.5 | split: C1,C2,C3 | Pega-Vision=6.45, Pega-Thinking=4.05, GLM-5.3-Flash=5.6 |
+| 2026-12-09 14:06 | round 6 (1) | 6.65 | split: C3,C5 | Pega-Vision=6.65, Pega-Thinking=5.05, GLM-5.3-Flash=7.0 |
+| 2026-12-09 14:12 | round 7 (1) | 5.92 | split: - | Pega-Vision=6.55, Pega-Thinking=5.3, GLM-5.3-Flash=x |
+| 2026-12-09 14:20 | round 7 (2) | 5.35 | split: C1 | Pega-Vision=6.05, Pega-Thinking=4.65, GLM-5.3-Flash=x |
+| 2026-12-09 14:33 | round 8 (1) | 6.18 | split: - | Pega-Vision=6.3, Pega-Thinking=5.75, GLM-5.3-Flash=6.92 |
+| 2026-12-09 14:37 | round 6 (2) | 6.15 | split: C2 | Pega-Vision=6.9, Pega-Thinking=5.15, GLM-5.3-Flash=6.25 |
+| 2026-12-09 14:40 | round 6 (3) | 6.05 | split: - | Pega-Vision=6.2, Pega-Thinking=5.6, GLM-5.3-Flash=6.23 |
+| 2026-12-09 14:46 | round 8 (2) | 5.3 | split: C1,C3 | Pega-Vision=6.55, Pega-Thinking=4.05, GLM-5.3-Flash=x |
+| 2026-12-09 14:51 | round 8 (3) | 6.55 | split: C1,C3,C5 | Pega-Vision=6.55, Pega-Thinking=4.55, GLM-5.3-Flash=7.0 |
+
+## Handoff
+
+State: the PR branch `agent/batam-look` (PR 26, draft, on top of PR 23) holds round 6. Rounds 7 and 8 are on
+`try/batam-look-r8`. Nothing is merged. Nobody has played it.
+
+- To take rounds 7 and 8 anyway: `git merge try/batam-look-r8` on the PR branch, or
+  `git checkout try/batam-look-r8 -- src/01b-look.js src/03e-batam-world.js test/batam_look.py`, then
+  `python build.py`.
+- A view is wrong and was kept frozen for the comparison: the point named "wood" has `wood: 0` in the map and
+  is the same spot as "trees" (x -234, z -9810), so pictures 3 and 4 of sheet b repeat 1 and 2. Move it to a
+  real stand of trees before the next judged loop, and photograph every version again.
+- Sheet e (people and the motorbike, cut close) was made for all four versions with fixed boxes
+  (`hone/judge/bl-views.md`). In its first picture the motorbike is partly cut off.
+- Seen in round 8, not fixed: house windows near the camera are almost black (they mirror dark ground); the
+  pale pavement strips are still bright.
+- The worktree `nc-base` and the branch `judge/bl-v0` only hold the baseline for photographs. They can go.
+
+What would move the score, in the order the judges ask for it:
+
+1. People: one authored figure (head with a face, hands, shoulders, feet), reused with colours. C5 is the
+   lowest criterion in every scoring (4 to 6).
+2. Depth behind glass: a seat row and a wheel inside the cars; a counter and shelves as real boxes behind
+   the shop glass, not a painted panel. C2 is the next lowest (5 to 6).
+3. Roofs: three or four roof shapes for houses instead of one.
+4. A better instrument before more rounds: five scorings a version, or pairs only. With this judge a step
+   under 0.6 is invisible.
+5. The frame rate on the ASUS when its processor is free: `NeonCoast.html#batam` against
+   `NeonCoast.html?look=0#batam`.
+## After the loop: the merge, the last full run, the merged picture under the judge
+
+- **The merge.** The pull request could not start its checks: `agent/batam-map` had moved (the other session's
+  run 18: lamps, round trees, palms, shop paints, K7) and the two no longer merged. Merged in `fe86460`: its
+  lamps, palms and paints are in, the tree is round 6's (`bTree` to `bTreeLook`), its `bTreeRound` is kept and
+  not called. Pull request 26 is mergeable again.
+- **The last full run**, 48257043454 at `fe86460` (every job, on the pull request): of this build's 20 jobs,
+  18 green first time, among them the look 7/7 (K7: 180 lamps, 250 crowns, 129 palms around the start; none
+  with `?look=0`; lamp light 0 at noon, 0.5 at nine; frame rate on against off 0.89), the city's look 5/5,
+  physics, pass line, place search, paid runs, resume, and both thrill jobs (the slowed-down one too, which
+  paid $70 against $60 in earlier runs: it passed here, nothing was changed for it, so call it unsteady, not
+  fixed). The 2 that failed were both havoc jobs, and that was my own mistake.
+- **My mistake in `9508f74`.** The new reading of the bin hit declared `standing`, a name the page's tools
+  already use, so seven checks of `test/havoc.py` could not start ("Identifier 'standing' has already been
+  declared"). It was pushed with `[skip ci]` and havoc is only in the full run, so nothing ran it for three
+  commits. Renamed in `1daa11b`; all 16 scripts of `havoc.py` now pass `node --check` before the push. Run
+  48262083669 at `1daa11b` (the city suites): this build 13 of 13 green, havoc on the slowed-down computer
+  included, so the bin check that read 0.95 to 0.96 there passes on the hit's own cost. The game's code is the
+  same in `fe86460` and `1daa11b`.
+- **Counted together: 20 of 20 jobs of this build green** (18 in 48257043454, the 2 havoc jobs in
+  48262083669). The live app job is by hand only and was not run. The old release under today's checks fails
+  smoke, gates, chase and touch, as it did before; that says nothing about this build.
+- **The merged picture under the judge** (tag m1, pictures of run 48257043454): scored 6.65 and 5.80, mean
+  6.23, against round 6's 6.28. Pair against round 6: 15 ties of 15. The lamps and palms neither help nor hurt
+  in these views by day; no night view of a lit street is among them. In the second scoring one judge
+  (Pega-Thinking) gave the same pictures 3.85 where it had given 6.75 four minutes before. The file of the
+  first scoring was overwritten by the second (`bl-m1-score5-2.json` is the second); its row is below.
+
+| When | What | Score | Split | Judges |
+|------|------|-------|-------|--------|
+| 2026-12-09 15:46 | merged (1) | 6.65 | split: - | Pega-Vision=6.8, Pega-Thinking=6.75, GLM-5.3-Flash=6.15 |
+| 2026-12-09 15:50 | merged (2) | 5.8 | split: C1,C2,C3,C5 | Pega-Vision=6.8, Pega-Thinking=3.85, GLM-5.3-Flash=5.9 |
+
+stop: plateau. Shipped on the pull request: round 6 with the merge, 6.2 to 6.3 of 10 on every reading. Queue
+of this run: empty, except the frame rate on the ASUS (blocked: its processor) and the getaway check (unsteady,
+not touched).
+| 2026-12-09 17:39 | council score | 6.25 | split: - | Pega-Vision=6.2, Pega-Thinking=5.55, GLM-5.3-Flash=6.5 |
+| 2026-12-09 17:42 | council score | 6.2 | split: C2,C3 | Pega-Vision=7.0, Pega-Thinking=4.7, GLM-5.3-Flash=6.2 |
+| 2026-12-09 17:45 | council score | 6.38 | split: C1,C2,C3,C5 | Pega-Vision=7.0, Pega-Thinking=3.7, GLM-5.3-Flash=6.48 |
+
+The three rows above (17:39, 17:42, 17:45) are the three scorings of round 9, see the next section.
+
+# Run 19, the judged look carried on (2026-12-09)
+
+Same rubric (BL1, frozen), same council, same pictures, same keep rule as run 18. One round: the person and
+the rider, the criterion the judges scored lowest.
+
+## Run queue
+
+| # | Item | State |
+|---|---|---|
+| 1 | A person and a rider drawn as a person (C5) | done as round 9: judged, not kept, on `try/batam-look-r9` |
+| 2 | Buildings: depth behind the glass, doors (C2) | not started: rounds 7 and 8 were both about the buildings and neither moved C2; a third try needs views that show the fronts closer, and the views are frozen |
+| 3 | A steadier judge | half done: every version now gets three scorings in one command (the mean decides); one judge still swings 3.7 to 6.75 on the same kind of picture |
+| 4 | Frame rate on the ASUS | blocked: its processor is at 100 percent, nothing can be measured there |
+
+## Assumptions
+
+- Assumed: "continue" means the Next list of the last report, first the people, since C5 was the lowest.
+- Assumed: the keep rule of run 18 stands unchanged (gates pass AND mean score at least best + 0.3 AND the
+  pair is won). It was not rewritten after the result.
+- Assumed: a person's build and long hair may be decided by the colours of the clothes (no new random draw,
+  so the world of every test stays the same).
+- Only where the look is on. With `?look=0` and on phones a person and a rider are the boxes they were.
+
+## Round 9
+
+What changed (commits `db1cf59`, `6bc7e43`, judged at `f864f44`):
+
+- Four new turned shapes in `lookShape`: `body` (hips, waist, chest, shoulders sloping into the neck, one
+  piece), `head` (an egg, the narrow end the chin), `arm` (wrist, forearm, elbow, upper arm, round at the
+  shoulder), `leg` (ankle, calf, knee, thigh).
+- The person: about seven heads tall instead of five and a half, arms at the sides of the chest instead of
+  0.35 m out, hands, ears, eyes, a nose and a mouth, a neck, shoes; short sleeves, or the whole arm for the
+  jacket; the open jacket shows the shirt as a narrower chest a finger further forward. The pivots the
+  walking and standing animations turn are where they were.
+- The rider: every limb is a bone between two joints. Chest leaning to the bar, elbows bent (the elbow is
+  worked out from the lengths of the upper arm and the forearm), gloves on the grips, knees forward, feet by
+  the foot board, helmet with a visor.
+- First pass had two faults seen in the picture before any judge: the sleeves stood up like pauldrons and
+  the shirt was a floating oval. Both repaired in the second pass; the judge saw only the second pass.
+
+| Version | Scorings | Mean | C5 medians | Pair | Gates | Kept |
+|---|---|---|---|---|---|---|
+| round 6 (best) | 6.65, 6.15, 6.05 | 6.28 | 6, 6, 5 | won against v0, 7-0-8 | 20 of 20 | yes |
+| merged (pull request head) | 6.65, 5.80 | 6.23 | -, 5 | 15 ties with round 6 | 20 of 20 | yes |
+| round 9 | 6.25, 6.20, 6.38 | 6.28 | 7, 6.5, 7 | won against merged, 2-0-13 | see below | no |
+
+- The people criterion moved: 5.7 to 6.8 on the mean of the medians. No judge on any sheet preferred the old
+  picture.
+- The score did not move: 6.28 against 6.28. C5 weighs 0.1, so one point there is 0.1 on the total; the
+  rule needs 0.3. The rule was set before the result and is applied as written: not kept.
+- Said plainly for the next run: with this rule no round about people alone can be kept (it would need three
+  points on C5). A rule per criterion has to be written before the next result, not after this one.
+- Gates at `6bc7e43` (the game of round 9): build, batam, batam look 7 of 7 (frame rate with the look
+  against without 0.92 and 0.77 on two runs, the line is 0.5), batam physics, batam map, batam resume,
+  batam jobs: all green. City suites: every job of this build green in run 48283202161 (19 green); the only red ones are the four of the old v2.1.0 release (gates, touch, chase, smoke), as in every run before.
+
+## Handoff
+
+- The pull request (26) is where it was: round 6 with the merge. Its game files are those of `f5ea16a`,
+  byte for byte, so its 20 of 20 gates stand.
+- Round 9 is on the pushed branch `try/batam-look-r9` (`f864f44`), with its sheets, pairs and scorings in
+  `hone/judge/bl-r9-*`. To take it: `git checkout try/batam-look-r9 -- src NeonCoast.html`.
+- Nothing is merged. Nobody has played it. The frame rate on the ASUS is still unmeasured.
+
+stop: plateau. Three rounds in a row (7, 8, 9) without a gain of 0.3; the best stays 6.28 of 10, DONE_SCORE
+8.5 not reached.
+
+## After the round: the base moved, merged again
+
+While round 9 was under the judge the other session put the police on the island (`src/03j-batam-police.js`,
+`test/batam_police.py`, five commits on `agent/batam-map`) and the pull request stopped being mergeable. Merged at
+`34258ad`: one conflict, a list in `src/03g-batam-play.js` both sides had added names to, both kept; the look's own
+files are untouched. Full run on the merge (48292568996): 27 jobs green, 4 red, the four of the old v2.1.0 release
+(gates, touch, chase, smoke) as in every run before. The picture of this merge was not put under the judge again:
+the merge adds no look code.
+
+# Run 20, the judged look carried on (2026-12-10): "continue"
+
+Same rubric (BL1, frozen), same council, same pictures, same keep rule as runs 18 and 19 (gates pass AND the
+mean of three scorings at least the best + 0.3 AND the pair won). Two rounds. Round 10 is kept: the first
+since round 6. Round 11 is not.
+
+## Run queue
+
+| # | Item | State |
+|---|---|---|
+| 1 | Buildings with depth (C2) | done as round 10: judged, kept, on the pull request |
+| 2 | Trees, kerbs, houses that differ (C3, C2), what the judges asked for after round 10 | done as round 11: judged, not kept, on `try/batam-look-r11` |
+| 3 | The base moved (`agent/batam-map` at `3c6d119`) | done: merged at `ce2701e`, one conflict in this log, both sides kept |
+| 4 | A steadier judge | not done: one judge gave round 10 7.0, 6.5, 5.6 and round 11 4.1, 5.45, 4.7. The median of three judges and the mean of three scorings carry it, no more |
+| 5 | Frame rate on the ASUS | blocked: its processor is at 100 percent, nothing can be measured there |
+
+## Assumptions
+
+- Assumed: "continue" means the queue the last report left, the buildings first (C2 weighs most and stood lowest).
+- Assumed: rounds 8 and 9 put together with new work are a new candidate. Each alone was judged and not kept;
+  nothing says their parts may not be tried again in one version. The rule was applied to the whole as written.
+- Assumed: the modelled houses may be built only near the player (within 110 m, dropped at 150 m), one square
+  of the map per step, so the frame rate holds.
+- The keep rule was not rewritten after any result.
+
+## Round 10 (kept)
+
+What changed (`a68fadf`, only where the look is on; `?look=0` and phones are as they were):
+
+- The parts of round 8 (house walls, authored shop fronts, ground at two dots a metre, fuller trees) and of
+  round 9 (the person and the rider).
+- New: houses near the player are modelled. Every window is an opening with the pane 13 cm back, the sides
+  and head of the opening, a stone sill that stands out; roofs have eaves of 0.45 m, courses, a fascia, a
+  soffit and a ridge; a small roof over the door; the outdoor box of an air conditioner on one wall in three
+  without a door; a concrete canopy over shop fronts that have no awning.
+- Gate K8 in `test/batam_look.py`: with the look on 13402 openings, 1712 roof slopes with eaves, 933 boxes,
+  472 canopies round the start; with `?look=0` none.
+
+| Version | Scorings | Mean | C2 medians | C3 medians | Pair | Kept |
+|---|---|---|---|---|---|---|
+| round 6 (best before) | 6.65, 6.15, 6.05 | 6.28 | 6, 5, 5 | 7, 6, 6 | won against v0, 7-0-8 | yes |
+| merged (pull request head before) | 6.65, 5.80 | 6.23 | -, 5 | -, 5 | 15 ties with round 6 | yes |
+| round 10 | 7.10, 7.00, 7.20 | 7.10 | 7, 7, 7 | 7, 7, 7 | won against merged, 6-0-9 | yes |
+
+- 7.10 against 6.28: a gain of 0.82, the rule asks 0.3. The pair is won (6 for, 0 against, 9 ties; sheets
+  c and e by two judges of three). Gates at `a68fadf`: build (48448276815), batam look 8 of 8 and the city's
+  5 of 5 (48448289990), batam physics (48448304226), batam (48448393156), all green on the first attempt.
+- Frame rate with the look against without, same run: 0.64 on the island (92 against 144), 59 percent in the
+  city suite. The line is 0.5. It was 0.92 and 0.77 at round 9: the modelled houses cost, on that Mac. The
+  next run of the same code path (round 11) gave 0.86 and 75 percent, so a good part of it is the machine
+  GitHub hands out.
+- Said plainly: the scores of round 10 are near 7 on every criterion from two judges, which is what a judge
+  gives when it sees nothing wrong and nothing excellent. The gain is real by the rule, and the pair agrees
+  with it, but 7.10 is not a measurement to two decimals.
+
+## Round 11 (not kept)
+
+What changed (`1b46e5b`, on round 10): what all three judges named after round 10.
+
+- Kerb stones modelled along the streets that have a verge: 13 cm above the tarmac, half a metre wide, the
+  face in shade, stopping short of every junction.
+- Trees in three builds (round, tall and narrow, wide and flat like a rain tree). The trunk divides into
+  limbs, one to each head of leaves; the low heads hang further out and are in shade.
+- Houses near the player painted by the house: a darker band round the foot of the walls, a pale band under
+  the eaves, both, or neither.
+- Gate K9: 17790 lengths of kerb stone, 4047 limbs, 2632 house walls with a band; with `?look=0` none.
+
+| Version | Scorings | Mean | Pair | Gates | Kept |
+|---|---|---|---|---|---|
+| round 10 (best) | 7.10, 7.00, 7.20 | 7.10 | won against merged, 6-0-9 | green | yes |
+| round 11 | 6.75, 7.00, 6.75 | 6.83 | against round 10: 15 ties | green (build 48454818871, batam look 9 of 9 in 48454840441, physics 48454859608, batam 48454876234) | no |
+
+- No judge on any sheet could tell round 11 from round 10. In the frozen views the kerb is a thin line, the
+  trees are small and far, and the bands are low on walls mostly in shade. The work is there (K9 counts it)
+  and the pictures do not show it. Not kept, as the rule says.
+- It is on `try/batam-look-r11` (`adce2a0`) with its sheets, pairs and scorings in `hone/judge/bl-r11-*`.
+
+## After round 10: the base moved, merged again
+
+`agent/batam-map` had gone on to `3c6d119` (traffic that gives way, gate P14, trips, a fix in the resume
+test). Merged at `ce2701e`: one conflict, this log, both sides kept; the look's own files are untouched by the
+merge and `NeonCoast.html` is the build of the merged `src/`. Full run on the merge (48453852632): 27 jobs green, 4 red, the four of the old v2.1.0 release (gates,
+touch, chase, smoke) as in every run before.
+
+## Handoff
+
+- The pull request (26) holds round 10 and the merge. Draft, nothing merged to main, nobody has played it.
+- Best 7.10 of 10 (v0 5.5), DONE_SCORE 8.5 not reached. What the judges still name: depth behind shop glass
+  and less repeated window grids on the long blocks, seats behind car glass, faces and hands, wet patches.
+- The frozen views cannot show a change to kerbs, trees or house paint. A round about those needs either
+  work large enough to read at that distance or a new rubric version with closer views, written before the
+  next result.
+- The frame rate on the ASUS is still unmeasured.
+
+## Round 12 (not kept)
+
+What changed (`66b4e9e` on `try/batam-look-r12`): round 11's parts on the merged base, and three things the
+judges named after round 10 that are large enough to read in the frozen views.
+
+- Heaped clouds round the island's horizon (28 of them), lit from the sun's side.
+- Seats, head rests, a rear shelf and a steering wheel behind the glass of the cars (7 kinds of car).
+- Curtains and blinds in the windows of the houses near the car (9925 windows at the start).
+- Gate K10 counts all three; with `?look=0` it counts 0, 0, 0. Frame rate with the look against without: 0.71.
+
+| Version | Scorings | Mean | Pair | Gates | Kept |
+|---|---|---|---|---|---|
+| round 10 (best) | 7.10, 7.00, 7.20 | 7.10 | won against merged, 6-0-9 | green | yes |
+| round 11 | 6.75, 7.00, 6.75 | 6.83 | against round 10: 15 ties | green | no |
+| round 12 | 6.9, 7.0, 7.0 | 6.97 | against round 10: 0 for, 0 against, 15 ties | build 48469539705 green, batam look 10 of 10 in 48469527272, physics 48469550694 green, batam 48469564217 red (see below) | no |
+
+- In one order alone the judges chose round 12 eleven times, round 10 once, and tied 18 times. Every one of
+  those choices turned into a tie when the two pictures changed sides, so none counts: the rule that a vote
+  must survive the swap was written before the result and was left as it was.
+- Mean 6.97 is below 7.10 + 0.3. Both conditions of the keep rule failed. Not kept.
+- The red batam job is not the look: the base fails the same check the same way (next section).
+- It is on `try/batam-look-r12` (`98dc2b2`) with its sheets, pairs and scorings in `hone/judge/bl-r12-*`.
+
+## After round 12: the base moved twice, merged twice
+
+- Fourth merge, `1421f4e`, of `agent/batam-map` at `85f6321` (traffic along a road, gates P15 to P19,
+  buildings standing back from the road). One conflict in `src/03g-batam-play.js`, both sides kept. Full run
+  48465095906: 26 jobs green, 5 red. Four are the old v2.1.0 release (gates, touch, chase, smoke) as before.
+  The fifth is `batam (this commit)`: check 3, the drive from the ferry terminal to the Barelang bridge,
+  counts 1 sample with the car's middle off the tarmac (sample 24 at (3638, -5000), on the ferry terminal's
+  road) in each of three attempts. The base alone fails it at the same sample (run 48463597411 on `85f6321`),
+  and there check 5 was not run because its judge gave no answer. It came in with the merge; the look does
+  not move the car or the roads.
+- Fifth merge, `202dac4`, of `agent/batam-map` at `940dc29` (gate P21, the trips recorder, check 5 says why
+  its judge gave no answer). No conflict. `NeonCoast.html` is the build of the merged `src/`.
+
+## Plateau
+
+Two rounds in a row (11 and 12) passed their gates and were not kept. On the frozen views the two steady
+judges give 7 on every criterion whatever is added, and the third swings between 4.35 and 7.0 on the same
+pictures. The item "the picture to 8.5 under BL1" stops here at 7.10. The run goes on with what is left.
+
+## Handoff
+
+- The pull request (26) holds round 10 and five merges of the base. Draft, nothing merged to main, nobody
+  has played it.
+- Best 7.10 of 10 (v0 5.5), DONE_SCORE 8.5 not reached. Rounds 11 and 12 are on their own branches.
+- `batam (this commit)` is red on the base and so here: check 3, one sample off the tarmac at the ferry
+  terminal. It belongs to the session that owns the driver and the roads.
+- A further result needs a new rubric version (closer views, a steadier third judge) written before it.
+- The frame rate on the ASUS is still unmeasured.
+
+## Rubric BL2 and round 12 under it
+
+BL2 (`hone/rubric-batam-look-2.md`, views in `hone/judge/bl2-views.md`) was committed at `57703b1` before
+any judge saw a sheet of it, and after rounds 11 and 12 had been judged under BL1. It keeps the criteria,
+weights, anchors, council and keep rule of BL1. New are sheets F and G: eight fixed boxes cut closer from
+the same sixteen pictures, drawn on round 10's pictures. Numbers under BL2 are not to be compared with
+numbers under BL1.
+
+| what | scoring 1 | scoring 2 | scoring 3 | mean |
+|---|---|---|---|---|
+| round 10 (the best, in pull request 26) | 6.75 | 6.75 | 6.40 | 6.63 |
+| round 12 (`try/batam-look-r12`) | 6.63 | 5.75 | 5.95 | 6.11 |
+
+- Pair, round 12 against round 10, seven sheets, three judges, each vote counted only if it holds when the
+  two sides are swapped: for 4, against 0, ties 17. Won.
+- Keep rule: the mean has to reach the best plus 0.3, here 6.93. 6.11 does not. Round 12 is not kept under
+  BL2 either. Third round in a row without a keep.
+- What the numbers are worth: one judge gives the same pictures between 4.65 and 7.0. The colours of the
+  cars differ between two capture runs, which the judges see too. The picture sits between 6 and 7 of 10
+  under both versions. Additions of this size do not move it to 8.5.
+- Files: `hone/judge/bl-2-r10-sheet-a.jpg` to `-g.jpg`, `bl-2-r12-sheet-a.jpg` to `-g.jpg`,
+  `bl-2-r10-score5-1.json` to `-3.json`, `bl-2-r12-score5-1.json` to `-3.json`, `bl-2-r12-pair-a.json` to
+  `-g.json`, `bl-2-r12-pair-sum.json`.
+
+## The full run on the fifth merge, and gate P21 of the police
+
+Run 48480803887 on `79e28d6`: 26 green of 31. Red: the 4 jobs of the old release v2.1.0 (gates, touch,
+chase, smoke) and `batam police (this commit)`, POLICE 20/21, gate P21 in both attempts. `batam (this
+commit)` is green again.
+
+P21 came in with the fifth merge. It is the base's gate (a knot of two standing in the lane 100 m on, nine
+runs, each to be passed within 60 s). What the runs say:
+
+| run | page | the slowest of the nine runs | the six runs with a driven thing: nearest, centre to centre | P21 |
+|---|---|---|---|---|
+| 48474486218, the base `940dc29`, attempt 1 | no look in the code | 60.0 s, not past (its log line; the figures of the attempt were not kept) | not kept | red |
+| 48474486218, the base, attempt 2 | no look in the code | 37.2 s, a fallen motorbike; the six with a driven thing 18.1 s each | 0.01 to 0.80 m, no health lost | green |
+| 48480803887, `79e28d6`, attempts 1 and 2 | look on | 60.0 s, not past: two riders, at +0.0 m | 2.22 to 2.91 m | red |
+| 48487601462, `try/police-look0` | `?look=0` | 57.8 s: two riders, at +0.0 m | 2.22 to 2.91 m | green |
+
+- The look is not the cause. The base without any look code failed its first attempt with the same line as
+  here: 22.7 to 60.0 s, stood up to 16.7 s, 1.09 m off the tarmac. Its three runs with the fallen motorbike
+  (37.2, 22.8, 22.7 s) are the same to a tenth with the look on.
+- The base's green attempt is not a pass of the gate. In it the car's middle came within 0.01 m of the
+  van's middle with no health lost, and all six runs with a driven thing took 18.1 s, the time of an empty
+  road: the knot was not there. The reason is in the code. The test gives the knot's drivers `lost: true`
+  so that they stand. `bUpdate` (`src/03g-batam-play.js`, line 1430) takes every `lost` car more than 70 m
+  from the player off the map when `frameNo & 31` is 0. `frameNo` is counted in `frame()` of
+  `src/04-main.js` only, so it stands still while the test drives inside one `page.evaluate`. When the
+  page happens to be on a frame number that divides by 32, the knot, 100 m on, is gone at the first step.
+  By the code that is 1 start in 32; seen in 1 attempt of 5.
+- With the knot on the road the run "two riders, at +0.0 m" takes 57.8 to 60.0 s against the limit of
+  60 s: red in 3 attempts of 4, green once with 2.2 s to spare.
+- One run with `?look=0` was 2.2 s faster in that run than three runs without it, and its motorbike runs
+  differ both ways (35.7, 26.7, 21.0 s). One run does not say why. The base without look code gives the
+  figures of the look on, so the look itself is not what makes the difference.
+- Not changed here: the gate, its limit and the driver belong to the session that owns `agent/batam-map`.
+  A gate is not loosened on this branch to get a green run. Written up for that session in issue 27.
+
+## Sixth merge: the base's driver passes the knot, and the look changes nothing in it
+
+- `agent/batam-map` moved to `2bb2635` while the section above was written: its driver backs up straight
+  before it pulls out. Merged at `8d1d1e7`, no conflict, `NeonCoast.html` is the build of the merged `src/`.
+- Full run 48495155139 on `8d1d1e7`: 27 green, 4 red, 1 not started (the live app, by hand only). The 4 red
+  are the old release v2.1.0. Every job of this commit is green.
+- The police job's green in that run does not count for P21: its six runs with a driven thing took 18.1 s
+  with the car's middle 0.01 to 0.80 m from the thing's. The knot had been removed again.
+- So the police job was run once more on `8d1d1e7`, run 48499307418, look on:
+
+| attempt | P20 (a van nose to nose) | P21 (the knots) | POLICE |
+|---|---|---|---|
+| 1 | red: 17.9 s, stood 0.1 s. The van had been removed, and P20 asks for 10 s of waiting | 22.7 to 41.3 s, nearest 2.22 to 2.89 m | 20/21 |
+| 2 | 40.1 to 40.7 s, stood 14.0 to 14.1 s | 22.7 to 41.3 s, nearest 2.22 to 2.89 m | 21/21 |
+
+- P21 with its knot on the road and the look on: the slowest run 41.3 s against 60 s. Its nine runs are the
+  base's nine runs at `2bb2635` (run 48486464763) to a tenth of a second, all of them. The look changes
+  nothing in this drive.
+- The removal of a `lost` car inside one `page.evaluate` is still there in the base's test. Seen in 3 of the
+  9 attempts looked at: it made P21 green without its knot twice (48474486218 attempt 2, 48495155139) and
+  P20 red without its van once (48499307418 attempt 1). "1 start in 32" above is what the code says for a
+  page whose frames run evenly; the count seen is higher. Issue 27 has it.
+
+## Handoff
+
+- The pull request (26) holds round 10 and six merges of the base. Draft, nothing merged to main, nobody
+  has played it.
+- Best under BL1 7.10 of 10 (v0 5.5); best under BL2 6.63. DONE_SCORE 8.5 not reached under either. Rounds
+  11 and 12 are on their own branches. Three rounds in a row were not kept: the item is at its plateau.
+- Every job of this commit is green on `8d1d1e7` (run 48495155139); the 4 red are the old release. P21
+  passes with its knot on the road and the look on (run 48499307418, 41.3 s of 60 s).
+- Open in the base's test, not here: a `lost` car more than 70 m ahead can be removed inside one
+  `page.evaluate`, which turns P21 green without its knot or P20 red without its van. Issue 27
+  (https://github.com/juw12/neon-coast/issues/27). Until it is closed, a green police job has to be read in
+  `test/batam-police-result.json`: `facts.knot.rows[].nearest` over 2 m means the knot was there.
+- The frame rate on the ASUS is still unmeasured (its processor was at 100% each time it was looked at).
+- To get past 7: not more parts of the same kind. A different picture (lighting with shadows that fall on
+  the ground, textures on the walls, a nearer camera) is a new item with its own rubric version.

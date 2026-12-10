@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates higher fidelity in building assets with visible shop interiors and depth behind glass (C2), whereas Version 1 features plain walls, while vehicle and character models are of equivalent quality in both versions.",
+        "The text descriptions for both versions are identical, and the provided screenshots demonstrate equivalent visual fidelity, geometry, and lighting quality, differing only in asset color variations."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions show essentially the same scene with only color differences (motorbike red vs orange, helmet white vs yellow, car teal vs white). The modeling quality of vehicles, people, and ground is identical between versions, with no meaningful difference against any rubric criterion.",
+        "Both versions show nearly identical visual quality across the visible criteria: primitive box-stack people (C5 ~4), basic motorbike shapes (C1 ~4-5), simple ground and road (C3 ~5-6), and flat daytime lighting (C4). The only differences are minor color changes (motorbike orange vs red, helmet yellow vs white), which are negligible against the rubric."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Vehicles, rider and ground read similarly in both, but Version 2's background buildings show authored shop fronts with colourful signs and goods behind glass, while Version 1's are plain beige walls with dark window strips, scoring higher on C2.",
+        "On the shown sheet the versions are nearly identical in people, ground and light, but Version 1's buildings read as authored facades (window grids that read as glass, colourful shop-front panels) while Version 2's are flat beige walls with plain repeating strips, and Version 1's car paint shows the sky where Version 2's teal is flat — a meaningful edge on the highest-weighted criteria (C2, C1)."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

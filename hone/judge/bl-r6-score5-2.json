@@ -1,0 +1,148 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "shaped body, round wheels with tyres and rims, glass, lamps, paint that shows the sky - Sheet D shows distinct vehicle shapes with visible rims and sky reflections on hoods.",
+        "C2": "glass reads as glass by day and as lit rooms at night - Sheet C (bottom left) shows building windows glowing yellow at night.",
+        "C3": "the road reads as tarmac with crisp markings and an edge - Sheet D shows clear white lane markings and distinct road boundaries.",
+        "C4": "morning, noon, dusk and night each have their own light and colour - Sheet C displays distinct blue noon sky, orange dusk sky, and dark night sky.",
+        "C5": "a person has a rounded head... clothes that read - Sheet E shows a character with a round helmet and colored clothing, but limbs are simple cylinders without hands."
+      },
+      "fixes": [
+        "Refine Character Models (C5): The player character is composed of simple primitives (cylinders/spheres) lacking hands, faces, or articulated joints, which limits the score for People.",
+        "Enhance Foliage Detail (C3): The trees are low-poly blobs; replacing them with models that have distinct leaves or branches would improve the Ground/Trees score and overall fidelity.",
+        "Add Building Variety (C2): The buildings are repetitive grids; adding unique architectural features like signs, awnings, and varied window patterns would move Buildings closer to the 'authored' standard."
+      ],
+      "total": 6.9,
+      "seconds": 120.9
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 4.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars read as their kind (sedan, pickup, van, police car with light bar) with shaped bodies, round wheels, glass and paint; motorbike reads as a motorbike. But wheels lack detailed rims, lamps are minimal blobs, no interiors visible, motorbike is very basic.",
+        "C2": "Buildings are boxes with repeating window patterns; housing street shows flat-colored walls (red roof, blue walls) with dark window slots. At night windows light up, but no signs, awnings, doors, or depth behind glass; walls lack authored detail.",
+        "C3": "Road reads as tarmac with crisp white lane lines and crosswalks; grass has a surface. Trees have a trunk and a crown but the crowns are simple rounded blobs without light/dark variation; no wet patches, no kerbs/verges modeled.",
+        "C4": "Noon is bright with blue sky, dusk shows warm orange/pink sky, night is dark with lit windows and headlight glow on the road. Shadows hold cars to the ground. But distance fading is weak and not every hour reads as a postcard.",
+        "C5": "Player has a rounded head, pink torso, arms and legs in roughly human proportions with clothes that read. But limbs are blocky/cylindrical, no hands, no face features, rider pose on motorbike is stiff."
+      },
+      "fixes": [
+        "Add authored building fronts: signs, awnings, doors, and visible depth behind glass so buildings stop reading as flat boxes with repeating windows",
+        "Improve tree crowns with light and dark variation and more foliage detail so they read as real trees rather than simple blobs on trunks",
+        "Add car detail: visible rim structure on wheels, proper head/tail-lamp shapes, and at least hinted interiors so vehicles approach shipped-game quality"
+      ],
+      "total": 5.15,
+      "seconds": 16.8
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup with open bed, van and police car with lightbar each 'read at a glance as its kind'; sheet E close-ups show 'round wheels with tyres and rims', dark glass, lamps, and sky gradient in the teal paint. But windows are opaque (no interiors) and the rider is capsule-limbed, so short of the shipped-game anchor.",
+        "C2": "City blocks are still 'boxes in one flat colour with a repeating window picture' (uniform grids in sheets A and D). Night lit rooms work (sheet C3) and housing roofs have depth, but day glass is flat dark rectangles, walls are flat-shaded, and fronts have no signs, awnings or doors.",
+        "C3": "Trees have 'a trunk and a crown' and dashed markings are crisp in sheet A3, with a pale edge strip between road and grass. But sheet D shows smeared white blotches across the tarmac, road texture is blotchy at noon, and crowns are single blobs with little light-and-dark inside.",
+        "C4": "Sheet C: noon, dusk and night 'each have their own light and colour'; contact shadows hold cars down, distant blocks fade into haze, and the headlight pool glows on the night road. Noon grass and sky remain flat and lit windows do not spill onto the ground.",
+        "C5": "Sheet E close-up: rounded head with cap, pink shirt with panel, dark trousers — 'clothes that read' and roughly human proportions. But no hands or faces, and the square shoulders and capsule arms are still toy-like."
+      },
+      "fixes": [
+        "Buildings (C2, heaviest weight, lowest score): replace the repeating window-grid boxes with authored fronts — inset glass that reflects by day and shows depth behind it at night, ground-floor shopfronts with signs, awnings and doors, and per-building variation so no two neighbours match; add vertical light-and-shade on walls.",
+        "Roads and trees (C3): remove the smeared white blotches across the tarmac (sheet D), keep markings crisp everywhere, model kerbs/verges at the road edge, and give tree crowns internal light-and-dark instead of single-tone blobs.",
+        "Vehicles and people (C1/C5): add simple interiors visible through the glass (seats, steering wheel), distinct hands and basic faces on people, and refine the rider's posture and the player's blocky shoulders."
+      ],
+      "total": 6.25,
+      "seconds": 132.9
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.15,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 5.0,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 6.0
+  },
+  "criterion_spread": {
+    "C1": 1.0,
+    "C2": 3.0,
+    "C3": 2.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C2"
+  ],
+  "judge_total_range": [
+    5.15,
+    6.9
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Refine Character Models (C5): The player character is composed of simple primitives (cylinders/spheres) lacking hands, faces, or articulated joints, which limits the score for People."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Enhance Foliage Detail (C3): The trees are low-poly blobs; replacing them with models that have distinct leaves or branches would improve the Ground/Trees score and overall fidelity."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add Building Variety (C2): The buildings are repetitive grids; adding unique architectural features like signs, awnings, and varied window patterns would move Buildings closer to the 'authored' standard."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add authored building fronts: signs, awnings, doors, and visible depth behind glass so buildings stop reading as flat boxes with repeating windows"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Improve tree crowns with light and dark variation and more foliage detail so they read as real trees rather than simple blobs on trunks"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add car detail: visible rim structure on wheels, proper head/tail-lamp shapes, and at least hinted interiors so vehicles approach shipped-game quality"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Buildings (C2, heaviest weight, lowest score): replace the repeating window-grid boxes with authored fronts — inset glass that reflects by day and shows depth behind it at night, ground-floor shopfronts with signs, awnings and doors, and per-building variation so no two neighbours match; add vertical light-and-shade on walls."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Roads and trees (C3): remove the smeared white blotches across the tarmac (sheet D), keep markings crisp everywhere, model kerbs/verges at the road edge, and give tree crowns internal light-and-dark instead of single-tone blobs."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Vehicles and people (C1/C5): add simple interiors visible through the glass (seats, steering wheel), distinct hands and basic faces on people, and refine the rider's posture and the player's blocky shoulders."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

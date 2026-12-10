@@ -1,0 +1,149 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Every car reads at a glance as its kind: a shaped body, round wheels with tyres and rims, paint that shows the sky",
+        "C2": "Glass reads as glass by day and as lit rooms at night, walls have light and shade down their height",
+        "C3": "The road reads as tarmac with crisp markings and an edge, trees have a trunk and a crown with light and dark in it",
+        "C4": "Morning, noon, dusk and night each have their own light and colour, shadows hold the things to the ground",
+        "C5": "A person has a rounded head, a body, arms and legs in human proportions and clothes that read"
+      },
+      "fixes": [
+        "Add authored details to building fronts (signs, awnings, unique doors) and ensure variety so no two neighbours look alike.",
+        "Model visible interiors for vehicles and refine the rider's posture so nothing reads as a primitive shape.",
+        "Upgrade character models to include distinct hands and facial features rather than basic geometric shapes."
+      ],
+      "total": 7.0,
+      "seconds": 22.6
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 4.0,
+        "C3": 4.0,
+        "C4": 6.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars and motorbike are recognizable as their kinds (sedan, pickup, van, police car, motorbike) but lack the 7-anchor details: wheels are simple discs without visible tyres/rims, glass does not reflect the sky, no interiors visible, paint is flat.",
+        "C2": "Buildings read as flat boxes with repeating window pictures; walls lack light/shade down their height, no signs, awnings, doors or shop fronts visible. Night windows do light up (yellow squares) which is the only element above the 4-anchor.",
+        "C3": "Road has white dashes and pink arrows (tarmac-ish) but grass is a flat smeared green, trees are simple spheres on brown trunks with no light/dark in the crown, no kerbs or verges modelled.",
+        "C4": "Noon, dusk and night are clearly distinct in colour and brightness; shadows hold vehicles to the ground; car headlamps and building windows glow at night. Distance does not fade into sky and the grade across the frame is uneven.",
+        "C5": "Player has a rounded head, torso, arms and legs in roughly human proportions with readable clothes (pink shirt, dark pants). No hands, face or convincing walk visible."
+      },
+      "fixes": [
+        "Give buildings authored fronts: signs, awnings, doors, varied facades and wall shading so they stop reading as flat boxes with repeating windows.",
+        "Add vehicle detail that the 7-anchor demands: visible tyres and rims, glass that reflects the sky, interior hints, and shaped bodies so each kind reads at a glance.",
+        "Replace the smeared grass texture and primitive sphere trees with a ground surface that has a clean border to the road, and trees with a trunk and a crown that has light and dark in it."
+      ],
+      "total": 4.7,
+      "seconds": 12.4
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 6.5
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van and police lightbar each read at a glance; wheels show tyres and rims and the bike has mirrors, seat, lamps (sheets D, E); but every car's glass is opaque black with no interior and the van is near-box.",
+        "C2": "Night windows read as lit rooms and shopfronts glow (sheet C3), but by day glass is a flat dark rectangle in a repeating grid, shopfronts are a flat colour band with no depth, and walls show little light/shade to the ground.",
+        "C3": "Trees have trunks and two-tone crowns, dashes and pink arrows are crisp; but the tarmac carries soft mottled smears (sheet D), grass blurs in the sheet E close-ups, and the road meets grass with no modelled kerb or verge.",
+        "C4": "Noon, dusk and night each get their own grade; shadows ground cars and trees; distance fades into haze; night has a headlight pool and glowing shopfronts - but the night road is flat black and noon grass uniformly bright, not postcard.",
+        "C5": "Rounded head with cap, shirt and jeans read, rider sits upright in a helmet (sheet E); but arms end in featureless stubs with no hands and the standing pose is stiff."
+      },
+      "fixes": [
+        "Buildings (w=0.25, weakest): author the fronts - recessed shopfronts with signs, awnings and doors, depth visible behind daytime glass instead of flat black rectangles, and light/shade down the walls to a grounded base.",
+        "Ground (w=0.25): fix the surfaces that break up close - replace the smeary tarmac mottling and blurry grass texture, and add modelled kerbs/verges with crisp borders between road, paving and grass.",
+        "Vehicles and people (sheets A/E are the enlarged views judges study): put simple interiors (seats, steering wheel) behind car glass so it stops reading as a primitive, and give figures defined hands."
+      ],
+      "total": 6.2,
+      "seconds": 163.1
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.2,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 5.0,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 6.5
+  },
+  "criterion_spread": {
+    "C1": 2.0,
+    "C2": 3.0,
+    "C3": 3.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C2",
+    "C3"
+  ],
+  "judge_total_range": [
+    4.7,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add authored details to building fronts (signs, awnings, unique doors) and ensure variety so no two neighbours look alike."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model visible interiors for vehicles and refine the rider's posture so nothing reads as a primitive shape."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Upgrade character models to include distinct hands and facial features rather than basic geometric shapes."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Give buildings authored fronts: signs, awnings, doors, varied facades and wall shading so they stop reading as flat boxes with repeating windows."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle detail that the 7-anchor demands: visible tyres and rims, glass that reflects the sky, interior hints, and shaped bodies so each kind reads at a glance."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the smeared grass texture and primitive sphere trees with a ground surface that has a clean border to the road, and trees with a trunk and a crown that has light and dark in it."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Buildings (w=0.25, weakest): author the fronts - recessed shopfronts with signs, awnings and doors, depth visible behind daytime glass instead of flat black rectangles, and light/shade down the walls to a grounded base."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Ground (w=0.25): fix the surfaces that break up close - replace the smeary tarmac mottling and blurry grass texture, and add modelled kerbs/verges with crisp borders between road, paving and grass."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Vehicles and people (sheets A/E are the enlarged views judges study): put simple interiors (seats, steering wheel) behind car glass so it stops reading as a primitive, and give figures defined hands."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

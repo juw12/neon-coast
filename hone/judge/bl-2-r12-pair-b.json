@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "While the textual descriptions are identical, Version 2's images demonstrate higher visual fidelity with modeled kerbs and cloud details that satisfy the rubric's top anchors for ground and lighting, unlike the flatter visuals in Version 1.",
+        "Version 1 maintains visual consistency with the same vehicle across the environment sheet, allowing for better evaluation of the buildings and ground, whereas Version 2 inexplicably changes the vehicle, distracting from the scene details."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are word-for-word identical between both versions, and the visible images (Sheet D) show the same scenes with only negligible rendering differences in vehicle coloring. Without access to all sheets (A-G) and the closer views (F and G) that BL2 specifically evaluates, the differences are too minor to distinguish.",
+        "Both versions have identical text descriptions and the images show essentially the same quality against the rubric criteria—flat-colored buildings with simple windows, basic car shapes, flat roads, and similar lighting. The only visible differences (clock times, car color in some frames) are negligible and do not meaningfully affect scoring on any of the five criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows a visibly richer render on the rubric's weighted criteria: clouds and a less flat sky (C4), car wheels with readable tyres and rims plus hints of interior behind the glass (C1), and more varied window trim on buildings (C2), with no visible regression versus Version 1's plainer wheels, empty glass, and flat gradient sky.",
+        "The text is identical, so the images decide: Version 2's windows carry a sky gradient so glass reads as glass by day (C2), and its sedan's bright paint clearly shows the sky (C1), both matching the level-7 anchors better than Version 1's flatter windows and paint. Ground, light, and people are effectively equal, so Version 2 wins by a modest but consistent material margin."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

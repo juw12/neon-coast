@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates higher fidelity by rendering visible car interiors through the windshields and including clouds in the sky, which better satisfy the criteria for vehicle detail (C1) and atmospheric lighting (C4) compared to Version 1.",
+        "Version 2 demonstrates better scene consistency by featuring the same blue sedan across the relevant crops (F1 and F3), whereas Version 1 shows inconsistent vehicle colors (beige vs. red) for the same scene context; additionally, Version 2's vehicle materials show slightly clearer environmental reflection, aligning better with the rubric's criterion for paint that shows the sky."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same 3D models with identical geometry and detail levels across the visible crops (sedan, windows, road edge, horizon). The only observable difference is car color (dark blue/grey in V1 vs white/red in V2), which does not meaningfully affect scoring against the rubric criteria of vehicle readability, building depth, road/ground quality, or lighting.",
+        "The text descriptions are essentially identical, and the visual quality of the F-sheet close-ups is virtually indistinguishable between the two versions—differences are limited to cosmetic color variations of the same car models and similar rendering of windows, road edges, and horizon scenes. Neither version demonstrates a meaningful advantage across the rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2's closer views show clear gains: the sedans reveal interiors (steering wheel, seats) through their glass, the house windows read as glass with curtains and depth behind them, and the sky view has modelled clouds, lifting C1, C2 and C4 toward the 7–10 anchors. Version 1's opaque windows, flat panes and cloudless haze match the 7 anchors at best, with no offsetting advantage in ground, roads or people.",
+        "V1's sedan shows interior through glass and clouds in sky; V2's windows are opaque black, sky flatter."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

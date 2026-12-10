@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates a clear improvement in the Buildings category (C2) by adding authored shop fronts, signage, and awnings to the building facades, whereas Version 1 displays plain walls. Vehicle and character models appear identical in quality across both versions, making the building detail the deciding factor.",
+        "Both versions demonstrate identical graphical fidelity, geometry, and lighting quality across all rubric categories, with the only discernible differences being minor asset color variations (car paint, motorbike color) that do not impact the scoring criteria for vehicle shape, building detail, or environmental quality."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same level of quality across all rubric criteria: boxy buildings with repeating windows, simple cone-shaped trees, flat roads, basic character models, and similar lighting. The only visible differences are minor color changes (teal vs blue car, red vs orange motorbike) and negligible building detail variation, which do not meaningfully shift scores on any criterion.",
+        "Both versions show essentially the same quality across all rubric categories—similarly boxy vehicles, buildings, trees, and people, with comparable lighting. The only visible difference is car color (blue vs teal), which does not meaningfully affect any rubric criterion."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are nearly identical, but Version 2's buildings have authored shop fronts — coloured signs and distinct storefronts at street level — which scores higher on C2 (buildings), while vehicles, ground, light and people read the same in both. No regression in Version 2 offsets that gain.",
+        "Both versions present the same scenes at the same quality level: vehicles read as their kinds with glass, lamps and wheels, shopfronts carry signs and awnings, trees have trunks and crowns, and lighting and shadows match. The only differences are trivial — car paint hue, motorbike colour, and one swapped building facade — which do not shift any rubric criterion."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

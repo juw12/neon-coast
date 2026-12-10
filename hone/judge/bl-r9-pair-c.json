@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the screenshots demonstrate identical graphical fidelity, lighting, and asset quality, with the only variance being vehicle paint colors which does not materially impact the rubric criteria.",
+        "The text descriptions for both versions are identical, and the screenshots demonstrate equivalent visual fidelity in lighting, modeling, and textures, differing only in vehicle paint colors which does not affect the rubric criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially identical scenes with only negligible differences (car color shade, clock times by 1 minute, speed by 1 km/h). The rubric criteria—vehicles, buildings, ground/roads/trees, light and air, and people—are met at the same level in both versions.",
+        "The images for both versions are virtually identical, showing the same scenes with only negligible differences (clock times differing by seconds, minor color variations on the car). Both versions score equivalently across all rubric categories (C1-C5), with similar levels of vehicle detail, building quality, ground/road treatment, lighting effects, and people rendering."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The sheets are identical except for the car's paint: V2's paint shows the sky as the rubric's C1 requires (pale at noon, warm tan under the dusk sky, grey at night) and its windshield reads as glass at dusk, while V1's car stays a constant saturated teal at every hour with dead-black glass. Buildings, ground, trees and the hour-by-hour light are indistinguishable between the two, so V2's edge on vehicles decides it.",
+        "The two versions show identical scenes, buildings, roads and lighting; the only material difference is the car paint. Version 1's paint takes on each hour's sky (pale at noon, warm beige at dusk, near-black at night), matching the rubric's 'paint that shows the sky' and holding one grade across the dusk frames, while Version 2's paint keeps a fixed teal regardless of hour."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

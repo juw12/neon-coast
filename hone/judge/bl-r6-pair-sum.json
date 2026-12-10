@@ -1,0 +1,10 @@
+{
+  "candidate": "r6",
+  "against": "v0",
+  "votes": {
+    "A": 0,
+    "B": 7,
+    "tie": 8
+  },
+  "won": true
+}

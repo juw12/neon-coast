@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "B"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the screenshots reveal the same underlying graphical fidelity and asset quality, with only minor variations in car colors and tree models that do not meaningfully change the rubric scores.",
+        "Version 1 demonstrates higher asset fidelity, particularly with trees that are rounded shapes rather than the primitive cones seen in Version 2 (which aligns with the rubric's lowest score description for C3), and vehicle paint that shows better sky reflection."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same quality across all rubric criteria: simple box-like vehicles without interior detail, buildings as flat-colored boxes with dark window rectangles, basic cone trees on gray roads, and primitive stacked-box people. The lighting changes across hours of day are comparable in both, with similar dusk skies and lit windows at night. The differences between versions are negligible.",
+        "Both versions show essentially identical visual quality across all rubric criteria—same blocky vehicles, same box buildings with window patterns, same simple cone trees, same lighting transitions (noon/dusk/night), and same blocky pink player figure. The only differences are the random car colors spawned in each shot, which do not reflect any quality distinction."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The two versions are near-identical across vehicles, buildings, light and people, but VERSION 2's trees have trunks and rounded, two-toned crowns while VERSION 1's are plain cones, giving VERSION 2 the edge on C3 (ground, roads and trees).",
+        "The two versions are near-identical (same models, lighting, scenes and UI, with only paint colours swapped), but VERSION 1's trees have rounded, shaded crowns while VERSION 2's are plain cone primitives — exactly the level-4 tree failure named under C3 — giving VERSION 1 a narrow edge on ground/trees (w=0.25) with everything else equal."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

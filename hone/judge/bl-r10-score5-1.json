@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 8.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "every car and the motorbike reads at a glance as its kind: a shaped body, round wheels with tyres and rims, glass, lamps",
+        "C2": "glass reads as glass by day and as lit rooms at night, walls have light and shade... roofs and shop fronts have depth",
+        "C3": "the road reads as tarmac with crisp markings and an edge... trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour... lamps glow at night",
+        "C5": "a person has a rounded head, a body, arms and legs in human proportions and clothes that read"
+      },
+      "fixes": [
+        "Add modeled kerbs and verges to road edges and improve tree foliage geometry to look less like 'blobs' (C3).",
+        "Differentiate building fronts with unique signs, awnings, and visible depth behind glass to avoid repetition (C2).",
+        "Render visible interiors through car windows rather than opaque black glass (C1)."
+      ],
+      "total": 7.2,
+      "seconds": 21.3
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Cars and motorbike read at a glance as their kind: shaped bodies, round wheels with tyres and rims, glass, paint that reflects the sky (visible on sedan/police car). Motorbike has shaped body, handlebars, seat. Rider sits stiffly, no interiors visible.",
+        "C2": "Glass reads as glass by day and as lit rooms at night (Sheet C pic 3, 4). Walls have light and shade, red roofs show depth, signs visible ('LAUNDRY', 'MINI MART'). Buildings remain somewhat repetitive boxes; no awnings, doors, or depth behind glass.",
+        "C3": "Road reads as tarmac with crisp white markings and edges. Grass has a surface and clean border against road. Trees have trunks and crowns with light and dark in them (Sheet A). No wet patches, kerbs, or verges modelled; foliage is simple.",
+        "C4": "Noon (bright blue sky), dusk (orange/pink sky), and night (dark sky, lit windows, car headlights) each have distinct light and colour. Shadows hold vehicles and trees to ground. Distance fades somewhat. Not quite 'postcard' quality—some areas still flat.",
+        "C5": "Player and rider have rounded heads (helmet/hair), bodies, arms and legs in human proportions. Clothes read (pink shirt, green shirt, dark pants). No visible hands, faces, or convincing walk; figures look stiff in poses."
+      },
+      "fixes": [
+        "C2 (w=0.25): Author building fronts with varied signs, awnings, doors, and depth behind glass so no two neighbours look alike",
+        "C3 (w=0.25): Model kerbs and verges, add wet patches that mirror, and give foliage more density and variation",
+        "C1 (w=0.20): Add visible car interiors and pose the motorbike rider so they sit like a person rather than a stiff figure"
+      ],
+      "total": 7.0,
+      "seconds": 20.2
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.5,
+        "C2": 5.5,
+        "C3": 5.5,
+        "C4": 7.5,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police car and motorbike each read as their kind at a glance: shaped bodies, round wheels with tyres and rims in the sheet E close-ups, lamps, sky-lit paint; but windows are opaque black rectangles with no interior hint and the van is still a rounded box, so it falls short of 'nothing that reads as a primitive'.",
+        "C2": "Housing street is close to the 4 anchor: flat-coloured boxes with a repeating dark window picture and flat wall planes. Toward 7: shopfronts have sign bands (MINI MART, LAUNDRY, PHOTO) and night shows varied lit rooms, but there are no awnings, little depth behind the glass, and no light-and-shade down the wall heights.",
+        "C3": "Road has crisp dashed markings and pink arrows with a pale verge edge, and trees have trunks plus crowns (clearly above 4). But the pale paving areas read as the 4 anchor's 'smeared ground picture' — blurry white patches with no surface — and tree crowns are flat green blobs without light and dark inside.",
+        "C4": "Noon, dusk and night each have their own sky and grade (blue noon, orange-pink dusk, starry purple night), shadows hold car, bike and tree to the ground, distant towers fade into the sky, and the headlight pools at night. Not 10: large flat dark regions at night and flat unlit wall faces keep it from 'nothing flat anywhere'.",
+        "C5": "Sheet E close-ups show a rounded head under a cap, a striped jacket, jeans with shoes, and arms and legs in human proportions with clothes that read. Meets the 7 anchor; no hands or face detail, so not 10."
+      },
+      "fixes": [
+        "Author the building fronts (C2, heaviest weight with the biggest gap): vary each neighbour, add signs, awnings, doors and visible depth behind the glass, and grade light and shade down the walls and where they meet the ground instead of flat faces with a repeating window picture.",
+        "Fix the ground layer (C3): replace the smeared pale paving patches with a real paving surface and clean borders, give the road a tarmac texture with a modelled kerb/edge, and add light-and-dark variation inside the tree crowns.",
+        "Push vehicles toward the shipped-game anchor (C1): make the glass transparent/reflective with a hint of interior instead of opaque black, and refine the van and motorbike bodies (plus mirrors and lamps) so nothing reads as a primitive."
+      ],
+      "total": 6.45,
+      "seconds": 144.5
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.1,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.5,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 0.5,
+    "C2": 1.5,
+    "C3": 1.5,
+    "C4": 1.0,
+    "C5": 0.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    6.45,
+    7.2
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add modeled kerbs and verges to road edges and improve tree foliage geometry to look less like 'blobs' (C3)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Differentiate building fronts with unique signs, awnings, and visible depth behind glass to avoid repetition (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Render visible interiors through car windows rather than opaque black glass (C1)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "C2 (w=0.25): Author building fronts with varied signs, awnings, doors, and depth behind glass so no two neighbours look alike"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "C3 (w=0.25): Model kerbs and verges, add wet patches that mirror, and give foliage more density and variation"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "C1 (w=0.20): Add visible car interiors and pose the motorbike rider so they sit like a person rather than a stiff figure"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts (C2, heaviest weight with the biggest gap): vary each neighbour, add signs, awnings, doors and visible depth behind the glass, and grade light and shade down the walls and where they meet the ground instead of flat faces with a repeating window picture."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Fix the ground layer (C3): replace the smeared pale paving patches with a real paving surface and clean borders, give the road a tarmac texture with a modelled kerb/edge, and add light-and-dark variation inside the tree crowns."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Push vehicles toward the shipped-game anchor (C1): make the glass transparent/reflective with a hint of interior instead of opaque black, and refine the van and motorbike bodies (plus mirrors and lamps) so nothing reads as a primitive."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

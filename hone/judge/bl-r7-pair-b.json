@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows tangible improvements in building assets, specifically the addition of doors and more defined window details on the housing facades. This better meets the C2 rubric for 'authored fronts' compared to the plain structures in Version 1.",
+        "The text descriptions for both versions are identical, and the provided images display the exact same environmental assets, lighting, and vehicle geometry, differing only in vehicle paint colors."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show cars as simple boxy shapes without clear glass, rims, or lamps; buildings as flat-colored boxes with dark windows; flat grey roads with no markings; and uniform lighting across all panels. The only visible difference is sedan color (red vs olive) and a marginally visible door in V2, which is negligible against the rubric criteria.",
+        "Both versions show essentially the same quality level: boxy buildings with flat colors and simple windows, flat ground without clear tarmac markings, and minimal vehicle detail. Version 2's sedan shows marginally more body definition, but the difference is negligible across all rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 adds window frames, sills and doors, making building fronts more authored; vehicles, ground and light look otherwise equal.",
+        "Both versions show the identical pictures and captions; only sheet order differs, which the rubric does not reward."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

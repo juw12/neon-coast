@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Cars read as their kind with shaped bodies, round wheels, and paint showing sky; lacks interiors for 10.",
+        "C2": "Buildings are boxes with repeating dark window rectangles; night lighting helps, but lacks authored fronts and reflective glass.",
+        "C3": "Road has crisp markings and edges; trees have trunks and crowns with shading; lacks modelled kerbs/verges for 10.",
+        "C4": "Noon, dusk, and night have distinct light and colour; lamps glow; lacks 'postcard' grade and spill for 10.",
+        "C5": "Player is a stack of capsules/boxes with no hands, faces, or human proportions."
+      },
+      "fixes": [
+        "Replace primitive capsule-based player models with proper humanoid meshes featuring hands, faces, and clothing details (C5).",
+        "Add authored details to building fronts (signs, awnings, distinct doors) and implement reflective glass materials to break the repetitive box look (C2).",
+        "Model vehicle interiors and refine exterior geometry (e.g. van, police lights) to remove primitive shapes and match shipped game quality (C1)."
+      ],
+      "total": 6.2,
+      "seconds": 62.7
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 5.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars have shaped bodies, round wheels with tyres and rims, glass, and paint that shows the sky; four types (sedan, pickup, van, police) read at a glance. But no interiors visible, and the motorbike rider is a simple figure that doesn't sit like a person.",
+        "C2": "Glass reads as glass by day and as lit rooms at night (Sheet C night shot shows glowing windows). However, buildings are still box-like with repeating window patterns, no signs, awnings, doors, or authored fronts; neighbors look like copies.",
+        "C3": "Road reads as tarmac with crisp white lane markings and crosswalks; grass has a surface. But trees are simple green blobs on brown trunks with no light/dark in the crown, no wet patches, no modeled kerbs or verges.",
+        "C4": "Noon, dusk and night each have distinct light and colour (Sheet C: blue noon, orange dusk, dark night with glowing windows and street lamps). Shadows hold objects to the ground, car headlights cast a glow on the road at night. Not quite postcard quality.",
+        "C5": "Player has a rounded head, body, arms, legs and clothes that read (pink shirt, dark pants). But proportions are blocky, arms are simple cylinders, no hands or faces visible, rider on motorbike is stiff."
+      },
+      "fixes": [
+        "Add authored details to building fronts: signs, awnings, doors, and variation between neighboring buildings so they don't read as copies",
+        "Improve tree foliage with light/dark variation in the crown and add modeled kerbs/verges and wet patches to the ground",
+        "Improve person proportions (hands, faces, more natural pose) and add vehicle interiors plus a rider who sits convincingly on the motorbike"
+      ],
+      "total": 5.6,
+      "seconds": 11.7
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.5,
+        "C3": 6.0,
+        "C4": 6.5,
+        "C5": 6.5
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van and police car each read at a glance - shaped bodies, round wheels with rims, red lamps, police light bar, sky carried in the teal paint; but glass is opaque black with no interior and the rider's arms are stiff straight tubes to the bars.",
+        "C2": "Night sheet shows varied lit rooms and housing roofs have real overhangs, but the towers are still repeating window-grid boxes and the housing fronts are flat dark panels with no signs, awnings or doors.",
+        "C3": "Crisp white dashes, mottled tarmac and a pale edge line; grass and paving each have a surface with clean borders; but trees are stick trunks with faceted blob crowns showing little light and dark, and kerbs are painted on, not modelled.",
+        "C4": "Noon, dusk and night each get their own grade - purple starry night with a glowing headlight pool, distant towers fading into haze - but morning is never shown on the sheet and the noon grass and sky read flat.",
+        "C5": "Rounded head, pink shirt with stripe and dark trousers read as clothes, but arms are thick tubes ending in no hands, there is no face, and the torso is disproportionately broad."
+      },
+      "fixes": [
+        "Author the building fronts - signs, awnings, doors and depth behind the glass, with no two neighbours alike; the towers are still repeating window grids and the housing shopfronts are bare dark panels (C2, heaviest weight, furthest below its 7 anchor).",
+        "Replace the faceted blob tree crowns with clustered foliage that has light and dark inside, and model kerbs and verges at the road edge instead of painted strips (C3).",
+        "Make people and riders more human: slimmer arms with hands, a hinted face, better proportions, and a rider who leans into the bars rather than perching with straight arms (C5, and the rider posture named in C1's 10 anchor)."
+      ],
+      "total": 6.23,
+      "seconds": 168.0
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.05,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 5.0,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 5.0
+  },
+  "criterion_spread": {
+    "C1": 1.0,
+    "C2": 0.5,
+    "C3": 2.0,
+    "C4": 0.5,
+    "C5": 2.5
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    5.6,
+    6.23
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace primitive capsule-based player models with proper humanoid meshes featuring hands, faces, and clothing details (C5)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add authored details to building fronts (signs, awnings, distinct doors) and implement reflective glass materials to break the repetitive box look (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model vehicle interiors and refine exterior geometry (e.g. van, police lights) to remove primitive shapes and match shipped game quality (C1)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add authored details to building fronts: signs, awnings, doors, and variation between neighboring buildings so they don't read as copies"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Improve tree foliage with light/dark variation in the crown and add modeled kerbs/verges and wet patches to the ground"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Improve person proportions (hands, faces, more natural pose) and add vehicle interiors plus a rider who sits convincingly on the motorbike"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts - signs, awnings, doors and depth behind the glass, with no two neighbours alike; the towers are still repeating window grids and the housing shopfronts are bare dark panels (C2, heaviest weight, furthest below its 7 anchor)."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Replace the faceted blob tree crowns with clustered foliage that has light and dark inside, and model kerbs and verges at the road edge instead of painted strips (C3)."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Make people and riders more human: slimmer arms with hands, a hinted face, better proportions, and a rider who leans into the bars rather than perching with straight arms (C5, and the rider posture named in C1's 10 anchor)."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

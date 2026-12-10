@@ -1,0 +1,150 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 6.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars have shaped bodies and round wheels; blue sedan paint reflects the sky.",
+        "C2": "Commercial fronts have depth and signs, but housing is 'boxes in one flat colour with a repeating window picture'.",
+        "C3": "Road reads as tarmac with crisp markings; trees have trunks and crowns with light and dark shading.",
+        "C4": "Noon, dusk, and night have distinct colors; car headlights glow at night; shadows ground objects.",
+        "C5": "Figures are capsules and boxes; lacks 'rounded head' and detailed clothes, though proportions are human."
+      },
+      "fixes": [
+        "Replace character primitives (capsules/boxes) with mesh models featuring rounded heads and textured clothing to meet C5 level 7.",
+        "Add variety and architectural detail to housing (windows, doors, porches) so they are not just 'boxes in one flat colour' (C2).",
+        "Upgrade tree foliage from low-poly blobs to geometry that 'could be from a shipped game' (C3)."
+      ],
+      "total": 6.55,
+      "seconds": 50.4
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 5.0,
+        "C3": 4.0,
+        "C4": 6.0,
+        "C5": 3.0
+      },
+      "evidence": {
+        "C1": "Cars are simple boxy shapes with basic geometry; no visible glass, no detailed rims or tires, no paint reflecting sky. The sedan, pickup, van, and police car are distinguishable but read as 'a dozen boxes each' rather than shaped vehicles.",
+        "C2": "Buildings show some authored detail: signs visible ('LAUNDRY', 'MINI MART', 'BAKERY'), lit windows at night, some depth in shop fronts. However, walls are largely flat-colored boxes with repeating window patterns, lacking awnings, doors, or varied neighbor designs.",
+        "C3": "Road has white lane markings and crosswalks reading as tarmac, grass has surface variation, but trees are primitive blob/cone shapes with no trunk-and-crown structure, no wet patches, no modeled kerbs or verges.",
+        "C4": "Sheet C clearly shows noon, dusk, and night with distinct sky colors (blue, orange/pink, dark), lamps glow at night casting light pools, shadows hold vehicles to ground. However, lighting remains relatively flat across surfaces and distance fade is minimal.",
+        "C5": "Player character is a stack of boxes/cylinders: cylindrical pink torso, blocky limbs, spherical dark head with no face. No human proportions, no hands, no convincing walk. Matches 'a person is a stack of boxes' anchor."
+      },
+      "fixes": [
+        "Replace the box-stack player character with a proper humanoid figure: rounded head with face, articulated arms and legs in human proportions, visible hands, and clothing that reads as worn rather than painted blocks.",
+        "Add vehicle detail beyond box geometry: glass that reads as glass (reflections, transparency), wheel rims and tire treads, paint that reflects the sky color, and basic interior silhouettes visible through windows.",
+        "Rebuild trees with a visible trunk and a crown that has light-and-dark variation (foliage clusters with shading), and add modeled kerbs/verges and wet patches on the road surface to ground the scene."
+      ],
+      "total": 4.55,
+      "seconds": 12.8
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police all read with rims, glass, lamps; rider's arms are plain tubes, no interiors.",
+        "C2": "MINI MART/LAUNDRY signs, lit rooms at night, shaded walls; no awnings, housing fronts near-identical.",
+        "C3": "Crisp markings and pale kerb edge, trunked two-tone trees; grass reads flat, no modelled verges.",
+        "C4": "Noon, dusk, night each graded differently, headlight pool spills; noon grass and facades stay flat.",
+        "C5": "Rounded capped head, shirt and jeans in proportion; arms end in stubs, no face or hands."
+      },
+      "fixes": [
+        "Buildings: add awnings, doors and visible depth behind shopfront glass; make no two neighbouring fronts alike.",
+        "Ground: model kerbs and verges, enrich tree crowns beyond two-tone blobs, add wet reflective patches.",
+        "Vehicles and people: add simple car interiors, rider hands on bars, pedestrian hands and faces."
+      ],
+      "total": 7.0,
+      "seconds": 248.7
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.55,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 6.0,
+    "C3": 7.0,
+    "C4": 7.0,
+    "C5": 5.0
+  },
+  "criterion_spread": {
+    "C1": 3.0,
+    "C2": 2.0,
+    "C3": 3.0,
+    "C4": 1.0,
+    "C5": 4.0
+  },
+  "split_criteria": [
+    "C1",
+    "C3",
+    "C5"
+  ],
+  "judge_total_range": [
+    4.55,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace character primitives (capsules/boxes) with mesh models featuring rounded heads and textured clothing to meet C5 level 7."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add variety and architectural detail to housing (windows, doors, porches) so they are not just 'boxes in one flat colour' (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Upgrade tree foliage from low-poly blobs to geometry that 'could be from a shipped game' (C3)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the box-stack player character with a proper humanoid figure: rounded head with face, articulated arms and legs in human proportions, visible hands, and clothing that reads as worn rather than painted blocks."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle detail beyond box geometry: glass that reads as glass (reflections, transparency), wheel rims and tire treads, paint that reflects the sky color, and basic interior silhouettes visible through windows."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Rebuild trees with a visible trunk and a crown that has light-and-dark variation (foliage clusters with shading), and add modeled kerbs/verges and wet patches on the road surface to ground the scene."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Buildings: add awnings, doors and visible depth behind shopfront glass; make no two neighbouring fronts alike."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Ground: model kerbs and verges, enrich tree crowns beyond two-tone blobs, add wet reflective patches."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Vehicles and people: add simple car interiors, rider hands on bars, pedestrian hands and faces."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

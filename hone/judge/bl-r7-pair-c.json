@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 demonstrates superior building detail with authored shop fronts and signage (C2), whereas Version 1 features plain facades. Additionally, Version 2 includes a visible character model (C5), which is absent in Version 1's corresponding screenshot.",
+        "Version 1 displays authored building facades with readable signage ('LAUNDRY', 'MINI MART') and distinct shop fronts, whereas Version 2 uses generic flat panels in the same locations, resulting in a significantly higher score for C2 (Buildings) and overall visual fidelity."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "VERSION 2 shows notably better building detail with visible shop signs ('LAUNDRY', 'MINI MART'), awnings, and authored shop fronts, directly addressing the C2 rubric criterion (highest weight at 0.25) which rewards 'signs, awnings, doors, depth behind the glass.' Vehicles, ground/roads/trees, lighting, and people appear roughly comparable between versions.",
+        "Both versions present identical text descriptions and visually near-identical scenes across all rubric criteria. The only discernible differences are minor vehicle color variations (lighter cars in V1, teal/red in V2), which do not meaningfully shift scores on any weighted criterion (vehicles, buildings, ground/roads/trees, light/air, or people)."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 clearly improves C2 Buildings with authored shop fronts (MINI MART, LAUNDRY, COFFEE signs, visible shelves behind glass, varied neighbours) where Version 1 shows a plain glass box, and its Sheet C includes a readable person with rounded head, limbs and clothes (C5), plus warmer lit-front glow at dusk/night (C4). Vehicles, roads and trees are essentially equivalent, so Version 2 wins on the weighted criteria.",
+        "Version 1's shop fronts are authored with coloured signage (LAUNDRY, MINI MART, COFFEE, KOPI) that reads by day and glows at night, and it shows a properly proportioned person beside the car, whereas Version 2's fronts are plain glass bands with no signs and no visible standing figure; vehicles, ground and lighting are otherwise comparable."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 2,
+    "tie": 1
+  },
+  "quorum": 3,
+  "b_wins": true,
+  "label": "council-judged (3 judges)"
+}

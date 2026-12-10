@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 shows a clear improvement in building details (C2), featuring authored shop fronts with signs and awnings compared to the plain facades in Version 1, while vehicle quality remains comparable.",
+        "Version 1 features background buildings with specific authored shop signs (e.g., 'BAKERY', 'LAUNDRY'), which aligns better with Rubric C2's criteria for high-quality fronts, whereas Version 2 shows generic dark rectangles in the same locations."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show nearly identical visual quality: simple box-shaped cars, flat buildings with repeating windows, basic roads, and simple cone trees. Version 2 has marginally more building detail (visible BAKERY/SHOP signs) and slightly more road markings, but the differences are negligible against the rubric's criteria for shaped vehicles, glass buildings, tarmac roads, and varied lighting.",
+        "Both versions have identical text descriptions and the images show the same scene with only minor color differences in the vehicles (blue vs tan sedan, brown vs white pickup, white vs blue van). The quality of vehicles, buildings, roads, and lighting is essentially the same across both versions, with neither reaching beyond the primitive/boxy level described in the rubric."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are near-identical in vehicles, ground, and light, but Version 2's buildings have authored shop fronts — coloured signs (bakery, wine, laundry), lit interiors and depth behind the ground-floor glass — directly hitting the C2 top band on the highest-weighted criterion, where Version 1 shows only flat repeating facades.",
+        "The two versions present pixel-identical scenes, buildings, roads, lighting and UI, with the same car models differing only in paint colours (e.g. blue vs beige sedan, gold vs white pickup, white vs blue van); all rubric criteria except a marginal sliver of C1 are unchanged, and neither paint set reads meaningfully better at a glance."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

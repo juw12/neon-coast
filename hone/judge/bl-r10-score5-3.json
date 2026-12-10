@@ -1,0 +1,148 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 8.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Cars read as sedan, pickup, van; paint reflects sky. Interiors are black voids, rider on motorbike is blocky.",
+        "C2": "Shop fronts have depth and signs; glass reflects. Housing street uses identical repeated models, lacking authored variety.",
+        "C3": "Road has crisp markings and tarmac texture. Trees are low-poly blobs rather than detailed foliage.",
+        "C4": "Distinct noon, dusk, night palettes. Headlights and window lights glow at night; shadows ground objects.",
+        "C5": "Character has rounded head and clothes that read. Hands are indistinct blocks, no facial features visible."
+      },
+      "fixes": [
+        "Replace repeated housing models with varied fronts to meet 'no two neighbours alike' (C2).",
+        "Add visible interiors to vehicles and refine motorbike rider mesh to reduce primitive look (C1).",
+        "Model hands and faces on the player character to move beyond basic proportions (C5)."
+      ],
+      "total": 7.2,
+      "seconds": 36.2
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 5.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars and motorbike read at a glance: shaped bodies, round wheels with tyres and rims, glass, paint reflecting sky; police car has light bar, pickup has bed, van is boxy. No interiors or convincing rider posture.",
+        "C2": "Glass reads as glass by day and lit rooms at night (Sheet C pic 3), LAUNDRY sign visible, but buildings are largely flat-coloured boxes with repeating window pictures; no awnings, doors barely visible, neighbours look alike.",
+        "C3": "Road reads as tarmac with crisp white markings and edge; grass has surface and border. Trees are simple cone-like shapes with minimal light/dark in the crown; no wet patches, no kerbs or verges modelled.",
+        "C4": "Noon, dusk and night each have distinct light and colour (Sheet C); shadows hold objects to ground; lamp glow visible at night. Not postcard quality — sky gradient is flat, distance fade is mild.",
+        "C5": "Person has rounded head, body, arms, legs and clothes that read (pink top, dark pants). But proportions are stiff, no hands visible, no face, rider sits bolt-upright on motorbike without convincing posture."
+      },
+      "fixes": [
+        "Author the building fronts: add awnings, doors, varied signage, depth behind glass, and break the repeating-window pattern so neighbours differ.",
+        "Upgrade trees from simple cones to foliage with trunk-and-crown light/dark modelling, and add kerbs, verges and wet patches to the ground.",
+        "Improve the people: add hands, faces, better jointed proportions and a rider posture that sits like a person on the motorbike."
+      ],
+      "total": 5.6,
+      "seconds": 12.6
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 8.0,
+        "C2": 8.0,
+        "C3": 7.0,
+        "C4": 8.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van and police read at a glance with rims, tyres, lamps and sky in the paint, but the glass is opaque black (no interiors), the mirrors are sticks with balls, and the rider's arms are straight tubes.",
+        "C2": "Shop fronts have signs, awnings and doors and night windows are lit room-by-room, but the long blocks are still repeating window grids with no depth behind the glass and housing windows read as flat dark rectangles by day.",
+        "C3": "Crisp dashed markings, textured tarmac and clean grass/paving borders clear the 7 bar, but trees are blob crowns on a stick, kerbs are not modelled, and there are no mirroring wet patches.",
+        "C4": "Noon, dusk and night each get their own grade with contact shadows, hazed distance and a headlight pool at night, but skies are bare gradients with no clouds and the night lawn and some facades read flat.",
+        "C5": "Rounded head with cap, striped jacket and trousers in human proportions clear the 7 bar, but the face is blank and the hands are mitten stubs."
+      },
+      "fixes": [
+        "Ground and trees (C3, heaviest weighted gap): replace the blob-crown trees with layered foliage that has internal light and shade and varied silhouettes, and model kerbs and verges where road meets pavement and grass.",
+        "Building fronts (C2): put hinted interiors behind the shopfront glass so it reads as glass by day, and break the repeating window grids on the big blocks so no two neighbours match.",
+        "Vehicles (C1): make the glass transparent with seats and a steering wheel behind it, bend the rider's arms and torso into a real riding pose, and detail the motorbike's blob body and stick mirrors."
+      ],
+      "total": 7.65,
+      "seconds": 163.9
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.2,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 8.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 1.0,
+    "C2": 3.0,
+    "C3": 2.0,
+    "C4": 2.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C2"
+  ],
+  "judge_total_range": [
+    5.6,
+    7.65
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace repeated housing models with varied fronts to meet 'no two neighbours alike' (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add visible interiors to vehicles and refine motorbike rider mesh to reduce primitive look (C1)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model hands and faces on the player character to move beyond basic proportions (C5)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Author the building fronts: add awnings, doors, varied signage, depth behind glass, and break the repeating-window pattern so neighbours differ."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Upgrade trees from simple cones to foliage with trunk-and-crown light/dark modelling, and add kerbs, verges and wet patches to the ground."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Improve the people: add hands, faces, better jointed proportions and a rider posture that sits like a person on the motorbike."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Ground and trees (C3, heaviest weighted gap): replace the blob-crown trees with layered foliage that has internal light and shade and varied silhouettes, and model kerbs and verges where road meets pavement and grass."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Building fronts (C2): put hinted interiors behind the shopfront glass so it reads as glass by day, and break the repeating window grids on the big blocks so no two neighbours match."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Vehicles (C1): make the glass transparent with seats and a steering wheel behind it, bend the rider's arms and torso into a real riding pose, and detail the motorbike's blob body and stick mirrors."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

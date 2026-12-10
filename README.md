@@ -413,7 +413,7 @@ and whether $1,800 for one run sits right beside $110 for another, is a guess un
 There is still no police, no story and nothing to spend the cash on on this map, and a run makes no sound
 of its own.
 
-### The look on the Batam map (run 16)
+### The look on the Batam map (runs 16 and 18)
 
 The question was why the game cannot look like Meng To's Tideworks. Nothing in the engine stops it. Tideworks
 is one authored route: car bodies lofted from sections, shop fronts that are modelled, materials that mirror
@@ -471,12 +471,110 @@ the slowed-down computer, havoc (a bin hit at 15 m/s keeps 0.95 to 0.96 of the s
 this run at `9a9193d` (run 48063039901), with the look off. They are not fixed. The four jobs named v2.1.0
 in that run are the old release, not this build.
 
-**Not done, and not claimed.** People, the motorbike and everything that is not a car are as they were. The
-island's walls, roofs and trees are still flat colour (the trees got a round crown in run 18), and the ground is still
-painted at one dot a metre under its grain, so the edge between grass and paving is soft. No road on the
-island mirrors anything. That is most of the picture and most of the distance to Tideworks. The frame rate on the ASUS (Arc 140V) is not measured: its processor was
-at 100% and no browser was run on it. Nobody has scored this and nobody has played it. The shapes were drawn
-before any browser saw them with `python tools/look_cars_sheet.py` (node, numpy, matplotlib).
+#### Round 6, and a judge for the picture (run 18)
+
+Until this run nobody had scored the picture. Now there is a frozen rubric (`hone/rubric-batam-look.md`, five
+criteria), fixed views photographed on a GitHub Mac (`hone/judge/bl-views.md`, five sheets), and a council of
+three models that scores the sheets and compares two versions side by side.
+
+Round 6 (`4d51d3c`) is what the island gained:
+
+- **Trees have crowns**: a trunk and round heads of leaves instead of a few flat faces.
+- **Walls have a foot and a top**: shade where a wall meets the ground, a parapet on flat roofs, awnings over
+  shop fronts.
+- **People are rounded**, and so are **the motorbike and its rider**: they were boxes.
+
+![The baseline, sheet a](hone/judge/bl-v0-sheet-a.jpg)
+
+![Round 6, sheet a](hone/judge/bl-r6-sheet-a.jpg)
+
+| Version | Score of 10 (mean of its scorings) | Against the one before |
+|---------|------------------------------------|------------------------|
+| Baseline (`2fd6b1d`) | 5.5 | - |
+| Round 6 (`4d51d3c`), kept | 6.28 (6.65, 6.15, 6.05) | for 7, against 0, ties 8 |
+| Round 7 (`4afbeea`): authored shop fronts, house walls | 5.63 (two judges) | against round 6: for 4, against 0, ties 11 |
+| Round 8 (`b15c6bb`): tall walls, finer ground, road grain | 6.01 (6.18, 5.30, 6.55) | against round 6: for 3, against 0, ties 12 |
+
+The pass mark is 8.5. It was not reached, and the loop stopped after two rounds without a gain of 0.3.
+Rounds 7 and 8 passed every check and no judge preferred round 6 to them, but the score did not move, so
+they are not in this branch: they are on `try/batam-look-r8`. The same pictures scored twice differ by up to
+0.6, so a small step cannot be read from this judge. The table and every judge file are in
+`hone/refine_log.md` (run 18) and `hone/judge/`.
+
+Checked at round 6 (`4d51d3c`): build (run 48234743698), the six checks of the look and the city's five
+(48234727248, frame rate with the look on against off 0.77), physics (48234767570), resume (48237411759 at
+`9508f74`).
+
+Merged in afterwards from `agent/batam-map` (a second session's work of the same day): street lamps along
+the roads that light after dark, one tree in three in town a coconut palm, shophouse rows in twelve paints.
+With these in, the judge scored the picture 6.23 (6.65, 5.80) and called all 15 comparisons with round 6
+a tie: by day they neither help nor hurt. No night view of a lit street is among the judge's pictures.
+
+The last full run (48257043454 at `fe86460`, with the two havoc jobs again in 48262083669 at `1daa11b`
+after a mistake of mine in their test was put right): 20 of 20 jobs of this build green, the look 7 of 7.
+
+**Not done, and not claimed.** The picture scores about 6.3 of 10 under its own rubric, not 10. The judges
+ask for the same things every time: people with hands, faces and human proportions; seats and a wheel behind
+the glass of the cars; depth behind shop glass; more than one shape of roof. No road on the island mirrors
+anything. The frame rate on the ASUS (Arc 140V) is not measured: its processor was at 100% and no browser was
+run on it. Nobody has played it. The car shapes were drawn before any browser saw them with
+`python tools/look_cars_sheet.py` (node, numpy, matplotlib).
+
+#### Round 9, the person and the rider (run 19): judged, not kept
+
+A person about seven heads tall with arms at the sides, hands, a face and a neck, and a rider who sits the
+bike with bent elbows and knees, both made of four new turned shapes. The council scored it three times:
+6.25, 6.20, 6.38, mean 6.28, the same as round 6. The people criterion went from 5.7 to 6.8 and no judge
+preferred the old picture (2 for, 0 against, 13 ties), but the rule set before the result asks for 0.3 on
+the whole score, so it is not on this pull request. It is on the branch `try/batam-look-r9`.
+
+#### Round 10, houses with depth (run 20): judged, kept
+
+Near the player the houses are modelled, not pictures: every window is an opening with the pane set back,
+its sides and a stone sill; the roofs have eaves, courses, a fascia and a ridge; there is a small roof over
+the door, the outdoor box of an air conditioner on some walls, and a concrete canopy over shop fronts without
+an awning. It also carries the house walls, shop fronts, finer ground and trees of round 8 and the person and
+rider of round 9. Only within 110 m of the player, so the frame rate holds.
+
+![Round 10, the housing street](hone/judge/bl-r10-sheet-b.jpg)
+
+| Version | Score of 10 (mean of three scorings) | Side by side |
+|---------|--------------------------------------|--------------|
+| Round 6, the best before | 6.28 (6.65, 6.15, 6.05) | - |
+| Round 10 (`a68fadf`), **kept, in this branch** | 7.10 (7.10, 7.00, 7.20) | against the branch before: for 6, against 0, ties 9 |
+| Round 11 (`1b46e5b`): kerb stones, trees with limbs, painted bands on houses | 6.83 (6.75, 7.00, 6.75) | against round 10: 15 ties |
+| Round 12 (`66b4e9e`): round 11 with clouds, seats behind car glass, curtains in house windows | 6.97 (6.9, 7.0, 7.0) | against round 10: 15 ties (one order alone: for 11, against 1, ties 18; none survived the swap of sides) |
+
+Round 11 passed every check and no judge could tell it from round 10, so it is not here; it is on the branch
+`try/batam-look-r11`. Round 12 passed its own checks (10 of 10) and did not win either; it is on
+`try/batam-look-r12`. Two rounds without a keep: under this rubric the picture stops at 7.10. The pass mark is 8.5 and is not reached. One judge of the three swings by more than two
+points on the same pictures, so 7.10 is a median that held three times, not a measurement to two decimals.
+Checked at `a68fadf`: build, `python test/batam_look.py` 8 of 8 (K8: 13402 window openings, 1712 roof slopes
+with eaves round the start; none with `?look=0`), the city's look 5 of 5, batam physics, batam, all green
+(runs 48448276815, 48448289990, 48448304226, 48448393156). Frame rate with the look against without: 0.64 in
+that run (the line is 0.5). After merging `agent/batam-map` again (`ce2701e`) the full run 48453852632: 27 jobs green, the 4 red
+are the old v2.1.0 release ones, as in every run before. After the fourth merge (`1421f4e`) the full run
+48465095906: 26 green, 5 red. The fifth red is `batam (this commit)`, check 3: on the drive from the ferry
+terminal to the Barelang bridge one sample has the car's middle off the tarmac at the terminal. The base
+fails it at the same sample without the look (run 48463597411). A fifth merge (`202dac4`) followed; its full
+run 48480803887: 26 green, 5 red. `batam (this commit)` is green again. The fifth red is `batam police (this
+commit)`, the base's new gate P21 (a knot of two standing in the lane, to be passed within 60 s): one of its
+nine runs takes 60.0 s. The look is not the cause: the base without it fails its first attempt with the same
+line, and the base's green second attempt is one in which the knot had been taken off the map before the car
+came (the car's middle 0.01 m from the van's, no health lost; `hone/refine_log.md` says why). With `?look=0`
+the same run took 57.8 s once. The gate and the driver belong to the base; nothing is loosened here.
+The base then changed its driver (`2bb2635`: it backs up straight before it pulls out), merged here a sixth
+time at `8d1d1e7`. Full run 48495155139: 27 green, the 4 red are the old v2.1.0 release, every job of this
+commit green. In that run the knot had been removed again, so the police job was run once more (48499307418):
+P21 with its knot on the road and the look on takes 22.7 to 41.3 s against 60 s, the same nine figures as the
+base without the look (run 48486464763). The removal is still in the base's test (issue 27).
+
+A second rubric version, BL2 (`hone/rubric-batam-look-2.md`), written before its results and after BL1's,
+looks at the same sixteen pictures from closer (two more sheets of eight fixed boxes). Under it round 10
+scores 6.63 and round 12 scores 6.11 (means of three scorings); round 12 wins the side by side 4 to 0 with 17
+ties and is still not kept, because the rule asks for the best plus 0.3. Numbers under BL2 are not to be
+compared with numbers under BL1. Three rounds in a row without a keep: the picture sits between 6 and 7 of 10.
+Nobody has played it. The frame rate on the ASUS is not measured.
 
 ### The street on the Batam map, and a score against GTA (run 18)
 

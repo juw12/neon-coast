@@ -816,15 +816,26 @@ def check_account(browser):
     away_init = (f"try {{ localStorage.setItem('neon-coast-sync-url', 'http://127.0.0.1:{silent.getsockname()[1]}'); "
                  "if (!localStorage.getItem('neon-coast-account-v1')) localStorage.setItem('neon-coast-account-v1', JSON.stringify({ user: 'away', token: 'x'.repeat(43), version: 3 })); "
                  "if (!localStorage.getItem('neon-coast-batam-v1')) localStorage.setItem('neon-coast-batam-v1', JSON.stringify({ money: 432 })); } catch (err) {}")
+    # The page times the start button itself, on its own clock: when it was first seen off, whether the game was still
+    # asking the server then, and when it was back. Read from outside, the first look can come after the game has
+    # already given up on the server (a slow computer takes longer than that to answer one question from this script).
+    away_init += ("; window.__away = { off: null, pulling: null, back: null }; "
+                  "const awayWatch = setInterval(() => { "
+                  "const button = document.getElementById('btn-new'); if (!button) return; "
+                  "const account = window.NEON && NEON.account; "
+                  "if (__away.off === null && button.disabled) __away.off = performance.now(); "
+                  "if (__away.off !== null && __away.pulling === null && account) __away.pulling = account.state.pulling; "
+                  "if (__away.off !== null && account && !button.disabled && !account.state.pulling) { __away.back = performance.now(); clearInterval(awayWatch); } "
+                  "}, 25);")
     away, away_log = new_page(browser, init=away_init)
     away.goto(URL)
     WHERE[0] = 'R10, the title screen with a silent server'
     away.wait_for_function("window.NEON && NEON.account && NEON.state === 'title'", timeout=60000 * PATIENCE)
-    began = time.time()
-    early = away.evaluate("() => ({ off: document.getElementById('btn-new').disabled, pulling: NEON.account.state.pulling, button: document.getElementById('btn-account').textContent })")
     WHERE[0] = 'R10, the start button to come back with a silent server'
-    away.wait_for_function("() => !document.getElementById('btn-new').disabled && !NEON.account.state.pulling", timeout=40000 * PATIENCE)
-    waited = time.time() - began
+    away.wait_for_function("() => window.__away && __away.back !== null && !document.getElementById('btn-new').disabled && !NEON.account.state.pulling", timeout=40000 * PATIENCE)
+    seen = away.evaluate("() => window.__away")
+    early = {"off": seen["off"] is not None, "pulling": seen["pulling"]}
+    waited = (seen["back"] - seen["off"]) / 1000 if seen["off"] is not None else 999.0
     away_title = away.evaluate(LOOK)
     start(away, "#btn-new")
     away_play = away.evaluate(LOOK)

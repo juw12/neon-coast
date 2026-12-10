@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates superior building detail with visible shop interiors and depth behind glass (C2), whereas Version 1 features flat, primitive walls, giving Version 2 the edge in environmental quality.",
+        "The text descriptions are identical, and the images display the same geometric fidelity, lighting, and texturing, differing only in the color of specific vehicles and the rider's helmet. Consequently, neither version demonstrates superior quality against the visual rubric."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show nearly identical quality: boxy people, basic motorbike shapes, flat ground textures, and minimal building detail. The only differences are cosmetic (car color teal vs blue, helmet white vs blue, motorbike rear red vs yellow), which do not meaningfully affect any rubric criterion.",
+        "Both versions show essentially the same quality level across all rubric criteria: people are clearly stacks of boxes (C5 ~4), cars are basic shapes without detailed interiors or rims (C1 ~4-5), ground is flat green with basic road markings (C3 ~4-5), and lighting is a single daytime condition (C4 ~4). The minor differences in car color (blue vs teal) and helmet color do not meaningfully change the scores."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Sheets are near-identical, but Version 2's background buildings show colourful shop fronts and depth behind glass, edging C2.",
+        "The sheets are identical in composition, modelling and lighting; only paint colours differ (blue vs teal car, gold vs red bike, helmet colour), a negligible difference against every criterion."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

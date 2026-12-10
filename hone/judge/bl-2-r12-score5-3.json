@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "every car and the motorbike reads at a glance as its kind: a shaped body, round wheels with tyres and rims, glass, lamps, paint that shows the sky",
+        "C2": "glass reads as glass by day and as lit rooms at night, walls have light and shade down their height and where they meet the ground, roofs and shop fronts have depth",
+        "C3": "the road reads as tarmac with crisp markings and an edge, grass and paving each have a surface and a clean border, trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour, shadows hold the things to the ground, distance fades into the sky, lamps glow at night",
+        "C5": "a person is a stack of boxes (standing model lacks arms/hands), though rider has limbs and proportions"
+      },
+      "fixes": [
+        "C2: Add depth behind house windows (currently dark voids in F2) and vary housing street architecture to avoid repetition (Sheet B).",
+        "C3: Model physical curbs and verges instead of flat texture transitions (Sheet F3 shows hard edge but no geometry).",
+        "C1: Replace flat disc wheels with 3D tyre and rim geometry on cars (Sheet D/F1) to meet 'shipped game' standard."
+      ],
+      "total": 6.8,
+      "seconds": 36.9
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 5.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Cars have shaped bodies, round wheels with rims, glass and lamps (F1 sedan, G4 van), but paint does not show the sky and no interiors are readable; motorbike in E1/E3 is a primitive body on two wheels with no convincing detail.",
+        "C2": "Shop signs ('COFFEE', 'MINI MART', 'LAUNDRY') and lit windows at night (G3) are present, walls have some light/shade, but daytime windows in F2 read as flat dark rectangles, not glass, and neighbours look like the same box repeated.",
+        "C3": "Road reads as tarmac with crisp lane lines and crosswalks (F3, F4), but trees are basic cone shapes without trunk/crown light-and-dark, grass is a flat green smear, and there are no kerbs or verges modelled.",
+        "C4": "Noon, dusk and night each have distinct colour and light (sheet C), shadows hold vehicles to the ground, and shop windows glow at night (G3); distance fades somewhat but the frame is not 'postcard' grade and some areas remain flat.",
+        "C5": "Player has a rounded head, body, arms and legs in human proportions with readable clothes (pink shirt, dark pants, yellow helmet on rider) in E1-E4, but no hands, faces or convincing walk are visible."
+      },
+      "fixes": [
+        "Add readable vehicle interiors and sky-reflecting paint so cars move from 'shaped body' toward the 7 anchor (C1).",
+        "Make daytime windows read as glass with reflections and add depth behind shop glass so they stop looking like flat dark rectangles (C2).",
+        "Model trees with a trunk and a crown that has light and dark in it, and add kerbs/verges at the road edge (C3)."
+      ],
+      "total": 5.3,
+      "seconds": 14.2
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 6.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Sedan/van close-ups show body, rims, glass, lamps; motorbike stays toy-like with thick primitive wheels and minimal frame",
+        "C2": "Shop signs, doors, lit night windows, shelves behind glass; but house windows are flat insets and walls lack modelled depth",
+        "C3": "Crisp road markings and kerb edge, yet grass is one uniform green and trees are simple blob crowns on sticks",
+        "C4": "Noon, dusk, night each graded differently; night lamps and headlights glow; distance haze in horizon box; noon still flat",
+        "C5": "Rounded capped head, shirt, jeans, helmeted rider; arms are rigid tubes with no hands, proportions slightly stiff"
+      },
+      "fixes": [
+        "Rebuild trees and ground: trunked trees with light/dark foliage, varied grass and paving textures, modelled verges (C3, w=0.25, lowest score)",
+        "Rebuild the motorbike: real frame, handlebars, thinner spoked wheels, rider seated like a person (C1)",
+        "Author the building fronts: awnings, varied neighbouring shopfronts, recessed glass with depth in house windows (C2)"
+      ],
+      "total": 5.95,
+      "seconds": 241.7
+    }
+  },
+  "quorum": 3,
+  "council_score": 5.95,
+  "criterion_median": {
+    "C1": 6.0,
+    "C2": 6.0,
+    "C3": 5.0,
+    "C4": 7.0,
+    "C5": 6.0
+  },
+  "criterion_spread": {
+    "C1": 2.0,
+    "C2": 2.0,
+    "C3": 2.0,
+    "C4": 1.0,
+    "C5": 1.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    5.3,
+    6.8
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "C2: Add depth behind house windows (currently dark voids in F2) and vary housing street architecture to avoid repetition (Sheet B)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "C3: Model physical curbs and verges instead of flat texture transitions (Sheet F3 shows hard edge but no geometry)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "C1: Replace flat disc wheels with 3D tyre and rim geometry on cars (Sheet D/F1) to meet 'shipped game' standard."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add readable vehicle interiors and sky-reflecting paint so cars move from 'shaped body' toward the 7 anchor (C1)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Make daytime windows read as glass with reflections and add depth behind shop glass so they stop looking like flat dark rectangles (C2)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Model trees with a trunk and a crown that has light and dark in it, and add kerbs/verges at the road edge (C3)."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rebuild trees and ground: trunked trees with light/dark foliage, varied grass and paving textures, modelled verges (C3, w=0.25, lowest score)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rebuild the motorbike: real frame, handlebars, thinner spoked wheels, rider seated like a person (C1)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts: awnings, varied neighbouring shopfronts, recessed glass with depth in house windows (C2)"
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

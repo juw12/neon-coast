@@ -1,6 +1,6 @@
 """The higher level of detail on the Batam map (on there; ?look=0#batam is without it), checked in real Chrome: python test/batam_look.py
 
-Gates K1 to K7. The built game runs at its own pace; the checks only seat the player in a car at the start
+Gates K1 to K8. The built game runs at its own pace; the checks only seat the player in a car at the start
 (NEON.batam.carAt), turn the camera and set the clock. Pictures go to test/shots/batam/look-*.png.
 
 K1  with ?look=0 the island is as it was: no sky light on the materials, the car at the start is boxes; and a
@@ -16,6 +16,8 @@ K6  frame rate with the look on against off: same place, same view, traffic as i
     the frame cap off (BATAM_LOOK_FPS_SHARE of off, default 0.5)
 K7  the street is dressed with the look on and not without it: lamps along the roads around the start, trees
     with a round crown, coconut palms; the lamps throw light after dark (nine in the evening) and none at noon
+K8  the houses near the car have depth with the look on and not without it: windows that are openings with
+    the pane set back, eaves with roof courses, at least one square of houses swapped for its detailed mesh
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
 """
@@ -128,6 +130,57 @@ FPS = """(seconds) => new Promise((done) => {
 })"""
 
 
+# pictures for the judge, no gate reads them: the player on foot beside the car with a motorbike next to it
+JUDGE_FOOT = """() => {
+  const v = NEON.player.car;
+  window.judgeHeading = v.h;
+  NEON.tryEnterExit();
+  // a parked motorbike on the far side of the player from the car, a step ahead
+  const p = NEON.player;
+  const side = (p.x - v.x) * Math.cos(v.h) - (p.z - v.z) * Math.sin(v.h) >= 0 ? 1 : -1;
+  NEON.addVehicle('bike', p.x + side * Math.cos(v.h) * 1.5 + Math.sin(v.h) * 0.9, p.z - side * Math.sin(v.h) * 1.5 + Math.cos(v.h) * 0.9, v.h, null, '#c8102e');
+}"""
+# the player on a motorbike, on the road nearest
+JUDGE_RIDE = """() => {
+  const at = NEON.batam.carAt(NEON.player.x, NEON.player.z, 'bike');
+  NEON.batam.phys.clear();
+  return at;
+}"""
+# a road through trees: of 80 points on the roads, the one with the most woodland 14 and 28 m to its sides
+JUDGE_WOOD = """() => {
+  let best = null;
+  for (const p of NEON.batam.sample(80, 11)) {
+    let wood = 0;
+    for (const r of [14, 28]) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        if (NEON.batam.green(p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r) > 200) wood++;
+      }
+    }
+    if (!best || wood > best.wood) best = { x: Math.round(p[0]), z: Math.round(p[1]), wood };
+  }
+  NEON.batam.carAt(best.x, best.z, 'sedan');
+  NEON.batam.phys.clear();
+  return best;
+}"""
+AIM_FOOT = """(turn) => {
+  NEON.cam.yaw = window.judgeHeading + turn;
+  NEON.cam.pitch = -0.1;
+  NEON.cam.lastMouse = performance.now() + 60000;
+}"""
+# the greenest of 80 points on the roads, by the land-use map: a road under trees
+JUDGE_GREEN = """() => {
+  let best = null;
+  for (const p of NEON.batam.sample(80, 11)) {
+    const green = NEON.batam.green(p[0], p[1]);
+    if (!best || green > best.green) best = { x: Math.round(p[0]), z: Math.round(p[1]), green };
+  }
+  NEON.batam.carAt(best.x, best.z, 'sedan');
+  NEON.batam.phys.clear();
+  return best;
+}"""
+
+
 def picture(page, name, turn):
     page.evaluate(AIM, turn)
     page.wait_for_timeout(700)
@@ -153,8 +206,12 @@ def main():
         page = open_batam(browser, look=True, phone=True)
         phone = page.evaluate("NEON.LOOK.read()")
         gate(1, "off with ?look=0, and on a phone", not off["on"] and not off["sky"] and not off["glass"] and not off["grain"] and not car_off["look"] and car_off["triangles"] < 1000 and not logged
+             and not off["shapes"] and not off["trees"] and not off["parapets"] and not off["awnings"]
+             and not off["shops"] and not off["doors"] and not off["sills"]
+             and not off["towers"] and off["ground_dots"] == 1 and not off["road_grain"]
              and not phone["on"] and not phone["sky"] and not phone["glass"] and not phone["grain"],
-             f"?look=0: on {off['on']}, sky light {off['sky']}, glass that mirrors {off['glass']}, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
+             f"?look=0: on {off['on']}, sky light {off['sky']}, glass that mirrors {off['glass']}, rounded shapes {off['shapes']}, trees with a crown {off['trees']}, "
+             f"parapets {off['parapets']}, awnings {off['awnings']}, shop fronts of the look {off['shops']}, house doors {off['doors']}, house windows {off['sills']}, tall walls of the look {off['towers']}, ground painted at {off['ground_dots']} dot a metre, the Tidal at the start: {car_off['triangles']} triangles in {car_off['meshes']} parts, "
              f"{logged} lines logged; a phone, nothing in the address: on {phone['on']}, sky light {phone['sky']}")
         facts["off"] = {"read": off, "car": car_off, "phone": phone}
         page.close()
@@ -163,8 +220,12 @@ def main():
         page = open_batam(browser, look=True)
         on = page.evaluate("NEON.LOOK.read()")
         dress_on = page.evaluate("NEON.batam.view.dress")
-        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and on["grain"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0,
-             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, grain in the ground {on['grain']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}")
+        gate(2, "on, nothing in the address", on["on"] and on["island"] and on["sky"] and on["glass"] and on["grain"] and not on["mirror"] and on["fronts"] == 0 and on["lights"] == 0
+             and on["shapes"] >= 4 and on["trees"] + on["parapets"] + on["awnings"] > 0 and on["shops"] == 8
+             and on["towers"] > 0 and on["ground_dots"] == 2 and on["road_grain"],
+             f"on {on['on']}, island {on['island']}, sky light {on['sky']}, glass that mirrors {on['glass']}, grain in the ground {on['grain']}, wet road {on['mirror']}, hotel fronts {on['fronts']}, extra lamps {on['lights']}, "
+             f"rounded shapes a person is made of {on['shapes']}, round the start: trees with a crown {on['trees']}, roofs with a parapet {on['parapets']}, awnings {on['awnings']}, tall walls with corners, courses or piers {on['towers']}, "
+             f"ground painted at {on['ground_dots']} dots a metre, grain in the road {on['road_grain']}")
         facts["on"] = on
 
         # ---- K3: the seven kinds
@@ -222,12 +283,47 @@ def main():
              f"set off at 12 m/s: {moved:.1f} m in 2.5 s, lean {after['lean']:.3f}; sky light at {len(hours)} hours of the day: {sum(hours)} of {len(hours)}; "
              f"how much of a pane is mirror: {mirror[12]} at noon, {mirror[18]} at six in the evening, {mirror[0]} at midnight")
 
+        # ---- pictures for the judge (hone/rubric-batam-look.md); K5 below still counts what they log
+        page.evaluate(JUDGE_FOOT)
+        page.wait_for_timeout(1800)
+        for name, turn in (("look-judge-foot.png", 2.6), ("look-judge-foot-front.png", 0.4)):
+            page.evaluate(AIM_FOOT, turn)
+            page.wait_for_timeout(900)
+            page.screenshot(path=str(SHOTS / name))
+        page.evaluate(JUDGE_RIDE)
+        page.wait_for_timeout(1500)
+        picture(page, "look-judge-bike.png", 2.45)
+        picture(page, "look-judge-bike-rear.png", -0.6)
+        facts["judge_green"] = page.evaluate(JUDGE_GREEN)
+        page.wait_for_timeout(5000)                # the squares around the new spot come in
+        picture(page, "look-judge-trees.png", 2.45)
+        picture(page, "look-judge-trees-ahead.png", 0)
+        page.evaluate("NEON.setTime(18)")
+        page.wait_for_timeout(600)
+        picture(page, "look-judge-trees-dusk.png", 0.7)
+        page.evaluate("NEON.setTime(10)")
+        facts["judge_wood"] = page.evaluate(JUDGE_WOOD)
+        page.wait_for_timeout(5000)
+        picture(page, "look-judge-wood.png", 2.45)
+        picture(page, "look-judge-wood-ahead.png", 0)
+        facts["built"] = page.evaluate("NEON.LOOK.read()")
+        print(f"pictures for the judge: on foot and on a motorbike at the start, at {facts['judge_green']} and at {facts['judge_wood']}; "
+              f"built so far: {facts['built'].get('trees', 0)} trees with a crown, {facts['built'].get('parapets', 0)} roofs with a parapet, "
+              f"{facts['built'].get('awnings', 0)} awnings, {facts['built'].get('doors', 0)} house doors, {facts['built'].get('sills', 0)} house windows, "
+              f"{facts['built'].get('shops', 0)} shop fronts on the sheet, {facts['built'].get('shapes', 0)} rounded shapes", flush=True)
         # ---- K7: lamps, round trees and palms; light after dark
         facts["dress"] = {"off": dress_off, "on": dress_on, "lamp_light": lamp_light}
         gate(7, "the street is dressed", dress_on["lamps"] > 0 and dress_on["crowns"] > 0 and dress_on["palms"] > 0
              and not any(dress_off.values()) and lamp_light[21] > 0.3 and lamp_light[12] == 0,
              f"around the start with the look on: {dress_on['lamps']} street lamps, {dress_on['crowns']} trees with a round crown, {dress_on['palms']} palms; "
              f"with ?look=0: {dress_off['lamps']}, {dress_off['crowns']}, {dress_off['palms']}; lamp light {lamp_light[12]} at noon, {lamp_light[18]} at six in the evening, {lamp_light[21]} at nine")
+
+        # ---- K8: the houses near the car are modelled, not pictures
+        built = facts["built"]
+        gate(8, "houses near the car have depth", built.get("reveals", 0) > 0 and built.get("eaves", 0) > 0 and not off.get("reveals", 0) and not off.get("eaves", 0),
+             f"with the look on: {built.get('reveals', 0)} windows that are openings, {built.get('eaves', 0)} roof slopes with eaves and courses, "
+             f"{built.get('coolers', 0)} air conditioner boxes, {built.get('canopies', 0)} concrete canopies over shop fronts; "
+             f"with ?look=0: {off.get('reveals', 0)} openings, {off.get('eaves', 0)} eaves")
 
         # ---- K5: a clean console, nothing from outside
         unique = sorted(set(page.problems))
@@ -259,7 +355,7 @@ def main():
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-look-result.json").write_text(json.dumps({"gates": rows, "facts": facts}, indent=2), encoding="utf-8")
     print(f"BATAM LOOK {passed}/{len(rows)}", flush=True)
-    return 0 if passed == 7 else 1
+    return 0 if passed == 8 else 1
 
 
 def listed(page):

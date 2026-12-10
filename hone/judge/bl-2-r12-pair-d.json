@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 is superior because the skybox features clouds that add atmospheric depth, satisfying criterion C4's requirement for 'nothing flat anywhere' better than Version 1's plain gradient sky. As the text descriptions are identical, this visual improvement in lighting and air determines the winner.",
+        "The textual descriptions in both versions are identical, and the provided images display the same rendering quality, geometry, and lighting, differing only in vehicle colors which does not impact the rubric's quality criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially identical scenes with the same buildings, roads, sky, and overall composition. The only differences are minor color variations in the vehicles (sedan, pickup, van), but the quality of rendering against all rubric criteria (vehicles, buildings, ground/roads/trees, light/air, people) appears equivalent in both versions.",
+        "The text descriptions are word-for-word identical between both versions, and the image differences are limited to minor color variations (red vs white pickup, white vs blue van) that do not meaningfully affect any of the five rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 adds clouds to the sky and lighter, more varied vehicle paint (beige sedan, red pickup, white van) that better shows the sky, improving C4 (less flat air) and marginally C1, with no visible regressions in buildings, roads, or shadows.",
+        "The two versions show identical scenes, lighting, buildings, roads and police car, differing only in the paint colours of three vehicles; the swaps trade off against each other under C1 (V1's lighter bodies give crisper glass contrast, V2's darker van/sedan marginally better suggest sky-lit paint) with no effect on C2–C5, so the difference is negligible."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

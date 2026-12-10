@@ -297,8 +297,20 @@
   seams, lamps and bumpers (seven profiles in `LOOK_CARS`), paint and glass mirror the sky, a film grade over
   the picture. On when the Batam map is opened on a computer, `?look=0` is without it, a phone does not get it.
   In the city it stays behind `?look=1`. The glass of the island's buildings (windows, shop fronts) mirrors the
-  sky by day and shows the lit rooms after dark; the ground near the camera has grain. People, the motorbike,
-  walls, roofs and the roads are as they were.
+  sky by day and shows the lit rooms after dark; the ground near the camera has grain. Run 18, round 6
+  (`4d51d3c`): trees with a trunk and a crown, walls that darken to the ground, parapets, awnings, rounded
+  people, a rounded motorbike and rider. Judged under `hone/rubric-batam-look.md` by a council of three:
+  5.5 before, 6.28 after (mean of three scorings), pass mark 8.5 not reached. Rounds 7 and 8 (authored shop
+  fronts, tall walls, finer ground) passed their checks but did not move the score and sit on
+  `try/batam-look-r8`. The roads are as they were. Run 20, round 10 (`a68fadf`): houses near the player are
+  modelled (windows that are openings with the pane set back and a sill, eaves, roof courses, a roof over the
+  door, air conditioner boxes, concrete canopies over shop fronts), with the walls, shop fronts and ground of
+  round 8 and the person and rider of round 9. Judged 7.10 (mean of three scorings), pair won 6-0-9, kept.
+  Round 11 (kerb stones, trees with limbs, painted bands) tied 15 of 15 with it and sits on
+  `try/batam-look-r11`. Round 12 (those, with clouds round the horizon, seats behind car glass and curtains
+  in house windows) scored 6.97 and tied 15 of 15; it sits on `try/batam-look-r12`. Pass mark 8.5 not reached.
+  Under a second rubric version with closer views (BL2, `hone/rubric-batam-look-2.md`) round 10 scores 6.63
+  and round 12 scores 6.11; round 12 is not kept there either.
 - Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
   (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
   a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the screenshots show indistinguishable graphical fidelity, lighting, and modeling quality across both versions, with only minor state differences (car color, HUD values) that do not impact the rubric criteria.",
+        "Version 2 displays emissive lighting in building windows during dusk scenes, aligning better with rubric criterion C2 for lit rooms and C4 for lighting, whereas Version 1 shows dark windows in identical views."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical and the images show negligible differences (only minor variations in clock times and speed readings). Both versions display the same level of visual quality across all rubric criteria—simple boxy vehicles, buildings with lit glass at night, roads with markings, basic trees, and distinct lighting for different hours of the day.",
+        "Both versions show essentially identical visual quality and identical text descriptions. The only differences are minor dynamic game values (clock times and speeds), with no meaningful distinction in vehicles, buildings, ground/roads/trees, light/air, or people quality against the rubric."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two sheets are near-identical in vehicles, buildings, ground and hour-by-hour light; Version 2's added lamp posts and finer lit window grid are offset by a flat magenta artifact on the noon road and a duller car paint in the housing street. No rubric criterion moves a full step between them, so the difference is negligible.",
+        "Sheets are near-identical; only a car colour swap and a tiny roadside object differ, negligible against the rubric."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

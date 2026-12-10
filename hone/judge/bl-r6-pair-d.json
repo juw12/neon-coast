@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions for both versions are identical, and the screenshots demonstrate the same graphical fidelity, lighting, and geometry, differing only in vehicle paint colors which does not affect the quality rubric.",
+        "The text descriptions for both versions are identical, and the provided images show the same environmental assets, lighting, and vehicle geometry with only minor color variations on the cars. As the rubric evaluates visual fidelity and quality (vehicle detail, building depth, ground texture, lighting), and these elements are unchanged between the two versions, there is no qualitative difference to distinguish a winner."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially identical quality across all rubric categories—boxy vehicles with minimal detail, flat-colored buildings with repeating windows, basic road surfaces, and similar lighting. The only differences are paint colors on the vehicles and slightly different clock times, which are negligible.",
+        "Both versions show essentially the same quality of graphics—boxy vehicles with minimal shaping, flat-colored buildings with repeating windows, and basic road surfaces. The only differences are minor color variations on the vehicles (sedan, pickup, van), which do not meaningfully affect any rubric criterion."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The two sheets are near-identical in buildings, roads, lighting and vehicle modelling (paint swaps roughly cancel: V1's glossier red sedan vs V2's glossier blue van), but Version 2's tree reads as a trunk with a rounded, shaded crown where Version 1 shows a simple low-poly cone, and Version 2 alone shows pedestrians in the scene — a genuine gain on C3 and C5 that outweighs V1's slight edge in sedan paint.",
+        "The two sheets are near-identical (same buildings, road, markings, sky and car models, differing only in paint colours), but in the woodland view VERSION 1's tree has a trunk and a crowned head with light and shade while VERSION 2's is a bare green cone, which is a direct C3 anchor drop (7-level vs 4-level trees). That single weighted difference on C3 (w=0.25) tips a otherwise negligible gap to VERSION 1."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

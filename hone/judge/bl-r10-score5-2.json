@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "shaped body, round wheels with tyres and rims, glass, lamps",
+        "C2": "glass reads as glass by day and as lit rooms at night",
+        "C3": "road reads as tarmac with crisp markings and an edge",
+        "C4": "morning, noon, dusk and night each have their own light and colour",
+        "C5": "a person has a rounded head, a body, arms and legs in human proportions and clothes that read"
+      },
+      "fixes": [
+        "Replace low-poly tree crowns with higher-fidelity foliage to stop them reading as simple cones or blobs (C3).",
+        "Add unique architectural details to the housing street (doors, porches, varied windows) so neighbours are not identical (C2).",
+        "Model visible interiors for the cars and refine the rider's hands/grip on the motorbike to reduce primitive appearance (C1)."
+      ],
+      "total": 7.0,
+      "seconds": 16.5
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 6.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Cars have shaped bodies, round wheels with tyres and rims, glass, and paint reflecting the sky; motorbike has shaped body and a rider in green shirt holding handlebars. Matches the 7 anchor but lacks interiors and the rider pose is stiff.",
+        "C2": "Glass reads as glass by day and lit rooms at night (Sheet C pic 3), shop fronts have signs ('LAUNDRY'), walls have some shade. But buildings remain boxy and neighbors look similar, falling short of 'no two neighbours alike'.",
+        "C3": "Road has tarmac with white lane markings, grass has a surface, trees have trunks and crowns. But trees look like simple green cones/spheres, no kerbs or verges modeled, no wet patches.",
+        "C4": "Noon, dusk, and night each have distinct light and colour (Sheet C); shadows hold cars to ground; car headlamps glow at night; distance fades somewhat. Matches the 7 anchor but not quite 'every hour is a postcard'.",
+        "C5": "Player has rounded head, body, arms, legs in human proportions with pink shirt and dark pants; rider has green shirt. Clothes read. Matches 7 anchor but lacks hands, faces, or convincing walk."
+      },
+      "fixes": [
+        "Add authored detail and variety to buildings: signs, awnings, doors, varied facades so no two neighbors look alike (C2)",
+        "Model kerbs and verges, improve tree foliage with more light/dark variation in the crown, add wet patches that mirror (C3)",
+        "Add visible car interiors and improve motorbike rider pose so the rider sits like a person rather than a stiff figure (C1)"
+      ],
+      "total": 6.5,
+      "seconds": 13.4
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.5,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police and bike each read as their kind; windows opaque, no interiors, rider's arms stiff tubes.",
+        "C2": "Shopfronts have signs and awnings, night rooms glow; office walls stay repeating-window boxes, no depth behind glass.",
+        "C3": "Crisp markings, kerb edge, trunked two-tone crowns; grass reads as speckle noise, foliage simple blobs, no modelled verges.",
+        "C4": "Noon, dusk, night clearly graded with contact shadows and headlight pool; plaza stays flat, streetlamps never glow.",
+        "C5": "Rounded capped head, striped jacket, human proportions; no face or hands, arms read as straight tubes."
+      },
+      "fixes": [
+        "Show depth behind glass: modelled car interiors (seats, wheel, dash) and furnished lit rooms visible through shopfront windows day and night.",
+        "Rebuild trees and ground edges: clumped varied foliage, modelled kerbs and verges, calmer grass texture with mown variation.",
+        "Pose riders and people naturally: bent arms to handlebars, shaped hands, simple faces, weight in the stance."
+      ],
+      "total": 7.1,
+      "seconds": 320.8
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.0,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 0.0,
+    "C2": 1.0,
+    "C3": 1.0,
+    "C4": 0.5,
+    "C5": 0.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    6.5,
+    7.1
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace low-poly tree crowns with higher-fidelity foliage to stop them reading as simple cones or blobs (C3)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add unique architectural details to the housing street (doors, porches, varied windows) so neighbours are not identical (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model visible interiors for the cars and refine the rider's hands/grip on the motorbike to reduce primitive appearance (C1)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add authored detail and variety to buildings: signs, awnings, doors, varied facades so no two neighbors look alike (C2)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Model kerbs and verges, improve tree foliage with more light/dark variation in the crown, add wet patches that mirror (C3)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add visible car interiors and improve motorbike rider pose so the rider sits like a person rather than a stiff figure (C1)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Show depth behind glass: modelled car interiors (seats, wheel, dash) and furnished lit rooms visible through shopfront windows day and night."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rebuild trees and ground edges: clumped varied foliage, modelled kerbs and verges, calmer grass texture with mown variation."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Pose riders and people naturally: bent arms to handlebars, shaped hands, simple faces, weight in the stance."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

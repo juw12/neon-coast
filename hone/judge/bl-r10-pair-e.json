@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 demonstrates superior visual fidelity with detailed shop interiors visible through glass and improved vehicle material reflections, aligning with higher rubric criteria for buildings and light compared to Version 1's flat textures and primitive geometry.",
+        "Version 1 exhibits higher visual fidelity with more detailed character models featuring unified torsos and clothing textures, whereas Version 2 relies on disjointed primitive cylinders. Additionally, Version 1's vehicles and background buildings show better shaping and material definition, aligning more closely with the rubric's criteria for authored assets."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show similarly primitive/blocky vehicles and people with comparable quality across the visible criteria. The minor differences (Version 1's standing figure has slightly more defined arms, different clothing/vehicle colors) are negligible and do not meaningfully distinguish overall quality against the rubric.",
+        "Both versions show comparable vehicle shapes, ground/road quality, and lighting in these Sheet A views. Version 2 shows slightly more defined arms on the standing person and a helmet on the rider, but this C5 difference is small given its 0.10 weight, and the other rubric categories appear essentially equal."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The two versions are near-identical on vehicles, people, road and light, but Version 2's buildings show framed windows with depth behind the glass and coloured shop-front/awning panels, while Version 1's are flat beige boxes with repeating dark window strips — a clear step up on C2, the heaviest-weighted criterion.",
+        "On the visible sheet, Version 1's person reads more human (sleeved arms hanging naturally, a hint of face) while Version 2's arms are bare capsules held stiffly away from the body, and Version 1's background shows a glass shop front with depth behind it whereas Version 2's building reads as flat siding with a dark rectangle. Vehicles, road markings and daylight shadows are otherwise comparable, so Version 1 edges C2 and C5."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 2,
+    "tie": 1
+  },
+  "quorum": 3,
+  "b_wins": true,
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,151 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "shaped body, round wheels with tyres and rims, glass, lamps",
+        "C2": "glass reads as glass by day and as lit rooms at night",
+        "C3": "trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour",
+        "C5": "a person has a rounded head, a body, arms and legs in human proportions"
+      },
+      "fixes": [
+        "Author building fronts with signs, awnings, and unique geometry to move beyond generic boxes (C2).",
+        "Model kerbs and verges and upgrade foliage to look less like simple primitives (C3).",
+        "Add interiors to vehicles and refine rider posture to remove the 'primitive' look (C1)."
+      ],
+      "total": 7.0,
+      "seconds": 19.4
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 3.0,
+        "C3": 3.0,
+        "C4": 5.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Cars are recognizable as sedan/pickup/van/police (light bar visible) and motorbike reads as a scooter, but wheels lack visible tyres/rims, no glass reflection, no lamps, no paint showing sky — 'flat panels, no visible wheel detail'",
+        "C2": "Buildings are flat-coloured boxes with repeating window pictures; night windows glow yellow but no signs, awnings, doors, or depth behind glass; walls lack light/shade down their height — 'boxes in one flat colour with a repeating window picture'",
+        "C3": "Road is flat grey with some white lane markings visible; grass is a flat green smear with no clean border; trees are simple cone/sphere shapes on a stick — 'a smeared ground picture, a flat grey road, trees that are two cones'",
+        "C4": "Noon/dusk/night each show distinct sky colour and ambient light; car headlights cast a yellow pool on the road at night; some windows glow; shadows hold vehicles to ground — but distance fade is weak and frames are not 'postcard' quality",
+        "C5": "Player has a rounded head, torso, arms and legs in roughly human proportions, wearing a pink shirt and dark trousers; rider wears a helmet on the bike — but no hands, no face, no convincing walk"
+      },
+      "fixes": [
+        "Give vehicles proper round wheels with tyres and rims, glass that reflects the sky, visible lamps, and paint that picks up the sky colour (C1)",
+        "Author the building fronts: add signs, awnings, doors, depth behind the glass, and give walls light/shade down their height and at the ground line (C2)",
+        "Replace the flat green ground with a grass surface that has a clean border to the road, give the tarmac a real surface with crisp markings and a kerb/verge, and model trees with a trunk and a crown that has light and dark in it (C3)"
+      ],
+      "total": 3.7,
+      "seconds": 17.5
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.5,
+        "C2": 5.5,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup with open bed, van and police light bar each read at a glance; wheels show tyre and rim, dark glass and red lamps, and the rider sits the bike like a person - but bodies are slab-sided boxes with no interiors, so primitives still read.",
+        "C2": "Night sheet shows windows lit room-by-room and the tower has framed glass, but by day the housing fronts are flat boxes with dark rectangle windows and a flat orange shopfront band; no depth behind any glass, no doors, signs or awnings.",
+        "C3": "Road has crisp white dashes and a pale edge, grass and the paved start area each have a surface with a readable border; but tree crowns are flat green blobs on bare trunks with little light-and-dark, and the road mottling smears in the housing street.",
+        "C4": "Noon, dusk and night each get their own sky and grade, shadows sit under car and bike, distant blocks fade into haze, and night shows a headlight pool - but the noon frame is flat and even, and no lamp glow spills onto the ground.",
+        "C5": "Player has a rounded capped head, striped shirt and trousers, arms and legs in human proportion; but the face is blank under the cap and the hands are simple mittens."
+      },
+      "fixes": [
+        "Buildings carry the top weight and lowest score: make day glass read as glass (recessed panes, frames, sky reflection) and give shopfronts and roofs real depth - doors, awnings, signs - so neighbouring fronts stop reading as one box recipe.",
+        "Trees and ground: build crowns from light-and-dark foliage clusters with irregular silhouettes instead of flat green blobs, and model kerbs and verges rather than a painted pale edge; calm the blotchy road texture.",
+        "De-primitive the vehicles: wheel arches, detailed rims and seats or steering wheels visible through the glass, especially on the van and sedan, so nothing in sheet D reads as a bare box."
+      ],
+      "total": 6.48,
+      "seconds": 128.0
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.38,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 5.5,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 3.5,
+    "C2": 4.0,
+    "C3": 4.0,
+    "C4": 2.0,
+    "C5": 3.0
+  },
+  "split_criteria": [
+    "C1",
+    "C2",
+    "C3",
+    "C5"
+  ],
+  "judge_total_range": [
+    3.7,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Author building fronts with signs, awnings, and unique geometry to move beyond generic boxes (C2)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model kerbs and verges and upgrade foliage to look less like simple primitives (C3)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add interiors to vehicles and refine rider posture to remove the 'primitive' look (C1)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Give vehicles proper round wheels with tyres and rims, glass that reflects the sky, visible lamps, and paint that picks up the sky colour (C1)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Author the building fronts: add signs, awnings, doors, depth behind the glass, and give walls light/shade down their height and at the ground line (C2)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the flat green ground with a grass surface that has a clean border to the road, give the tarmac a real surface with crisp markings and a kerb/verge, and model trees with a trunk and a crown that has light and dark in it (C3)"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Buildings carry the top weight and lowest score: make day glass read as glass (recessed panes, frames, sky reflection) and give shopfronts and roofs real depth - doors, awnings, signs - so neighbouring fronts stop reading as one box recipe."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Trees and ground: build crowns from light-and-dark foliage clusters with irregular silhouettes instead of flat green blobs, and model kerbs and verges rather than a painted pale edge; calm the blotchy road texture."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "De-primitive the vehicles: wheel arches, detailed rims and seats or steering wheels visible through the glass, especially on the van and sedan, so nothing in sheet D reads as a bare box."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 features buildings with authored shop fronts and signage, while Version 1 has plain walls, resulting in a higher score for C2 (Buildings).",
+        "Both versions demonstrate identical visual fidelity in vehicles, buildings, ground, lighting, and people, with the only differences being cosmetic color changes that do not impact the rubric scores."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same quality across all rubric criteria: boxy vehicles with minimal detail, flat-colored buildings with repeating windows, basic ground and simple cone trees, flat daytime lighting, and simple boxy people. The only differences are minor color variations (teal vs white car, red vs orange motorbike) that do not meaningfully affect any rubric category.",
+        "Both versions show essentially the same quality across all rubric criteria: boxy vehicles without detailed wheels/glass/lamps, flat buildings with repeating windows, smeared ground with cone trees, uniform flat lighting, and simple boxy people. The only visible differences are minor color changes on the car (white vs teal) and clock times, which do not meaningfully affect any rubric category."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The scenes are near-identical in vehicles, ground and light, but Version 2's buildings have authored shop fronts with signs and coloured signboards (COFFEE, MINIMART, strip signage) plus clearer pedestrians on the pavements, scoring higher on the heaviest criterion (C2) with a small edge in C5, while Version 1's fronts are plain banded facades.",
+        "The two sheets are essentially the same sixteen views with only palette swaps (white vs teal car, yellow vs red ridden bike); both sit at the same rubric tier on every criterion — low-poly vehicles that read as their kinds, shop fronts with signs, marked tarmac, trunk-and-crown trees, gradient sky with shadows, and simple but proportioned people — with no fidelity gap that reaches the next anchor. The minor colour inconsistencies (e.g. the ridden bike not matching the parked one) appear in some form in both and are not anchored in the rubric."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

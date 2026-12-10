@@ -10,18 +10,19 @@ const HAIRS = ['#1b1b1b', '#5a3a1e', '#c9a24b', '#8a8a8a', '#7a2b1b'];
 
 function buildPerson(shirt, pants, skin, hair, jacket) {
   const group = new T.Group();
-  const part = (w, h, d, hex, x, y, z, parent) => {
-    const mesh = new T.Mesh(boxGeo, mat(hex));
+  const round = LOOK.on;          // the look: every part of a person is a rounded shape, not a box
+  const part = (w, h, d, hex, x, y, z, parent, shape) => {
+    const mesh = new T.Mesh(round && shape ? lookShape(shape) : boxGeo, mat(hex));
     mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     (parent || group).add(mesh);
     return mesh;
   };
-  const limb = (x, y, w, h, hex, parent) => {
+  const limb = (x, y, w, h, hex, parent, shape) => {
     const pivot = new T.Group();
     pivot.position.set(x, y, 0);
-    part(w, h, w + 0.02, hex, 0, -h / 2, 0, pivot);
+    part(w, h, w + (shape ? 0.01 : 0.02), hex, 0, -h / 2, 0, pivot, shape || 'limb');
     (parent || group).add(pivot);
     return pivot;
   };
@@ -30,23 +31,64 @@ function buildPerson(shirt, pants, skin, hair, jacket) {
   const body = new T.Group();
   body.position.y = HIP;
   group.add(body);
-  part(0.5, 0.62, 0.28, shirt, 0, 1.13 - HIP, 0, body);
-  part(0.56, 0.16, 0.3, shirt, 0, 1.38 - HIP, 0, body);       // shoulders
-  part(0.51, 0.07, 0.29, '#15151a', 0, 0.85, 0);             // belt
-  part(0.14, 0.08, 0.14, skin, 0, 1.47 - HIP, 0, body);       // neck
-  part(0.3, 0.3, 0.3, skin, 0, 1.63 - HIP, 0, body);
-  part(0.32, 0.1, 0.32, hair, 0, 1.81 - HIP, 0, body);
-  part(0.32, 0.2, 0.08, hair, 0, 1.7 - HIP, -0.13, body);
-  for (const side of [-0.075, 0.075]) part(0.05, 0.04, 0.02, '#15151a', side, 1.66 - HIP, 0.151, body);   // eyes
-  if (jacket) {
+  // The look's person is drawn to a person's measure: seven heads tall, the arms at the sides of the chest,
+  // hands, a face. The clothes decide the build and the hair, so the same person is the same on every visit.
+  let seed = 0;
+  for (const ch of shirt + pants + hair) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+  const build = round ? 0.94 + (seed % 7) * 0.02 : 1;
+  const SHOULDERS = 0.43 * build;
+  if (round) {
+    part(SHOULDERS, 0.66, 0.235 * build, shirt, 0, 1.15 - HIP, 0, body, 'body');     // hips to the neck, in one piece
+    part(0.355 * build, 0.05, 0.215 * build, '#15151a', 0, 0.86, 0, null, 'tube');   // belt
+    part(0.36 * build, 0.26, 0.225 * build, pants, 0, 0.8, 0, null, 'ball');         // hips
+    part(0.105, 0.14, 0.11, skin, 0, 1.5 - HIP, -0.005, body, 'tube');               // neck
+    part(0.205, 0.26, 0.23, skin, 0, 1.655 - HIP, 0.005, body, 'head');
+    part(0.225, 0.275, 0.25, hair, 0, 1.675 - HIP, -0.008, body, 'cap').rotation.x = -0.38;   // hair, down the back of the head
+    if (!jacket && seed % 3 === 0) part(0.215, 0.27, 0.1, hair, 0, 1.555 - HIP, -0.085, body, 'ball');   // long hair, to the shoulders
+    for (const side of [-0.045, 0.045]) part(0.032, 0.022, 0.02, '#15151a', side, 1.67 - HIP, 0.103, body, 'ball');   // eyes
+    for (const side of [-0.1, 0.1]) part(0.03, 0.06, 0.04, skin, side, 1.65 - HIP, 0, body, 'ball');                  // ears
+    part(0.035, 0.055, 0.045, skin, 0, 1.635 - HIP, 0.118, body, 'ball');            // nose
+    part(0.06, 0.014, 0.02, '#8a4a42', 0, 1.585 - HIP, 0.088, body, 'ball');         // mouth
+  } else {
+    part(0.5, 0.62, 0.28, shirt, 0, 1.13 - HIP, 0, body);
+    part(0.56, 0.16, 0.3, shirt, 0, 1.38 - HIP, 0, body);       // shoulders
+    part(0.51, 0.07, 0.29, '#15151a', 0, 0.85, 0);             // belt
+    part(0.14, 0.08, 0.14, skin, 0, 1.47 - HIP, 0, body);       // neck
+    part(0.3, 0.3, 0.3, skin, 0, 1.63 - HIP, 0, body);
+    part(0.32, 0.1, 0.32, hair, 0, 1.81 - HIP, 0, body);
+    part(0.32, 0.2, 0.08, hair, 0, 1.7 - HIP, -0.13, body);
+    for (const side of [-0.075, 0.075]) part(0.05, 0.04, 0.02, '#15151a', side, 1.66 - HIP, 0.151, body);   // eyes
+  }
+  if (jacket && round) {
+    // an open jacket over a light shirt: the shirt is the same chest, narrower and a finger further forward
+    part(0.22, 0.66, 0.235 * build, jacket, 0, 1.15 - HIP, 0.01, body, 'body');
+    part(0.24, 0.22, 0.265, '#20242e', 0, 1.715 - HIP, 0, body, 'cap');           // cap
+    part(0.17, 0.02, 0.13, '#20242e', 0, 1.705 - HIP, 0.17, body);                // its peak
+  } else if (jacket) {
     part(0.16, 0.5, 0.02, jacket, 0, 1.14 - HIP, 0.141, body);   // open jacket over a light shirt
     part(0.34, 0.06, 0.34, '#20242e', 0, 1.87 - HIP, 0.02, body);   // cap
     part(0.26, 0.03, 0.14, '#20242e', 0, 1.85 - HIP, 0.22, body);
   }
-  const legs = [limb(-0.13, 0.82, 0.2, 0.82, pants), limb(0.13, 0.82, 0.2, 0.82, pants)];
-  const arms = [limb(-0.35, 1.44 - HIP, 0.14, 0.6, skin, body), limb(0.35, 1.44 - HIP, 0.14, 0.6, skin, body)];
-  for (const leg of legs) part(0.22, 0.1, 0.34, '#1a1a1e', 0, -0.77, 0.05, leg);       // shoes
-  for (const arm of arms) part(0.17, 0.26, 0.19, shirt, 0, -0.12, 0, arm);            // sleeves
+  const legAt = 0.097 * build;
+  const armAt = SHOULDERS / 2 - 0.005;        // the arm starts in the shoulder, not beside it
+  const legs = round
+    ? [limb(-legAt, 0.86, 0.17 * build, 0.8, pants, null, 'leg'), limb(legAt, 0.86, 0.17 * build, 0.8, pants, null, 'leg')]
+    : [limb(-0.13, 0.82, 0.2, 0.82, pants), limb(0.13, 0.82, 0.2, 0.82, pants)];
+  const arms = round
+    ? [limb(-armAt, 1.4 - HIP, 0.095, 0.6, skin, body, 'arm'), limb(armAt, 1.4 - HIP, 0.095, 0.6, skin, body, 'arm')]
+    : [limb(-0.35, 1.44 - HIP, 0.14, 0.6, skin, body), limb(0.35, 1.44 - HIP, 0.14, 0.6, skin, body)];
+  if (round) {
+    for (const leg of legs) part(0.105, 0.09, 0.27, '#1a1a1e', 0, -0.815, 0.05, leg, 'ball');   // shoes
+    for (const arm of arms) {
+      // a short sleeve, or the whole arm of a jacket
+      if (jacket) part(0.125, 0.57, 0.135, shirt, 0, -0.28, 0, arm, 'arm');
+      else part(0.125, 0.29, 0.135, shirt, 0, -0.14, 0, arm, 'arm');
+      part(0.07, 0.15, 0.09, skin, 0, -0.655, 0.005, arm, 'ball');       // hands
+    }
+  } else {
+    for (const leg of legs) part(0.22, 0.1, 0.34, '#1a1a1e', 0, -0.77, 0.05, leg);       // shoes
+    for (const arm of arms) part(0.17, 0.26, 0.19, shirt, 0, -0.12, 0, arm);            // sleeves
+  }
   group.userData.legs = legs;
   group.userData.arms = arms;
   group.userData.body = body;

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The textual descriptions for both versions are identical, and the visual differences are negligible (minor background tree asset swaps) without improving the overall graphical fidelity or rubric compliance.",
+        "The text descriptions for both versions are identical, and the screenshots show no discernible difference in graphical quality, asset fidelity, or lighting, with only minor in-game clock variations indicating they are captures of the same build state."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show comparable quality across all rubric criteria: boxy vehicles with simple shapes, flat-colored buildings with repeating windows, basic cone trees on flat ground, and simple boxy people figures. The only visible differences are minor color variations (motorbike and rider clothing), which do not meaningfully affect scoring against any criterion.",
+        "The text descriptions are identical between the two versions, and the images shown (Sheet A) are nearly indistinguishable in quality. Both versions show vehicles as simple boxes, buildings as flat boxes with repeating windows, simple cone trees, and box-like people. The only visible differences are minor clock time variations and possibly a distant figure in V2's picture 2, which are negligible against the rubric criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Sheets are near-identical; V2 only adds palm trees and a white bike. No rubric criterion moves a band.",
+        "The two sheets are near-identical renders against every rubric criterion: same shaped cars with glass and lamps, same buildings, roads, grass and lighting, and the same player model. The only differences are cosmetic — bike/helmet colours, a slightly closer pedestrian, and a marginally different tree crown — none of which moves any criterion's score."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

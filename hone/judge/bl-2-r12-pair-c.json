@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates superior adherence to the 'Light and air' criterion with visible cloud details and sky depth compared to Version 1's flat gradients, and its vehicle materials show better specular definition.",
+        "The text descriptions for both versions are identical, and the provided images show negligible differences in visual quality (primarily vehicle color and minor HUD variations) that do not clearly favor one version over the other against the rubric criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are virtually identical, and the visible images (Sheet C views) show the same scene quality with only a trivial difference in sedan color (dark blue vs. red/maroon). Against the five rubric criteria—vehicles, buildings, ground/roads/trees, light/air, and people—both versions demonstrate comparable quality with no meaningful advantage to either.",
+        "Both versions have identical text descriptions and the images show essentially the same scenes (Sheet C views) with only cosmetic differences (car color, clock times differing by 1-2 minutes). The rendering quality against the rubric criteria (vehicles, buildings, ground/roads/trees, light/air, people) is equivalent between the two versions."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two write-ups are word-for-word identical, and the screenshots show the same scenes with the same buildings, lighting, roads and shadows, differing only in the sedan's paint colour (blue in V1, red in V2), which the rubric neither rewards nor penalises. No criterion (C1–C5) shows a discernible quality difference between the versions.",
+        "The two versions are essentially the same renders: identical buildings, shop fronts, road, grass, trees, and per-hour lighting, with only cosmetic differences (sedan paint colour, size of the pink guidance arrow) that do not shift any criterion. Both read at the same level on vehicles, buildings, ground, and light, so the difference is negligible."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

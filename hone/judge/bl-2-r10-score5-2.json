@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "reads at a glance as its kind: a shaped body, round wheels with tyres and rims",
+        "C2": "glass reads as glass by day and as lit rooms at night",
+        "C3": "road reads as tarmac with crisp markings and an edge",
+        "C4": "morning, noon, dusk and night each have their own light and colour",
+        "C5": "person has a rounded head, a body, arms and legs in human proportions"
+      },
+      "fixes": [
+        "Upgrade character models to include facial features and hands to meet the 'shipped game' standard for C5.",
+        "Add unique geometry and details (porches, varied windows) to the housing street to avoid repetition and satisfy C2's 'no two neighbours alike' anchor.",
+        "Model distinct kerbs and verges where the road meets the grass to improve ground definition for C3."
+      ],
+      "total": 7.0,
+      "seconds": 29.7
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 6.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Sedan and van have shaped bodies, round wheels with rims, glass, lamps and paint that catches highlights (F1, G4). Motorbike reads as its kind. But interiors are not visible, the rider on the motorbike sits stiffly with no convincing posture, and the vehicles still read as primitive low-poly models.",
+        "C2": "Glass reads as glass — dark by day, lit at night (G3 shows warm window glow). Signs are present ('LAUNDRY', 'MINI MART', 'COFFEE' visible in C and G1). Shop fronts show some depth with items behind glass. However walls remain largely flat single-tone blocks with minimal light/shade down their height (B1, B2, G2).",
+        "C3": "Road has crisp white lane markings, crosswalks and a visible edge against the grass (F3, F4). Grass has a green surface. But trees are clearly primitive blobs/cones with no trunk-and-crown structure and no light/dark modelling inside the crown (visible in A, C, G3).",
+        "C4": "Sheet C clearly distinguishes noon (bright, blue sky), dusk (orange/pink sky, warm light on buildings) and night (dark sky, lit windows, headlamp glow on road). Shadows hold vehicles to the ground. But the grade across the frame is uneven — some areas stay flat, and the night glow does not spill convincingly.",
+        "C5": "Player and rider have a rounded head, torso, arms and legs in roughly human proportions, with clothes that read (pink shirt, dark trousers; green jacket on rider) — visible in E1–E4. But faces are blank, hands are absent, and the rider's posture on the motorbike is stiff and unconvincing."
+      },
+      "fixes": [
+        "Replace the primitive cone/blob trees with modelled trunks and crowns that have internal light-and-dark variation, so foliage reads as foliage rather than a green shape.",
+        "Add visible vehicle interiors (seats, dashboard, steering wheel) and rework the motorbike rider so the figure sits like a person with bent arms and a relaxed posture.",
+        "Give building walls proper light-and-shade gradient down their height and where they meet the ground, and add authored front details (awnings, varied doors, signage depth) so neighbours stop looking like the same flat box repeated."
+      ],
+      "total": 5.65,
+      "seconds": 21.1
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police and scooter each read at a glance as their kind with round tyres, rims, dark glass and lamps (D1-D4, G4); but no interiors, the scooter's mirrors are bare sticks, and F1 shows dashed artifact lines tracing the sedan's panel edges",
+        "C2": "Night shopfronts read as lit rooms with signs (MINI MART, COFFEE, LAUNDRY) and shelf depth behind glass (G3), walls shade down their height; but day windows in F2 are flat brown panels with no glass read, and roofs are plain slabs",
+        "C3": "Road reads as tarmac with crisp dashed markings and an edge line (F3, F4) and grass has a mottled surface with clean borders; but trees are single-blob crowns on stick trunks and the kerb/verge is a painted pale strip, not modelled geometry",
+        "C4": "Noon, dusk and night are each graded differently (C1-C3): orange-pink dusk sky, night with lit windows and a headlight pool on tarmac, car shadows hold to the ground and distance fades at the horizon (F4); but no streetlamp glow spills at night and night grass/road go flat dark",
+        "C5": "Person has a rounded capped head, striped shirt, jeans and human proportions (E1-E2), and the rider sits reaching the handlebars (E3-E4); but hands are mitts, the face is blank, and arms are straight tubes"
+      },
+      "fixes": [
+        "Make daytime glass read as glass in C2 (w=0.25): environment reflection or tint plus visible depth behind house and shop windows - F2's windows are currently flat brown panels, the biggest gap on the heaviest criterion",
+        "Upgrade C3 trees and road edges (w=0.25): modelled kerbs and verges instead of a painted strip, and trees with layered two-tone crowns instead of single blobs - most visible in B3-B4 woodland and G3's night tree",
+        "Push C1 vehicles past the 7 anchor (w=0.20): add simple interiors visible through the glass, remove the dashed panel-line artifacts on the sedan bonnet (F1), and give the scooter real mirrors/handlebar detail"
+      ],
+      "total": 6.75,
+      "seconds": 155.3
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.75,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 1.0,
+    "C2": 1.0,
+    "C3": 2.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    5.65,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Upgrade character models to include facial features and hands to meet the 'shipped game' standard for C5."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add unique geometry and details (porches, varied windows) to the housing street to avoid repetition and satisfy C2's 'no two neighbours alike' anchor."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model distinct kerbs and verges where the road meets the grass to improve ground definition for C3."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the primitive cone/blob trees with modelled trunks and crowns that have internal light-and-dark variation, so foliage reads as foliage rather than a green shape."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add visible vehicle interiors (seats, dashboard, steering wheel) and rework the motorbike rider so the figure sits like a person with bent arms and a relaxed posture."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Give building walls proper light-and-shade gradient down their height and where they meet the ground, and add authored front details (awnings, varied doors, signage depth) so neighbours stop looking like the same flat box repeated."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Make daytime glass read as glass in C2 (w=0.25): environment reflection or tint plus visible depth behind house and shop windows - F2's windows are currently flat brown panels, the biggest gap on the heaviest criterion"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Upgrade C3 trees and road edges (w=0.25): modelled kerbs and verges instead of a painted strip, and trees with layered two-tone crowns instead of single blobs - most visible in B3-B4 woodland and G3's night tree"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Push C1 vehicles past the 7 anchor (w=0.20): add simple interiors visible through the glass, remove the dashed panel-line artifacts on the sedan bonnet (F1), and give the scooter real mirrors/handlebar detail"
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "B"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions for both versions are identical, and the provided screenshots demonstrate identical graphical fidelity, lighting, and asset quality, differing only in vehicle color which does not impact the rubric scores.",
+        "Version 1 displays higher asset fidelity, particularly in the foliage which avoids the primitive single-cone shapes visible in Version 2, and vehicle textures that show better material definition and lighting response."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions have identical text descriptions and the images show negligible differences (slight car color variations, minor clock/speed differences). Against the rubric criteria—vehicles, buildings, ground/roads/trees, light and air, and people—both versions appear at essentially the same quality level, with no meaningful distinction in any category.",
+        "Both versions show essentially identical scenes with the same rendering quality across all rubric criteria. The only differences are minor cosmetic variations (car colors, clock times by 1-2 minutes, speeds by 1 km/h) that do not meaningfully affect the evaluation of vehicles, buildings, ground/roads/trees, light/air, or people."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "The two versions are near-identical in buildings, road, light and cars, but VERSION 2's trees have trunks and rounded crowns with light and shade while VERSION 1 still uses diamond/cone trees, moving C3 toward the 7 anchor; VERSION 2 also shows a pedestrian on the road, giving slight C5 evidence where VERSION 1 shows none.",
+        "The two versions are near-identical in buildings, roads, lighting and car models, but Version 1's trees have rounded, two-toned crowns (the C3 '7' anchor) while Version 2's render as flat diamond/two-cone shapes (the C3 '4' anchor) on the heaviest-weighted criterion, and only Version 1 shows a person with readable clothes."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

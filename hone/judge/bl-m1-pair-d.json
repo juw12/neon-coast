@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The visual fidelity, lighting, geometry, and texture quality are identical between the two versions; the only observable difference is the color variation of the vehicles, which does not impact the rubric's quality criteria.",
+        "The text descriptions for both versions are identical, and the provided images show the same scene geometry, lighting, and environmental assets with only minor vehicle color variations that do not affect the rubric criteria for model fidelity or visual quality."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical and the images show the same scene with only minor differences in vehicle paint colors (VERSION 1 has more color variety with cream/white/blue/white, VERSION 2 has darker tones). The buildings, roads, lighting, and overall rendering quality are essentially the same in both versions, making the difference negligible against the rubric criteria.",
+        "Both versions show similarly primitive boxy vehicles with minimal detail, flat buildings with repeating window patterns, and basic road/ground rendering. The differences in vehicle colors and minor shape variations are negligible against the rubric's criteria, with both falling in the lower scoring range across C1-C4."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Only vehicle paint colours differ (beige/white/blue vs navy/navy/white); buildings, road, light identical; neither paint clearly reads better.",
+        "Same scenes, geometry, buildings and light; only vehicle paint colours differ, scoring equivalently on C1's paint-that-shows-the-sky."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}
