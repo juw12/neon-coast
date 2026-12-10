@@ -1,0 +1,151 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "every car and the motorbike reads at a glance as its kind: a shaped body, round wheels with tyres and rims, glass, lamps",
+        "C2": "glass reads as glass by day and as lit rooms at night, walls have light and shade down their height",
+        "C3": "the road reads as tarmac with crisp markings and an edge, grass and paving each have a surface and a clean border, trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour, shadows hold the things to the ground, lamps glow at night",
+        "C5": "a person has a rounded head, a body, arms and legs in human proportions and clothes that read"
+      },
+      "fixes": [
+        "Add unique authored details to building fronts (signs, awnings, doors) and vary housing models so no two neighbours look alike.",
+        "Upgrade tree assets from low-poly blobs to detailed foliage and model kerbs and verges geometrically rather than just texturing.",
+        "Make car windows transparent to show interiors and improve wheel rim detail to match shipped racing game quality."
+      ],
+      "total": 7.0,
+      "seconds": 28.0
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 4.0,
+        "C3": 4.0,
+        "C4": 5.0,
+        "C5": 3.0
+      },
+      "evidence": {
+        "C1": "Cars are shaped boxes with basic differentiation (pickup bed, van height, police light bar) but lack glass that reads as glass, visible lamps, or paint reflecting the sky. Motorbike is a primitive shape with basic wheels.",
+        "C2": "Buildings are flat boxes with repeating window patterns. Night windows do glow (positive), but no signs, awnings, doors, or authored fronts visible. Walls lack light/shade variation down their height.",
+        "C3": "Roads have white markings and dashed lines (good), but grass is a flat green texture, trees are simple cone/sphere shapes on trunks, no kerbs, verges, or wet patches visible.",
+        "C4": "Different hours show distinct lighting (noon bright, dusk warm orange, night dark with lit windows and headlights). However, shadows are minimal, distance doesn't fade into sky, and lighting doesn't reach 'postcard' quality.",
+        "C5": "Player is a basic figure with pink top and dark pants, simple head/cap shape. Rider has white helmet and purple top. No visible hands, faces, or convincing proportions. Reads as a stack of simple shapes."
+      },
+      "fixes": [
+        "Add vehicle detail: glass that reads as glass, visible lamps, paint that reflects the sky, and proper interiors so cars look like shipped-game vehicles rather than shaped boxes",
+        "Author the building fronts: add signs, awnings, doors, and depth behind the glass so neighbours differ and walls show light/shade down their height",
+        "Improve the people: add hands, faces, better proportions, and a convincing walk so they read as human rather than stacked primitives"
+      ],
+      "total": 4.1,
+      "seconds": 16.0
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 6.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police each read as their kind with wheels, lamps, glass; no interiors, bike still chunky-primitive",
+        "C2": "Night shows lit rooms; shopfronts have signs and awnings; office blocks remain repeating window grids, neighbours alike",
+        "C3": "Crisp markings, kerbed edges, trunked crowns; but large white smears on tarmac in sheet D read as spilled paint",
+        "C4": "Noon, dusk, night each distinct; headlight glow spills; noon grass and some walls still flat",
+        "C5": "Rounded capped head, striped shirt, proportioned limbs; no hands, no face, static stance"
+      },
+      "fixes": [
+        "Replace the irregular white road smears with modelled crossings and kerbs so tarmac reads clean",
+        "Author building fronts: vary signs, awnings, doors and depth behind glass so neighbours differ",
+        "Add car interiors with transparent glass and a rider posed like a person to remove primitive reads"
+      ],
+      "total": 6.75,
+      "seconds": 275.3
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.75,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 6.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 3.0,
+    "C2": 3.0,
+    "C3": 3.0,
+    "C4": 2.0,
+    "C5": 4.0
+  },
+  "split_criteria": [
+    "C1",
+    "C2",
+    "C3",
+    "C5"
+  ],
+  "judge_total_range": [
+    4.1,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add unique authored details to building fronts (signs, awnings, doors) and vary housing models so no two neighbours look alike."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Upgrade tree assets from low-poly blobs to detailed foliage and model kerbs and verges geometrically rather than just texturing."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Make car windows transparent to show interiors and improve wheel rim detail to match shipped racing game quality."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle detail: glass that reads as glass, visible lamps, paint that reflects the sky, and proper interiors so cars look like shipped-game vehicles rather than shaped boxes"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Author the building fronts: add signs, awnings, doors, and depth behind the glass so neighbours differ and walls show light/shade down their height"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Improve the people: add hands, faces, better proportions, and a convincing walk so they read as human rather than stacked primitives"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Replace the irregular white road smears with modelled crossings and kerbs so tarmac reads clean"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author building fronts: vary signs, awnings, doors and depth behind glass so neighbours differ"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Add car interiors with transparent glass and a rider posed like a person to remove primitive reads"
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions demonstrate identical visual fidelity across all rubric categories (vehicles, buildings, ground, light), with the only observable difference being the paint color of the sedan in the bottom screenshots.",
+        "The text descriptions for both versions are identical, and the accompanying screenshots demonstrate the same level of visual quality, asset detail, and lighting conditions, differing only in vehicle color and timer values."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions have identical text descriptions and the images show the same scene with negligible differences (only clock times and minor color variations on cars). Quality against the rubric criteria is indistinguishable.",
+        "Both versions show essentially identical quality across all rubric criteria—similar vehicle shapes, building styles, road surfaces, and lighting conditions. The only visible differences are cosmetic (car color in one view, slightly different clock times), which do not meaningfully affect any of the five criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Renders are near-identical; only the bottom-row car's paint (white vs blue) and arrow position differ, negligible against every rubric criterion.",
+        "Identical scenes except pictures 3–4: version 2's pale paint shows the sky and reads at a glance better; version 1's dark navy does not."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

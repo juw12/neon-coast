@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the images demonstrate equivalent graphical fidelity, geometry, and lighting quality, differing only in asset color variations that do not impact the rubric's quality criteria.",
+        "Both versions provide identical text descriptions and images that demonstrate the same level of graphical fidelity and rubric adherence, differing only in superficial asset color variations."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same scene with identical structural quality in vehicles, people, and environment. The only differences are color choices (red vs white motorbike, green vs purple rider top, dark vs white helmet), which do not meaningfully affect any rubric criterion.",
+        "Both versions show essentially the same scene with only minor cosmetic differences (car color shade, rider clothing color). The vehicles, people, ground, and lighting are at comparable quality levels across all rubric criteria, with no meaningful distinction in C1-C5."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions present identical scenes, geometry, lighting, shadows and ground, differing only in the vehicle and rider palette (navy car with red bike and green-shirted rider versus white car with white bike and purple-shirted rider); each palette has minor trade-offs (the white car's glass contrast is crisper, the red bike's lamp reads better) but neither clearly better satisfies C1 or C5, so the difference is negligible.",
+        "The two sheets are near-identical in models, light and ground, but in the same on-foot view VERSION 2 shows a tree with a modelled, shaded trunk where VERSION 1 shows only a cast shadow with no trunk, directly meeting C3's 'trees have a trunk' criterion. The remaining differences (car, bike, shirt and helmet colours) are cosmetic and neutral, so V2 edges ahead on C3 with no offsetting regression."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

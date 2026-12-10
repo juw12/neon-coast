@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "shaped body, round wheels with tyres and rims, glass, lamps (Sheet D shows distinct sedan, pickup, van, police car)",
+        "C2": "glass reads as glass by day and as lit rooms at night (Sheet C), but housing street (Sheet B) uses repeated models",
+        "C3": "road reads as tarmac with crisp markings and an edge (Sheet A), trees have a trunk and a crown with light and dark",
+        "C4": "dusk and night each have their own light and colour (Sheet C), lamps glow at night",
+        "C5": "rounded head, a body, arms and legs in human proportions and clothes that read (Sheet E pink/purple shirts)"
+      },
+      "fixes": [
+        "C2: Replace repetitive housing models with unique geometry to meet 'no two neighbours alike' (Sheet B shows identical houses with only roof color changes).",
+        "C3: Upgrade tree foliage from low-poly blobs to detailed meshes to approach 'foliage that could be from a shipped game'.",
+        "C1: Add visible interiors and higher-fidelity details (rims, reflections) to vehicles to approach 'still from a shipped racing game'."
+      ],
+      "total": 7.0,
+      "seconds": 35.8
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 6.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars are distinguishable boxy shapes (sedan, pickup, van, police) with wheels and basic rims, but no visible interiors, no glass that reflects sky, motorbike is a simple primitive shape; 'pickup' and 'van' read at a glance but lack shipped-game detail",
+        "C2": "Shop signs visible ('MINI MART', 'LAUNDRY'), lit windows at night, some awning depth, but walls are largely flat single-tone with repeating window pattern; housing street buildings are near-identical boxes with colored roofs",
+        "C3": "Roads have lane markings and crosswalks reading as tarmac, but trees are simple green blobs on trunks ('a green blob on a trunk'), grass is a flat green plane, no kerbs, verges or wet patches modelled",
+        "C4": "Sheet C shows distinct noon/dusk/night with sky color shift and lit windows at night, shadows hold cars to ground, but lighting is not postcard-grade — flat areas remain, glow does not spill convincingly",
+        "C5": "Person has head, torso, arms, legs in roughly human proportions with clothes (pink shirt, cap, helmet when riding), but no visible face, hands, or convincing walk; reads as a simple mannequin"
+      },
+      "fixes": [
+        "Replace primitive tree geometry with modelled trunks and crowns that have light/dark variation in the foliage — currently the most obviously primitive element across all sheets",
+        "Add vehicle detail beyond boxy bodies: visible interiors through glass, glass that reflects sky, proper tyres/rims, and a motorbike that reads as a real bike with a rider who sits like a person",
+        "Give building walls light-and-shade down their height and at ground contact, and break the repeating window pattern so neighbours differ — shop fronts already have signs, the residential blocks do not"
+      ],
+      "total": 5.45,
+      "seconds": 11.8
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.5,
+        "C2": 7.5,
+        "C3": 7.0,
+        "C4": 7.5,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police car and bike each read as their kind with tyres and rims, lamps, dark glass and sky-lit paint ('police car' light bar, pickup bed, bike mirrors); but glass is opaque so there are no interiors and bodies are still simple shapes.",
+        "C2": "'MIN MART'/'LAUNDRY' signs, recessed shopfronts, pitched roofs with overhangs, and varied lit rooms at night; but the towers are still a repeating window grid and shop glass shows little depth behind it.",
+        "C3": "Crisp white lane markings and edge line on textured tarmac, speckled grass with clean borders, trees with a trunk and a two-tone crown plus palms; but kerbs/verges are texture strips, not modelled, and crowns are blob clusters.",
+        "C4": "Noon, dusk and night each have their own grade with contact shadows, hazed distance and a headlight pool at night; but the noon grass and sky read flat and lamp/window glow does not spill onto the street.",
+        "C5": "Rounded head with cap, striped shirt, jeans, and a helmeted rider whose arms reach the bars and legs bend on the bike; but no faces and hands are plain mitts."
+      },
+      "fixes": [
+        "Model kerbs and verges as geometry and replace the blob tree crowns with richer multi-tone foliage — the largest weighted gap (C3, 0.25).",
+        "Author the building fronts: visible depth behind shop glass, awnings and doors, and break the repeating window grid so no two neighbours match (C2, 0.25).",
+        "Put interiors behind the car glass and loosen the rider's posture so no vehicle reads as a primitive (C1, 0.20)."
+      ],
+      "total": 7.33,
+      "seconds": 148.9
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.0,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 2.5,
+    "C2": 1.5,
+    "C3": 2.0,
+    "C4": 1.5,
+    "C5": 2.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    5.45,
+    7.33
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "C2: Replace repetitive housing models with unique geometry to meet 'no two neighbours alike' (Sheet B shows identical houses with only roof color changes)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "C3: Upgrade tree foliage from low-poly blobs to detailed meshes to approach 'foliage that could be from a shipped game'."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "C1: Add visible interiors and higher-fidelity details (rims, reflections) to vehicles to approach 'still from a shipped racing game'."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace primitive tree geometry with modelled trunks and crowns that have light/dark variation in the foliage — currently the most obviously primitive element across all sheets"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle detail beyond boxy bodies: visible interiors through glass, glass that reflects sky, proper tyres/rims, and a motorbike that reads as a real bike with a rider who sits like a person"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Give building walls light-and-shade down their height and at ground contact, and break the repeating window pattern so neighbours differ — shop fronts already have signs, the residential blocks do not"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Model kerbs and verges as geometry and replace the blob tree crowns with richer multi-tone foliage — the largest weighted gap (C3, 0.25)."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts: visible depth behind shop glass, awnings and doors, and break the repeating window grid so no two neighbours match (C2, 0.25)."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Put interiors behind the car glass and loosen the rider's posture so no vehicle reads as a primitive (C1, 0.20)."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

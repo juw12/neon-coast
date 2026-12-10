@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions demonstrate identical graphical fidelity, geometry, and lighting quality, with differences limited to asset coloration (vehicle paint and clothing) that do not impact the rubric's criteria for model shape, texture detail, or environmental authoring.",
+        "Both versions exhibit identical geometric fidelity, lighting, and texture quality, with the only visible differences being asset color swaps (vehicle paint and rider clothing) that do not influence the rubric criteria for shape, detail, or atmosphere."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are visually nearly identical across all rubric criteria (vehicles, buildings, ground/roads/trees, light/air, people). The only discernible difference is a slight color variation in the parked car's paint (darker blue in V1 vs. lighter blue in V2), which is negligible against the rubric's quality anchors.",
+        "Both versions show essentially the same quality level across all rubric criteria: boxy cars with minimal detail, simple box buildings with repeating windows, flat grass and basic cone trees, uniform daytime lighting, and simple stacked-box people. The only visible difference is the car color (light blue vs. dark blue) and marginally more front detail on V2's car, which is negligible against the rubric's standards."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two sheets show the same sixteen views with equivalent buildings, shop fronts, trees, road markings, shadows and hour lighting; the only differences are cosmetic colour choices (dark-blue vs white sedan, red vs white ridden bike, bare head vs white helmet) that shift no rubric criterion measurably. The gap is negligible, so the versions tie.",
+        "The two sheets are essentially the same pictures — identical buildings, shop fronts, roads, grass, trees, lighting and poses — differing only in paint choices (white vs navy car, and the bike/rider recolours), which score the same on every rubric criterion; V1's sky-tinted car paint and V2's consistent red motorbike cancel out, leaving a negligible difference."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

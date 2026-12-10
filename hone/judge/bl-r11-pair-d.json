@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical and the visual differences are negligible (limited to the color of one vehicle), offering no distinct advantage in quality against the rubric's criteria for geometry, lighting, or texture fidelity.",
+        "The text descriptions for both versions are identical, and the provided images differ only in the color of the pickup truck, showing no measurable difference in graphical fidelity, model quality, or lighting against the rubric criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two versions are visually nearly identical across all rubric categories (vehicles, buildings, ground/roads, lighting, people). The only discernible difference is the pickup truck color (white in V1, brown/tan in V2), which does not meaningfully affect any rubric criterion. All other elements—boxy car shapes, flat buildings with repeating windows, basic road surfaces, and uniform lighting—appear the same in both versions.",
+        "Both versions have identical text descriptions and visually nearly identical images, with only a negligible difference in pickup truck color (brown vs white). Against the rubric criteria, neither version shows meaningful improvement in vehicles, buildings, ground, lighting, or people quality."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The two visible sheets are essentially identical in composition, lighting, buildings, road and the other vehicles; the only difference is the pickup's paint (white in V1, gold in V2), which does not meaningfully move any rubric criterion since both read equally as a shaped pickup with wheels, glass and lamps.",
+        "The two sheets are effectively identical; the only visible difference is the pickup's paint (brown in V1, white in V2), and both vehicles equally read as their kind with shaped bodies, wheels, glass and lamps, so no rubric criterion favours either colour."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

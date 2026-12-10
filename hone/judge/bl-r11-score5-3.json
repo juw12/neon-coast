@@ -1,0 +1,149 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 6.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "every car and the motorbike reads at a glance as its kind: a shaped body, round wheels with tyres and rims, glass, lamps",
+        "C2": "boxes in one flat colour with a repeating window picture",
+        "C3": "the road reads as tarmac with crisp markings and an edge, trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour, lamps glow at night",
+        "C5": "a person has a rounded head, a body, arms and legs in human proportions and clothes that read"
+      },
+      "fixes": [
+        "Enhance building variety and depth (C2): The housing street (Sheet B) relies on repetitive box geometry with flat colors, lacking the 'authored fronts' and unique neighbor details required for higher scores.",
+        "Improve foliage rendering (C3): Trees are currently low-poly blobs; upgrading to detailed foliage is necessary to match the 'shipped game' standard of the rubric's top tier.",
+        "Increase vehicle model fidelity (C1): Current models read as their type but lack interiors and complex geometry, appearing as primitives rather than assets from a 'shipped racing game'."
+      ],
+      "total": 6.75,
+      "seconds": 44.2
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 4.0,
+        "C3": 4.0,
+        "C4": 6.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "Cars read as their kind (sedan, pickup, van, police car distinguishable in sheet D) with basic wheels and glass, but lack interiors, detailed rims, or paint that reflects the sky; motorbike is a simple shape.",
+        "C2": "Buildings are boxes with repeating grid windows and flat-colored walls (sheet B housing street); windows do light up at night (sheet C) but no signs, awnings, doors, or authored fronts visible.",
+        "C3": "Road has white lane markings and crosswalks but ground is flat green grass; trees are simple sphere/cone shapes on trunks (sheet A), no modeled kerbs or verges.",
+        "C4": "Sheet C shows distinct lighting per hour: bright noon, orange/pink dusk, dark night with lit windows and car headlights; shadows hold objects to ground, but not postcard quality.",
+        "C5": "Player has head, body, arms, legs and readable clothes (pink top, dark pants) in sheet E; rider wears helmet, but no visible face, hands, or convincing walk."
+      },
+      "fixes": [
+        "Add authored detail to building fronts (signs, awnings, doors, varied window patterns, depth behind glass) to lift C2 from boxy to readable architecture",
+        "Improve ground surfaces and tree detail (grass texture, modeled kerbs/verges, trees with trunk and crown showing light/dark) to lift C3 from flat to tarmac-and-foliage",
+        "Add vehicle interior and surface detail (visible interiors, detailed rims/tyres, paint that reflects sky) to lift C1 from kind-readable to game-quality"
+      ],
+      "total": 4.7,
+      "seconds": 16.1
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.5,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup with open bed, van and police car with lightbar each read at a glance; sheet E close-ups show tyres with silver rims, mirrors, exhaust. But glass is opaque with no interiors and taillights are flat red rectangles, so primitives still show.",
+        "C2": "Shop fronts carry signs ('MINI MART', 'LAUNDRY') with faint interior shelves behind glass; night shows varied warm lit rooms; houses differ in wall colour and roof. Missing for 10: awnings, real depth behind most glass, and background towers are still repeating window grids.",
+        "C3": "Road is mottled tarmac with crisp dashes and an edge line; grass has a noise surface with a clean border; trees have trunks and two-tone crowns. Sidewalks are flat pale strips, no modelled kerbs, and a large pale patch smears the start-spot road.",
+        "C4": "Noon, dusk, night and dusk-housing each get their own grade; car, bike and tree shadows hold things to the ground; night has a headlight pool and lit signs. Noon grass is flat oversaturated green and glow does not spill from windows or lamps.",
+        "C5": "Standing figure has a rounded capped head, magenta shirt with stripe and trousers in human proportions; rider wears a visored helmet with bent legs on the bars. Hands are featureless mitts and the face has no features."
+      },
+      "fixes": [
+        "Buildings (heaviest weight): author the fronts — add awnings and visible depth behind shop glass, and break the repeating window grids on background towers so no facade reads as a flat pattern.",
+        "Ground: model kerbs and verge geometry, give paving a surface texture, push tree crowns beyond two-tone blobs, and remove the smeary pale patch on the start-spot road.",
+        "Vehicles: add simple interiors (seats, steering wheel, dash) behind the glass, give lamps housings and lenses instead of flat rectangles, and settle the rider into a more natural seated posture."
+      ],
+      "total": 7.12,
+      "seconds": 65.6
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.75,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 6.0,
+    "C3": 7.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 2.0,
+    "C2": 3.5,
+    "C3": 3.0,
+    "C4": 1.0,
+    "C5": 2.0
+  },
+  "split_criteria": [
+    "C2",
+    "C3"
+  ],
+  "judge_total_range": [
+    4.7,
+    7.12
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Enhance building variety and depth (C2): The housing street (Sheet B) relies on repetitive box geometry with flat colors, lacking the 'authored fronts' and unique neighbor details required for higher scores."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Improve foliage rendering (C3): Trees are currently low-poly blobs; upgrading to detailed foliage is necessary to match the 'shipped game' standard of the rubric's top tier."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Increase vehicle model fidelity (C1): Current models read as their type but lack interiors and complex geometry, appearing as primitives rather than assets from a 'shipped racing game'."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add authored detail to building fronts (signs, awnings, doors, varied window patterns, depth behind glass) to lift C2 from boxy to readable architecture"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Improve ground surfaces and tree detail (grass texture, modeled kerbs/verges, trees with trunk and crown showing light/dark) to lift C3 from flat to tarmac-and-foliage"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle interior and surface detail (visible interiors, detailed rims/tyres, paint that reflects sky) to lift C1 from kind-readable to game-quality"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Buildings (heaviest weight): author the fronts — add awnings and visible depth behind shop glass, and break the repeating window grids on background towers so no facade reads as a flat pattern."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Ground: model kerbs and verge geometry, give paving a surface texture, push tree crowns beyond two-tone blobs, and remove the smeary pale patch on the start-spot road."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Vehicles: add simple interiors (seats, steering wheel, dash) behind the glass, give lamps housings and lenses instead of flat rectangles, and settle the rider into a more natural seated posture."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

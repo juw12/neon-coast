@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical, and the screenshots demonstrate equivalent graphical fidelity in lighting, modeling, and texturing, differing only in vehicle paint colors and transient UI values.",
+        "Both versions provide identical text descriptions and screenshots that demonstrate indistinguishable graphical fidelity, asset quality, and lighting effects, with only minor random variations in vehicle color and time preventing any distinction in quality against the rubric."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially identical visual quality across the rubric criteria: similar vehicle shapes, buildings with signs and lit windows at night, roads with markings and grass verges, and distinct lighting for noon/dusk/night. The only differences are minor gameplay state variations (clock times, speeds) that don't reflect quality differences.",
+        "Both versions show essentially identical visual content with the same buildings, vehicles, roads, lighting, and overall quality. The only differences are minor timestamp variations (1:45 vs 1:44, etc.) and negligible speed differences, which do not affect any rubric criterion."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The sheets show effectively the same renders — identical shop fronts, signs, roads, grass, trees and the same noon/dusk/night grading — with the only visible differences being the parked cars' paint colours, a small pink marker's shape, and trivial clock/speed variations. None of these move either version measurably on C1–C5, so the difference is negligible.",
+        "Both show the same scenes at matching quality: similar buildings, lit windows, road markings, dusk/night grading, car shading. Only car paint colours and a small marker differ, which is negligible against the rubric."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}
