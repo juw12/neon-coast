@@ -9332,6 +9332,27 @@ function bLoad() {
     m.bBox.set([x0, z0, x1, z1], i * 4);
   }
   m.bo[nb] = at;
+  // The bigger build may carry a height for each building (tools/batam_heights.py: Google's Open Buildings 2.5D
+  // Temporal, an estimate from pictures, in half metres, 0 where there is none). Where there is one the building
+  // is that high and its floors are counted from it; where there is none the guess by kind stays.
+  m.bH = null;
+  m.nbHigh = 0;
+  const high = typeof BATAM_HEIGHTS !== 'undefined' ? BATAM_HEIGHTS : null;
+  if (high && high.count === nb) {
+    const highText = atob(high.data);
+    const highPacked = new Uint8Array(highText.length);
+    for (let k = 0; k < highText.length; k++) highPacked[k] = highText.charCodeAt(k);
+    m.bH = bInflate(highPacked, nb);
+    m.bHUnit = high.unit;
+    high.data = '';
+    for (let i = 0; i < nb; i++) {
+      if (!m.bH[i]) continue;
+      m.nbHigh++;
+      const kind = m.bKind[i];
+      const floors = Math.round((m.bH[i] * high.unit - (kind === 2 ? 2.5 : 0.4)) / B_FLOOR_H[kind]);
+      m.bFloors[i] = Math.max(1, Math.min(32, floors));
+    }
+  }
   // buildings by the chunk their middle is in (drawing), and by every 64 m cell they touch (walls)
   const group = (size, w, h, whole) => {
     const start = new Uint32Array(w * h + 1);
@@ -9636,7 +9657,9 @@ function bWallNear(x, z, r) {
 
 // floor height by kind: house, ruko (shophouse), shed, block, tower, mosque, civic, canopy
 const B_FLOOR_H = [3.1, 3.6, 4.5, 3.6, 3.4, 4.2, 3.8, 4.5];
-const bBuildingHeight = (i) => BM.bFloors[i] * B_FLOOR_H[BM.bKind[i]] + (BM.bKind[i] === 2 ? 2.5 : 0.4);
+const bBuildingHeight = (i) => (BM.bH && BM.bH[i]
+  ? BM.bH[i] * BM.bHUnit
+  : BM.bFloors[i] * B_FLOOR_H[BM.bKind[i]] + (BM.bKind[i] === 2 ? 2.5 : 0.4));
 
 // =====================================================================
 // NEON COAST - part 3e: Batam, the world. Only runs when the page is opened with #batam.
@@ -12044,7 +12067,7 @@ function bLaneFollow(v) {
   a.fz = fz - fdx * off;
   a.cx = p.x + p.dz * off;
   a.cz = p.z - p.dx * off;
-  a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)));
+  a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)) * bLiveShare(v.x, v.z));   // part 3k: 1 unless speeds came in
 }
 const bTraffic = { on: true, people: true, gaveWay: 0, kept: 0, merged: 0, dodged: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
 function bSpawnTraffic(minD, maxD, parked) {
@@ -13131,31 +13154,146 @@ const B_BUSY_HOURS = {
 };
 const B_BUSY_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const B_BUSY_UTC = 7;                           // Batam is seven hours ahead of UTC all year
-const bBusy = { mode: 'steady', level: 1, hour: 9.5, day: 1, at: null, hours: B_BUSY_HOURS, base: B_BUSY_BASE, utc: B_BUSY_UTC };
+// Indonesia's national holidays (month and day), which get the table of a rest day. From the joint decree of
+// the three ministers for each year (setneg.go.id, "SKB 3 Menteri Libur Nasional dan Cuti Bersama" 2026 and
+// 2027), as read in December 2026. The days of joint leave (cuti bersama) are not in it, and a year that is
+// not here has no holidays in the game.
+const B_BUSY_HOLIDAYS = {
+  2026: '0101 0116 0217 0319 0321 0322 0403 0405 0501 0514 0527 0531 0601 0616 0817 0825 1225',
+  2027: '0101 0105 0206 0308 0310 0311 0326 0328 0501 0506 0517 0520 0601 0606 0815 0817 1225 1226',
+};
+// The most the level may be: a phone keeps to 1.15 (30 vehicles, not the 35 of the busiest hour of the table:
+// the frame rate of a phone is worth more than five vehicles), a computer to 1.6 (live speeds can ask for more
+// than the table does).
+const B_BUSY_MOST = { desk: 1.6, touch: 1.15 };
+const bBusy = { mode: 'steady', level: 1, hour: 9.5, day: 1, holiday: false, at: null, hours: B_BUSY_HOURS, base: B_BUSY_BASE, utc: B_BUSY_UTC, holidays: B_BUSY_HOLIDAYS, most: B_BUSY_MOST };
 // the hour, the day and the level in Batam at an instant (ms since 1970)
 function bBusyAt(ms) {
   const there = new Date(ms + B_BUSY_UTC * 3600000);
   const hour = there.getUTCHours() + there.getUTCMinutes() / 60 + there.getUTCSeconds() / 3600;
   const day = there.getUTCDay();
-  const table = day === 0 || day === 6 ? B_BUSY_HOURS.rest : B_BUSY_HOURS.work;
+  const date = String(there.getUTCMonth() + 1).padStart(2, '0') + String(there.getUTCDate()).padStart(2, '0');
+  const holiday = (B_BUSY_HOLIDAYS[there.getUTCFullYear()] || '').split(' ').includes(date);
+  const table = day === 0 || day === 6 || holiday ? B_BUSY_HOURS.rest : B_BUSY_HOURS.work;
   const h0 = Math.floor(hour);
   const level = lerp(table[h0], table[(h0 + 1) % 24], hour - h0);
-  return { hour, day, level };
+  return { hour, day, level, holiday };
 }
-// called every frame: sets the mode from the setting, and in Batam's clock the hour and the numbers. Returns the level
+
+// ---- live speeds (run 23): the third choice of the setting ----
+// The game asks its own server (the one of the accounts, GET /v1/traffic) how fast twelve of Batam's main roads
+// are right now against how fast they are when empty. The server has that from TomTom, and only if it holds a
+// key; with no key, no connection or an answer older than B_LIVE.old seconds the game keeps to the clock table
+// and says so in the pause menu. Within B_LIVE.reach metres of a measured point the traffic drives at the
+// measured share of its speed, and the number of vehicles goes up as the share goes down:
+// level x (1 + B_LIVE.crowd x (1 - share)). That link between speed and number is an ASSUMPTION (a straight
+// line, as in Greenshields' model of a road), not a measurement. The points are the middle node of the longest
+// OpenStreetMap way of each road's name, in the game's metres.
+const B_LIVE_POINTS = [
+  ['jenderal-sudirman', 'Jalan Jenderal Sudirman', 2678.2, -1584.4],
+  ['jenderal-ahmad-yani', 'Jalan Jenderal Ahmad Yani', 1004.0, 159.4],
+  ['raja-haji-fisabilillah', 'Jalan Raja Haji Fisabilillah', -20.4, -4401.9],
+  ['yos-sudarso', 'Jalan Yos Sudarso', -647.9, -8366.1],
+  ['duyung', 'Jalan Duyung', -2406.8, -5937.1],
+  ['laksamana-bintan', 'Jalan Laksamana Bintan', 2406.5, -3764.4],
+  ['gajah-mada', 'Jalan Gajah Mada', -2826.0, -2792.0],
+  ['soeprapto', 'Jalan Soeprapto', -6984.4, 4284.5],
+  ['brigjen-katamso', 'Jalan Brigjen Katamso', -11626.8, 2808.6],
+  ['pangeran-diponegoro', 'Jalan Pangeran Diponegoro', -5254.5, 757.4],
+  ['hang-tuah', 'Jalan Hang Tuah', 11536.8, -6530.2],
+  ['trans-barelang', 'Jalan Trans Barelang', 1020.8, 9677.1],
+];
+const B_LIVE = { reach: 2500, every: 600, retry: 120, patience: 9, old: 5400, least: 0.15, crowd: 1 };
+const bLive = { points: B_LIVE_POINTS, rules: B_LIVE, asked: -1e9, asking: false, got: 0, at: 0, source: '', why: 'not asked yet', n: 0, share: {}, speeds: {}, near: '', nearShare: 1, requests: 0 };
+function bLiveTake(data) {
+  bLive.share = {};
+  bLive.speeds = {};
+  bLive.n = 0;
+  for (const point of Array.isArray(data.points) ? data.points : []) {
+    const now = Number(point.now);
+    const free = Number(point.free);
+    if (point.error !== undefined || !(free > 0) || !(now >= 0) || !B_LIVE_POINTS.some((own) => own[0] === point.id)) continue;
+    bLive.share[point.id] = point.closed ? B_LIVE.least : clamp(now / free, B_LIVE.least, 1);
+    bLive.speeds[point.id] = [now, free];
+    bLive.n++;
+  }
+  bLive.at = Number(data.at) || Date.now();
+  bLive.source = data.source === 'tomtom' ? 'TomTom' : 'a stand-in, not measured';
+  bLive.why = bLive.n ? '' : 'the answer had no speeds';
+}
+// asked when the setting is on Live: once every B_LIVE.every seconds, sooner again after a failure
+function bLiveAsk() {
+  const t = performance.now() / 1000;
+  if (bLive.asking || t - bLive.asked < (bLive.n ? B_LIVE.every : B_LIVE.retry)) return;
+  bLive.asked = t;
+  bLive.asking = true;
+  bLive.requests++;
+  const stop = typeof AbortController === 'undefined' ? null : new AbortController();
+  const giveUp = stop ? setTimeout(() => stop.abort(), B_LIVE.patience * 1000) : 0;
+  fetch(accApi() + '/v1/traffic', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop ? stop.signal : undefined })
+    .then((response) => response.json().catch(() => ({})).then((data) => {
+      if (response.status === 200) bLiveTake(data || {});
+      else bLive.why = data && data.error === 'no_key' ? 'the server has no key for them yet' : data && data.error === 'month_cap' ? "this month's free questions are used up" : 'the server said ' + response.status;
+    }))
+    .catch(() => {
+      bLive.why = 'no connection';
+    })
+    .then(() => {
+      clearTimeout(giveUp);
+      bLive.asking = false;
+      bLive.got = performance.now() / 1000;
+    });
+}
+// are there speeds in hand that are not too old?
+function bLiveOn() {
+  return save.busy === 2 && bLive.n > 0 && (Date.now() - bLive.at) / 1000 < B_LIVE.old;
+}
+// the measured share of the free speed at a place: that of the nearest measured point within reach, else 1
+function bLiveShare(x, z) {
+  if (bBusy.mode !== 'live') return 1;
+  let best = B_LIVE.reach * B_LIVE.reach;
+  let share = 1;
+  bLive.near = '';
+  for (const point of B_LIVE_POINTS) {
+    const known = bLive.share[point[0]];
+    if (known === undefined) continue;
+    const d = dist2(x, z, point[2], point[3]);
+    if (d < best) {
+      best = d;
+      share = known;
+      bLive.near = point[0];
+    }
+  }
+  return share;
+}
+// called every frame: sets the mode from the setting, and by Batam's clock the hour and the numbers. Returns the level
 function bBusyApply() {
-  if (save.busy !== 1) save.busy = 0;
-  const clock = save.busy === 1;
+  if (save.busy !== 1 && save.busy !== 2) save.busy = 0;
+  const clock = save.busy > 0;
   if (!clock && bBusy.mode === 'steady' && bBusy.level === 1) return 1;
   let level = 1;
+  bBusy.mode = clock ? 'clock' : 'steady';
   if (clock) {
     const now = bBusyAt(bBusy.at === null ? Date.now() : bBusy.at);
     bBusy.hour = now.hour;
     bBusy.day = now.day;
+    bBusy.holiday = now.holiday;
     level = now.level;
     tod = now.hour;
+    if (save.busy === 2) {
+      bLiveAsk();
+      if (bLiveOn()) {
+        bBusy.mode = 'live';
+        const [fx, fz] = focus();
+        const share = bLiveShare(fx, fz);
+        const near = bLive.near;                 // bLiveShare is asked for every vehicle too: keep the player's own
+        bLive.nearShare = share;
+        bLive.nearPlayer = near;
+        level *= 1 + B_LIVE.crowd * (1 - share);
+      }
+    }
+    level = Math.min(level, touch.on ? B_BUSY_MOST.touch : B_BUSY_MOST.desk);
   }
-  bBusy.mode = clock ? 'clock' : 'steady';
   bBusy.level = level;
   CROWD.traffic = B_BUSY_BASE.traffic.map((n) => Math.max(2, Math.round(n * level)));
   CROWD.walkers = B_BUSY_BASE.walkers.map((n) => Math.max(2, Math.round(n * level)));
@@ -13173,8 +13311,18 @@ function bBusyFill() {
 }
 // the line in the pause menu; nothing when steady
 function bBusyText() {
-  if (bBusy.mode !== 'clock') return '';
-  return '     Traffic by the clock in Batam: ' + B_BUSY_DAYS[bBusy.day] + ' ' + clockText() + ', ' + bBusy.level.toFixed(2) + ' \u00d7 steady (an assumed day, not measured)';
+  if (bBusy.mode === 'steady') return '';
+  const when = B_BUSY_DAYS[bBusy.day] + ' ' + clockText() + (bBusy.holiday ? ' (a public holiday)' : '');
+  if (bBusy.mode === 'live') {
+    const id = bLive.nearPlayer;
+    const point = B_LIVE_POINTS.find((own) => own[0] === id);
+    const speeds = bLive.speeds[id];
+    const age = Math.max(0, Math.round((Date.now() - bLive.at) / 60000));
+    return '     Traffic live: ' + when + ', ' + (point ? point[1] + ' ' + speeds[0] + ' of ' + speeds[1] + ' km/h' : 'no measured road within ' + (B_LIVE.reach / 1000) + ' km')
+      + ' ' + age + ' min ago (' + bLive.source + '), ' + bBusy.level.toFixed(2) + ' \u00d7 steady';
+  }
+  return '     Traffic by the clock in Batam: ' + when + ', ' + bBusy.level.toFixed(2) + ' \u00d7 steady (an assumed day, not measured)'
+    + (save.busy === 2 ? '; live speeds: ' + (bLive.asking && !bLive.why ? 'asking' : bLive.why || 'too old') : '');
 }
 function bRespawn() {
   const hit = {};
@@ -13582,7 +13730,8 @@ function bAutopilot(car, dt) {
 const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   aerial: bAerial,                           // the picture from above (only the bigger build has one)
-  busy: bBusy, busyAt: bBusyAt,              // how busy the roads are (part 3k); busy.at: an instant in place of now, for the checks
+  heightOf: bBuildingHeight,                 // how high building i is drawn and stands, in metres
+  busy: bBusy, busyAt: bBusyAt, live: bLive, // how busy the roads are (part 3k); busy.at: an instant in place of now, for the checks
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
   // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot
@@ -15882,7 +16031,7 @@ const SETTINGS = [
   ['Graphics', 'quality', ['Fast', 'Pretty', 'Auto']],
   ['Sound', 'sound', ['Off', 'On']],
   ['Steering', 'steer', ['Stick', 'Arrows'], 'touch'],   // shown on a touch screen only
-  ['Traffic', 'busy', ['Steady', 'Batam time now'], 'batam'],   // on the Batam map only (part 3k of 03g)
+  ['Traffic', 'busy', ['Steady', 'Batam time now', 'Live'], 'batam'],   // on the Batam map only (part 3k of 03g); Live: speeds from the server, when it has them
 ];
 
 // ---------- how much is drawn ----------

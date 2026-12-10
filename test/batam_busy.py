@@ -1,11 +1,11 @@
 """How busy Batam's roads are, by the clock in Batam, checked in real Chrome: python test/batam_busy.py
 
-The Batam map has a setting, Traffic: "Steady" (where it starts, and how the game always was) or "Batam time
-now". With the second the hour of the game is the hour in Batam at this moment (UTC+7) and the number of
+The Batam map has a setting, Traffic: "Steady" (where it starts, and how the game always was), "Batam time
+now" or "Live" (B8 and B9, at the end). With the second the hour of the game is the hour in Batam at this moment (UTC+7) and the number of
 vehicles and people kept near the player follows the hour and the kind of day, by a table in the game
 (part 3k of src/03g-batam-play.js). That table is an assumption about the shape of a day. It is NOT measured
 traffic, and this suite does not check it against any: it checks that the game does what the table says.
-Gates B1 to B6:
+Gates B1 to B9:
 
 B1  steady is where the game starts and is as it was: 26 vehicles and 22 people kept near the player on a
     computer (15 and 12 on the lightest graphics), the day starts at 09:30 whatever the hour outside, no line
@@ -24,6 +24,23 @@ B5  frame rate on the emulated phone at the busiest hour of the table against st
 B6  the setting is a button in the pause menu, is kept over a reload, says in the pause menu what day and hour
     it took and that the day is assumed, and "Steady" puts the numbers back
 
+B7  public holidays: Christmas Day 2026 (a Friday) and 17 August 2027 (a Tuesday) take the table of a rest day
+    and the pause menu says so, the Thursday before Christmas takes the working table; the game's list has 17
+    days for 2026 and 18 for 2027 (the numbers of the two joint decrees), every one a date that exists
+B8  "Live" with no numbers to be had keeps to the clock and says why: a server without a key ("no key"), and an
+    address where nothing answers ("no connection"); the numbers kept near the player are the clock's
+B9  "Live" with numbers: the server of server/local.mjs with its STAND-IN source (made-up speeds in TomTom's
+    shape; this shows what the game does with an answer, NOT that the answer is Batam's traffic, and nothing
+    about TomTom, for which no key exists yet). The game holds the share now/free of all twelve points as the
+    server gave them; each point lies within 15 m of the road of the game's map it is named after; beside a
+    slow point the level is the clock's times (1 + 1 - share) (no more than the ceiling), every driver within
+    reach wants no more than its road's speed times the share, and the pause menu names the road, both speeds
+    and "a stand-in, not measured"; with no measured point within reach the level is the clock's and the
+    drivers want what they always did; an answer older than 90 minutes is dropped for the clock.
+    Without node 24 or newer B8 and B9 say NOT RUN and the suite fails.
+
+Since run 23 a touch screen keeps the level at 1.15 at most (30 vehicles): B5 measures that, not 1.35.
+
 The limits of B3 were set after the first measurement here (34 at 17:30, 26 steady, 2 to 4 at 03:00).
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
 The figures go to test/batam-busy-result.json.
@@ -31,8 +48,14 @@ The figures go to test/batam-busy-result.json.
 import datetime
 import json
 import os
+import shutil
+import socket
 import statistics
+import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -56,6 +79,11 @@ DESK = {"viewport": {"width": 1280, "height": 720}}
 # instants in UTC; what they are in Batam is worked out below, not written here
 INSTANTS = ["2026-12-10T10:30:00Z", "2026-12-10T20:00:00Z", "2026-12-12T17:00:20Z", "2026-12-13T05:00:00Z", "2026-12-14T00:00:00Z"]
 EVENING, NIGHT = INSTANTS[0], INSTANTS[1]
+# B7: [instant in UTC, a rest day's table?]. 25 December 2026 is a Friday, 17 August 2027 a Tuesday, 24 December 2026 a Thursday.
+HOLIDAYS = [["2026-12-25T05:00:00Z", True], ["2027-08-17T02:30:00Z", True], ["2026-12-24T05:00:00Z", False]]
+PORT = int(os.environ.get("BATAM_BUSY_PORT", "8795"))
+API = f"http://127.0.0.1:{PORT}"
+CRUISE = [16, 15, 13, 12, 10, 8, 6, 5]                          # m/s by road class, as in src/03g-batam-play.js
 
 rows = {}
 facts = {}
@@ -146,6 +174,187 @@ MEASURE = """() => new Promise(done => {
 })"""
 
 
+def start_server():
+    node = shutil.which("node")
+    if not node:
+        return None, "node is not installed"
+    server = subprocess.Popen([node, str(ROOT / "server" / "local.mjs"), str(PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(150):
+        try:
+            with urllib.request.urlopen(API + "/v1/health", timeout=1) as answer:
+                if answer.status == 200:
+                    return server, ""
+        except Exception:
+            time.sleep(0.1)
+        if server.poll() is not None:
+            return None, f"server/local.mjs stopped with code {server.returncode} (it needs node 24 or newer)"
+    server.kill()
+    return None, "server/local.mjs did not answer within 15 s"
+
+
+def control(wish):
+    """the switches of server/local.mjs: its stand-in key on or off, the kept answer forgotten"""
+    request = urllib.request.Request(API + "/local/traffic", data=json.dumps(wish).encode(), method="POST")
+    return ask(request)
+
+
+def ask(request, tries=3, wait=60):
+    """an answer of the local server as JSON; a slow computer gets three tries of a minute, a wrong answer none"""
+    last = None
+    for _ in range(tries):
+        try:
+            with urllib.request.urlopen(request, timeout=wait) as answer:
+                return json.loads(answer.read())
+        except (TimeoutError, urllib.error.URLError) as error:
+            if isinstance(error, urllib.error.HTTPError):
+                raise
+            last = error
+            time.sleep(1)
+    raise last
+
+
+# the setting on Live at a fixed instant, the question asked and answered, one more step of the game
+LIVE = """async ([stamp]) => {
+  const B = NEON.batam;
+  B.busy.at = Date.parse(stamp);
+  NEON.save.busy = 2;
+  B.live.asked = -1e9;
+  B.run(1);
+  const t0 = performance.now();
+  while ((B.live.asking || !B.live.got) && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 50));
+  B.run(1);
+  NEON.renderSettings();
+  return { mode: B.busy.mode, level: B.busy.level, why: B.live.why, n: B.live.n, source: B.live.source, share: B.live.share,
+    speeds: B.live.speeds, traffic: NEON.CROWD.traffic.slice(), requests: B.live.requests, asking: B.live.asking,
+    line: document.getElementById('progress').textContent };
+}"""
+
+# the player set down at a place with the streets around it settled; what the drivers near want
+BESIDE = """([x, z, steps]) => {
+  const B = NEON.batam;
+  B.teleport(x, z, 0);
+  B.settle(x, z);
+  B.run(steps);
+  NEON.renderSettings();
+  const p = NEON.player;
+  const drivers = NEON.vehicles.filter(v => v.driver === 'ai' && !v.ai.lost && v.ai.e >= 0).map(v => ({
+    want: v.ai.want, pace: v.ai.pace, cls: B.edge(v.ai.e).cls, d: Math.hypot(v.x - p.x, v.z - p.z) }));
+  return { mode: B.busy.mode, level: B.busy.level, near: B.live.nearPlayer, share: B.live.nearShare, drivers,
+    traffic: NEON.CROWD.traffic.slice(), line: document.getElementById('progress').textContent };
+}"""
+
+
+def live_gates(pw, table):
+    """B8 and B9, with the sync server of this computer"""
+    server, why = start_server()
+    if not server:
+        for number, name in ((8, "Live with no numbers keeps to the clock"), (9, "Live with numbers")):
+            rows[number] = {"name": name, "state": "NOT RUN", "detail": why}
+            print(f"NOT RUN B{number} {name}: {why}", flush=True)
+        return
+    browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+    try:
+        want = expected(EVENING, table)
+        clock_cars = [max(2, int(n * want["level"] + 0.5)) for n in (26, 15)]
+
+        # B8: no key at the server, then nobody at the address
+        control({"key": False, "forget": True, "used": 0, "fail": False})
+        context = browser.new_context(**DESK)
+        context.add_init_script(f"try {{ localStorage.setItem('neon-coast-sync-url', '{API}'); }} catch (err) {{}}")
+        page = open_game(context)
+        start(page)
+        page.evaluate(PAUSE)
+        no_key = page.evaluate(LIVE, [EVENING])
+        errors = [p for p in page.problems if p.startswith("pageerror")]
+        page.close()
+        context.close()
+        closed = socket.socket()
+        closed.bind(("127.0.0.1", 0))
+        dead = closed.getsockname()[1]
+        closed.close()                              # nothing listens there any more
+        context = browser.new_context(**DESK)
+        context.add_init_script(f"try {{ localStorage.setItem('neon-coast-sync-url', 'http://127.0.0.1:{dead}'); }} catch (err) {{}}")
+        page = open_game(context)
+        start(page)
+        page.evaluate(PAUSE)
+        nobody = page.evaluate(LIVE, [EVENING])
+        errors += [p for p in page.problems if p.startswith("pageerror")]
+        page.close()
+        context.close()
+        facts["live_none"] = {"no_key": no_key, "nobody": nobody}
+        gate(8, "Live with no numbers keeps to the clock and says why",
+             no_key["mode"] == "clock" and "no key" in no_key["why"] and "live speeds: the server has no key" in no_key["line"]
+             and "assumed" in no_key["line"] and no_key["traffic"] == clock_cars and abs(no_key["level"] - want["level"]) < 0.001
+             and nobody["mode"] == "clock" and nobody["why"] == "no connection" and "live speeds: no connection" in nobody["line"]
+             and nobody["traffic"] == clock_cars and not errors,
+             f"a server without a key: mode {no_key['mode']}, {no_key['traffic']} vehicles (the clock's {clock_cars}), the menu says "
+             f"\"{no_key['line'].split('     ')[-1]}\"; nobody at the address: mode {nobody['mode']}, \"{nobody['line'].split('; ')[-1]}\"; {len(errors)} errors of the page")
+
+        # B9: the stand-in's numbers
+        control({"key": True, "forget": True})
+        served = ask(API + "/v1/traffic")
+        own_share = {p["id"]: min(1, max(0.15, p["now"] / p["free"])) for p in served["points"]}
+        context = browser.new_context(**DESK)
+        context.add_init_script(f"try {{ localStorage.setItem('neon-coast-sync-url', '{API}'); }} catch (err) {{}}")
+        page = open_game(context)
+        start(page)
+        page.evaluate(PAUSE)
+        got = page.evaluate(LIVE, [EVENING])
+        points = page.evaluate("() => NEON.batam.live.points.map(p => ({ id: p[0], road: p[1], x: p[2], z: p[3], at: NEON.batam.roadAt(p[2], p[3], 60) }))")
+        rules = page.evaluate("() => Object.assign({ most: NEON.batam.busy.most.desk }, NEON.batam.live.rules)")
+        shares_right = set(got["share"]) == set(own_share) and all(abs(got["share"][k] - own_share[k]) < 1e-9 for k in own_share)
+        on_road = [p for p in points if p["at"] and p["at"]["d"] <= 15 and p["at"]["name"] == p["road"]]
+        slow = min(points, key=lambda p: own_share[p["id"]])
+        beside = page.evaluate(BESIDE, [slow["x"], slow["z"], 240])
+        share = own_share[slow["id"]]
+        level_want = min(rules["most"], want["level"] * (1 + rules["crowd"] * (1 - share)))
+        near = [d for d in beside["drivers"] if d["d"] < 600]
+        too_fast = [d for d in near if d["want"] > max(3.5, CRUISE[d["cls"]] * d["pace"] * share) + 0.01]
+        speeds = served["points"][[p["id"] for p in served["points"]].index(slow["id"])]
+        said = f"{slow['road']} {speeds['now']} of {speeds['free']} km/h"
+        # far from every measured point: the middle of the two that lie furthest apart is not it; look for a road point of the map
+        far = page.evaluate("""(reach) => {
+          const B = NEON.batam;
+          const pts = B.live.points;
+          for (const s of B.sample(400, 23)) {
+            if (pts.every(p => Math.hypot(p[2] - s[0], p[3] - s[1]) > reach + 700)) return { x: s[0], z: s[1] };
+          }
+          return null;
+        }""", rules["reach"])
+        away = page.evaluate(BESIDE, [far["x"], far["z"], 240]) if far else None
+        away_near = [d for d in away["drivers"] if d["d"] < 600] if away else []
+        full = [d for d in away_near if d["want"] > max(3.5, CRUISE[d["cls"]] * d["pace"] * 0.99)]
+        old = page.evaluate("""() => {
+          const B = NEON.batam;
+          B.live.at = Date.now() - 2 * 3600000;
+          B.live.asked = performance.now() / 1000;          // and no new question for the moment
+          B.run(1);
+          NEON.renderSettings();
+          return { mode: B.busy.mode, line: document.getElementById('progress').textContent };
+        }""")
+        errors = [p for p in page.problems if p.startswith("pageerror")]
+        facts["live"] = {"served": served, "game": got, "points": points, "slow": slow, "beside": beside, "far": far, "away": away, "old": old, "rules": rules}
+        page.close()
+        context.close()
+        gate(9, "Live with numbers (the stand-in, not TomTom)",
+             got["mode"] == "live" and got["n"] == 12 and shares_right and got["source"] == "a stand-in, not measured" and len(on_road) == 12
+             and beside["mode"] == "live" and beside["near"] == slow["id"] and abs(beside["level"] - level_want) < 0.001
+             and beside["traffic"] == [max(2, int(n * level_want + 0.5)) for n in (26, 15)] and len(near) >= 3 and not too_fast
+             and said in beside["line"] and "a stand-in, not measured" in beside["line"]
+             and away is not None and away["mode"] == "live" and away["near"] == "" and abs(away["level"] - want["level"]) < 0.001
+             and "no measured road within" in away["line"] and len(full) >= 1
+             and old["mode"] == "clock" and "live speeds: too old" in old["line"] and not errors,
+             f"the game holds {got['n']} shares, all as served: {shares_right}; {len(on_road)} of 12 points within 15 m of the road they are named after "
+             f"(furthest {max((p['at']['d'] if p['at'] else 999) for p in points):.1f} m); beside {slow['road']} (share {share:.2f}): level {beside['level']:.3f} "
+             f"(own {level_want:.3f}; the clock alone {want['level']:.3f}), {beside['traffic'][0]} vehicles, {len(near)} drivers within 600 m of whom "
+             f"{len(too_fast)} want more than their road's speed times the share; the menu says \"{beside['line'].split('     ')[-1]}\"; "
+             + (f"far from every point: level {away['level']:.3f}, {len(full)} of {len(away_near)} drivers want their full speed, \"{away['line'].split('     ')[-1]}\"; " if away else "no road point far from every measured point was found; ")
+             + f"an answer two hours old: mode {old['mode']}; {len(errors)} errors of the page")
+    finally:
+        browser.close()
+        server.kill()
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
@@ -168,7 +377,7 @@ def main():
         gate(1, "steady is where it starts, as it was",
              fresh["mode"] == "steady" and fresh["level"] == 1 and fresh["traffic"] == [26, 15] and fresh["walkers"] == [22, 12]
              and fresh["parked"] == [9, 6] and 9.5 <= fresh["tod"] < 9.75 and "Traffic" not in fresh["line"]
-             and traffic_row == ["Traffic", "Steady*", "Batam time now"] and "Traffic" not in city_rows
+             and traffic_row == ["Traffic", "Steady*", "Batam time now", "Live"] and "Traffic" not in city_rows
              and city_crowd["traffic"] == [20, 11] and not page.problems,
              f"mode {fresh['mode']}, kept near the player {fresh['traffic']} vehicles and {fresh['walkers']} people, the game's hour "
              f"{fresh['tod']:.2f} a few seconds after the start; the Batam pause menu has {labels} with {traffic_row}, the city has {sorted(set(city_rows))} "
@@ -219,6 +428,35 @@ def main():
         gate(4, "the hour of the game is the hour in Batam now", apart * 60 <= 1 and got["day"] == DAYS[now.weekday()] and got["mode"] == "clock",
              f"the game says {got['day']} {int(got['tod']):02d}:{int(got['tod'] % 1 * 60):02d}, this computer's clock at UTC+7 says {now.strftime('%a %H:%M')}: "
              f"{apart * 3600:.1f} s apart; level {got['level']:.2f}, {got['traffic'][0]} vehicles kept near the player")
+
+        # B7: public holidays
+        days = []
+        holidays_right = True
+        for stamp, rest in HOLIDAYS:
+            there = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(BATAM)
+            hour = there.hour + there.minute / 60
+            kind = "rest" if rest else "work"
+            first = int(hour)
+            own = table[kind][first] + (table[kind][(first + 1) % 24] - table[kind][first]) * (hour - first)
+            page.evaluate(SET, [stamp, 1])
+            page.evaluate(PAUSE)
+            got = page.evaluate(STATE)
+            says = "(a public holiday)" in got["line"]
+            holidays_right = holidays_right and abs(got["level"] - own) < 0.001 and says == rest and there.weekday() < 5
+            days.append(f"{there.strftime('%a %d %b %Y %H:%M')}: level {got['level']:.3f} (the {kind} table gives {own:.3f}), the menu "
+                        f"{'says' if says else 'does not say'} it is a holiday")
+            facts.setdefault("holidays", []).append({"utc": stamp, "rest": rest, "level": got["level"], "own": own, "line": got["line"]})
+        listed = page.evaluate("() => NEON.batam.busy.holidays")
+        real = True
+        for year, text in listed.items():
+            for day in text.split(" "):
+                try:
+                    datetime.date(int(year), int(day[:2]), int(day[2:]))
+                except ValueError:
+                    real = False
+        counts = {year: len(set(text.split(" "))) for year, text in listed.items()}
+        gate(7, "public holidays take the table of a rest day", holidays_right and real and counts == {"2026": 17, "2027": 18},
+             "; ".join(days) + f"; the list has {counts}, every one a date that exists: {real}")
 
         # B6 (before the frame rate, in the browser that is open): the button, a reload, and back
         page.evaluate(SET, [EVENING, 0])
@@ -277,10 +515,12 @@ def main():
              + ", ".join(f"{v:.0f}" for v in rates["steady"]) + f") with {kept['steady']['moving']} and {kept['steady']['people']}; "
              f"the limit is {SHARE:.2f} of steady")
 
+        live_gates(pw, table)
+
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-busy-result.json").write_text(json.dumps({"rows": {k: rows[k] for k in sorted(rows)}, "facts": facts}, indent=1), encoding="utf-8")
     print(f"BATAM BUSY {passed}/{len(rows)}", flush=True)
-    return 0 if passed == len(rows) == 6 else 1
+    return 0 if passed == len(rows) == 9 else 1
 
 
 if __name__ == "__main__":

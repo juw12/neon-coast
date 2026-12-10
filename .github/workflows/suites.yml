@@ -607,9 +607,10 @@ jobs:
           if-no-files-found: ignore
 
   # The bigger offline build: NeonCoastHD.html, the same game with a picture of Batam from above inside
-  # (src/hd/00-batam-aerial.js, made by tools/batam_aerial.py). build.py writes it here; test/batam_hd.py, H1 to H10:
+  # (src/hd/00-batam-aerial.js, made by tools/batam_aerial.py). build.py writes it here; test/batam_hd.py, H1 to H12:
   # the small file carries no picture, the bigger one opens with the network off, the picture lies where the map
-  # says, the far sheet is that picture, the credits, an emulated phone, the frame rate against the small build.
+  # says, the far sheet is that picture, the credits, an emulated phone, the frame rate against the small build,
+  # the further buildings (H8 to H10) and a height for each building from Open Buildings 2.5D (H11, H12).
   # The built file is kept with the logs.
   batam-hd:
     name: batam hd, the bigger offline build (this commit)
@@ -676,7 +677,7 @@ jobs:
           if-no-files-found: ignore
 
 
-  # How busy the roads are by the clock in Batam (part 3k of src/03g-batam-play.js): test/batam_busy.py, B1 to B6.
+  # How busy the roads are by the clock in Batam (part 3k of src/03g-batam-play.js): test/batam_busy.py, B1 to B9.
   # Steady is where the game starts and is as it was; "Batam time now" takes the hour at UTC+7 and a table of the
   # day. The table is an assumption, not measured traffic: the gates check that the game does what the table
   # says, at fixed instants and at this moment, on the road, in the pause menu, and at what frame rate.
@@ -693,6 +694,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+
+      # B8 and B9 start server/local.mjs (the sync server on this machine, with a stand-in for the speed source)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
 
       - name: Playwright (Chrome is on the runner)
         run: python -m pip install --quiet playwright
