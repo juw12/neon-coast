@@ -556,7 +556,19 @@ that run (the line is 0.5). After merging `agent/batam-map` again (`ce2701e`) th
 are the old v2.1.0 release ones, as in every run before. After the fourth merge (`1421f4e`) the full run
 48465095906: 26 green, 5 red. The fifth red is `batam (this commit)`, check 3: on the drive from the ferry
 terminal to the Barelang bridge one sample has the car's middle off the tarmac at the terminal. The base
-fails it at the same sample without the look (run 48463597411). A fifth merge (`202dac4`) followed.
+fails it at the same sample without the look (run 48463597411). A fifth merge (`202dac4`) followed; its full
+run 48480803887: 26 green, 5 red. `batam (this commit)` is green again. The fifth red is `batam police (this
+commit)`, the base's new gate P21 (a knot of two standing in the lane, to be passed within 60 s): one of its
+nine runs takes 60.0 s. The look is not the cause: the base without it fails its first attempt with the same
+line, and the base's green second attempt is one in which the knot had been taken off the map before the car
+came (the car's middle 0.01 m from the van's, no health lost; `hone/refine_log.md` says why). With `?look=0`
+the same run took 57.8 s once. The gate and the driver belong to the base; nothing is loosened here.
+
+A second rubric version, BL2 (`hone/rubric-batam-look-2.md`), written before its results and after BL1's,
+looks at the same sixteen pictures from closer (two more sheets of eight fixed boxes). Under it round 10
+scores 6.63 and round 12 scores 6.11 (means of three scorings); round 12 wins the side by side 4 to 0 with 17
+ties and is still not kept, because the rule asks for the best plus 0.3. Numbers under BL2 are not to be
+compared with numbers under BL1. Three rounds in a row without a keep: the picture sits between 6 and 7 of 10.
 Nobody has played it. The frame rate on the ASUS is not measured.
 
 ### The street on the Batam map, and a score against GTA (run 18)

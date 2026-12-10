@@ -2460,3 +2460,75 @@ pictures. The item "the picture to 8.5 under BL1" stops here at 7.10. The run go
   terminal. It belongs to the session that owns the driver and the roads.
 - A further result needs a new rubric version (closer views, a steadier third judge) written before it.
 - The frame rate on the ASUS is still unmeasured.
+
+## Rubric BL2 and round 12 under it
+
+BL2 (`hone/rubric-batam-look-2.md`, views in `hone/judge/bl2-views.md`) was committed at `57703b1` before
+any judge saw a sheet of it, and after rounds 11 and 12 had been judged under BL1. It keeps the criteria,
+weights, anchors, council and keep rule of BL1. New are sheets F and G: eight fixed boxes cut closer from
+the same sixteen pictures, drawn on round 10's pictures. Numbers under BL2 are not to be compared with
+numbers under BL1.
+
+| what | scoring 1 | scoring 2 | scoring 3 | mean |
+|---|---|---|---|---|
+| round 10 (the best, in pull request 26) | 6.75 | 6.75 | 6.40 | 6.63 |
+| round 12 (`try/batam-look-r12`) | 6.63 | 5.75 | 5.95 | 6.11 |
+
+- Pair, round 12 against round 10, seven sheets, three judges, each vote counted only if it holds when the
+  two sides are swapped: for 4, against 0, ties 17. Won.
+- Keep rule: the mean has to reach the best plus 0.3, here 6.93. 6.11 does not. Round 12 is not kept under
+  BL2 either. Third round in a row without a keep.
+- What the numbers are worth: one judge gives the same pictures between 4.65 and 7.0. The colours of the
+  cars differ between two capture runs, which the judges see too. The picture sits between 6 and 7 of 10
+  under both versions. Additions of this size do not move it to 8.5.
+- Files: `hone/judge/bl-2-r10-sheet-a.jpg` to `-g.jpg`, `bl-2-r12-sheet-a.jpg` to `-g.jpg`,
+  `bl-2-r10-score5-1.json` to `-3.json`, `bl-2-r12-score5-1.json` to `-3.json`, `bl-2-r12-pair-a.json` to
+  `-g.json`, `bl-2-r12-pair-sum.json`.
+
+## The full run on the fifth merge, and gate P21 of the police
+
+Run 48480803887 on `79e28d6`: 26 green of 31. Red: the 4 jobs of the old release v2.1.0 (gates, touch,
+chase, smoke) and `batam police (this commit)`, POLICE 20/21, gate P21 in both attempts. `batam (this
+commit)` is green again.
+
+P21 came in with the fifth merge. It is the base's gate (a knot of two standing in the lane 100 m on, nine
+runs, each to be passed within 60 s). What the runs say:
+
+| run | page | the slowest of the nine runs | the six runs with a driven thing: nearest, centre to centre | P21 |
+|---|---|---|---|---|
+| 48474486218, the base `940dc29`, attempt 1 | no look in the code | 60.0 s, not past (its log line; the figures of the attempt were not kept) | not kept | red |
+| 48474486218, the base, attempt 2 | no look in the code | 37.2 s, a fallen motorbike; the six with a driven thing 18.1 s each | 0.01 to 0.80 m, no health lost | green |
+| 48480803887, `79e28d6`, attempts 1 and 2 | look on | 60.0 s, not past: two riders, at +0.0 m | 2.22 to 2.91 m | red |
+| 48487601462, `try/police-look0` | `?look=0` | 57.8 s: two riders, at +0.0 m | 2.22 to 2.91 m | green |
+
+- The look is not the cause. The base without any look code failed its first attempt with the same line as
+  here: 22.7 to 60.0 s, stood up to 16.7 s, 1.09 m off the tarmac. Its three runs with the fallen motorbike
+  (37.2, 22.8, 22.7 s) are the same to a tenth with the look on.
+- The base's green attempt is not a pass of the gate. In it the car's middle came within 0.01 m of the
+  van's middle with no health lost, and all six runs with a driven thing took 18.1 s, the time of an empty
+  road: the knot was not there. The reason is in the code. The test gives the knot's drivers `lost: true`
+  so that they stand. `bUpdate` (`src/03g-batam-play.js`, line 1430) takes every `lost` car more than 70 m
+  from the player off the map when `frameNo & 31` is 0. `frameNo` is counted in `frame()` of
+  `src/04-main.js` only, so it stands still while the test drives inside one `page.evaluate`. When the
+  page happens to be on a frame number that divides by 32, the knot, 100 m on, is gone at the first step.
+  By the code that is 1 start in 32; seen in 1 attempt of 5.
+- With the knot on the road the run "two riders, at +0.0 m" takes 57.8 to 60.0 s against the limit of
+  60 s: red in 3 attempts of 4, green once with 2.2 s to spare.
+- One run with `?look=0` was 2.2 s faster in that run than three runs without it, and its motorbike runs
+  differ both ways (35.7, 26.7, 21.0 s). One run does not say why. The base without look code gives the
+  figures of the look on, so the look itself is not what makes the difference.
+- Not changed here: the gate, its limit and the driver belong to the session that owns `agent/batam-map`.
+  A gate is not loosened on this branch to get a green run. Written up for that session in issue 27.
+
+## Handoff
+
+- The pull request (26) holds round 10 and five merges of the base. Draft, nothing merged to main, nobody
+  has played it.
+- Best under BL1 7.10 of 10 (v0 5.5); best under BL2 6.63. DONE_SCORE 8.5 not reached under either. Rounds
+  11 and 12 are on their own branches. Three rounds in a row were not kept: the item is at its plateau.
+- `batam police (this commit)` is red at P21 on this branch and, with its knot on the road, on the base.
+  It stays red here until the base's driver passes the knot in time or its limit is set anew by its owner.
+  The runs, the figures and the lines of code are in issue 27 (https://github.com/juw12/neon-coast/issues/27).
+- The frame rate on the ASUS is still unmeasured (its processor was at 100% each time it was looked at).
+- To get past 7: not more parts of the same kind. A different picture (lighting with shadows that fall on
+  the ground, textures on the walls, a nearer camera) is a new item with its own rubric version.

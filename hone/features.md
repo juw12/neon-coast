@@ -309,6 +309,8 @@
   Round 11 (kerb stones, trees with limbs, painted bands) tied 15 of 15 with it and sits on
   `try/batam-look-r11`. Round 12 (those, with clouds round the horizon, seats behind car glass and curtains
   in house windows) scored 6.97 and tied 15 of 15; it sits on `try/batam-look-r12`. Pass mark 8.5 not reached.
+  Under a second rubric version with closer views (BL2, `hone/rubric-batam-look-2.md`) round 10 scores 6.63
+  and round 12 scores 6.11; round 12 is not kept there either.
 - Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
   (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
   a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.

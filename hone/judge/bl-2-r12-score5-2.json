@@ -1,0 +1,149 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 4.0,
+        "C2": 5.0,
+        "C3": 4.0,
+        "C4": 6.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Wheels are primitive blue disks; no interiors visible; 'nothing that reads as a primitive' is violated.",
+        "C2": "Signs exist ('MINI MART'), but windows are flat textures without real depth; houses repeat identically.",
+        "C3": "Grass is a flat green texture; road edges are white lines, not modelled kerbs or verges.",
+        "C4": "Distinct times of day (dusk/night) are visible, but lighting is flat; headlight beams are simple cones without spill.",
+        "C5": "Figures are mannequins with no hands or facial features; 'stack of boxes' is a close description."
+      },
+      "fixes": [
+        "Model vehicle wheels with distinct tires and rims, and add visible interiors to stop them reading as primitive blocks.",
+        "Add geometry for kerbs and verges where roads meet grass, replacing the current simple texture boundaries or white lines.",
+        "Refine character models to include hands and facial features, as current figures lack human proportions and detail."
+      ],
+      "total": 4.65,
+      "seconds": 17.1
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 6.0,
+        "C2": 6.0,
+        "C3": 5.0,
+        "C4": 6.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Vehicles read as their kind at a glance: sedan, van, pickup, motorbike all recognizable with shaped bodies, round wheels with rims, glass, and paint that reflects. However, F1 sedan shows no interior through windows, lamps are basic rectangles, and the motorbike in E is primitive geometry without a convincing rider.",
+        "C2": "Shop fronts in G1/G3 have authored signs ('COFFEE', 'MINI MART', 'LAUNDRY') and glass shows interior shelves/glow at night; G2 has a visible door. But F2 daytime windows read as flat dark rectangles with no glass depth, and walls lack the light/shade variation described at anchor 7.",
+        "C3": "F3 shows road with crisp white lane markings reading as tarmac, and grass has a surface. But trees across all views remain primitive cones on cylindrical trunks with no crown light/dark detail; no kerbs or verges modeled; grass border is soft not clean.",
+        "C4": "Sheet C clearly distinguishes noon (bright blue sky), dusk (orange/pink sky), and night (dark with lit windows and car headlight glow on road). Shadows hold vehicles to ground. Falls short of anchor 7 because distance fade is weak and lighting is not 'one grade across the whole frame'.",
+        "C5": "E close-ups show player with rounded head/cap, body, arms, legs in human proportions; rider has yellow helmet, blue top. Clothes read clearly. But no faces, hands, or convincing walk; figures are smooth primitives without the detail described at anchor 7."
+      },
+      "fixes": [
+        "Model trees with a visible trunk and a crown that has light and dark foliage volume, not a single cone on a cylinder",
+        "Make daytime windows read as glass with interior depth and reflections (F2 currently shows flat dark rectangles)",
+        "Add visible vehicle interiors through windows and detail the motorbike so the rider sits like a person rather than a basic figure on primitive geometry"
+      ],
+      "total": 5.75,
+      "seconds": 20.4
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 6.5,
+        "C3": 6.5,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police car and bike each read at a glance as their kind: shaped bodies, tyred wheels with rims, glass, lamps (F1, G4, sheet D); seats and steering wheel show through the glass, but E1's bike (floating seat, slab fenders) reads primitive up close, so not 10.",
+        "C2": "Shop fronts have signs (COFFEE, MINI MART) and shelves behind glass, and night rooms glow (G1, G3); houses have roofs, door, frames (G2). But the tall blocks are flat boxes with repeating window grids and F2's panes are flat brown rectangles with no depth.",
+        "C3": "Road reads as tarmac with crisp white dashes and an edge line (F3, sheet B); grass has a border but is near-flat green, trees are trunked speckled blobs, and no kerb or verge is modelled.",
+        "C4": "Noon, dusk and night each get their own light and colour (sheet C); shadows hold cars to the ground, distance fades into the sky (F4), headlight pool and lit signs at night; but grass and sky stay flat and glow barely spills, so not 10.",
+        "C5": "Rounded head with cap, shirt with stripe and trousers read, rider sits astride the bike (E1-E4); but slab arms, blocky hands and a blank face hold it at the anchor, far from hands/faces at 10."
+      },
+      "fixes": [
+        "Buildings (w=0.25): break the repeating window grids on the tall blocks and give day glass depth - F2's flat brown panes are the weakest close-up the new sheets expose.",
+        "Ground and trees (w=0.25): model kerbs and verges at the road edge (F3), add tonal variation to the flat grass, and give trees structured crowns with real light/shade instead of speckled blobs.",
+        "People and motorbike (C5+C1): add hands and simple faces, soften the slab arms, and add a fork and seat mount to the bike so the E/F enlargements stop reading as primitives."
+      ],
+      "total": 6.75,
+      "seconds": 139.3
+    }
+  },
+  "quorum": 3,
+  "council_score": 5.75,
+  "criterion_median": {
+    "C1": 6.0,
+    "C2": 6.0,
+    "C3": 5.0,
+    "C4": 6.0,
+    "C5": 6.0
+  },
+  "criterion_spread": {
+    "C1": 3.0,
+    "C2": 1.5,
+    "C3": 2.5,
+    "C4": 1.0,
+    "C5": 3.0
+  },
+  "split_criteria": [
+    "C1",
+    "C5"
+  ],
+  "judge_total_range": [
+    4.65,
+    6.75
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model vehicle wheels with distinct tires and rims, and add visible interiors to stop them reading as primitive blocks."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add geometry for kerbs and verges where roads meet grass, replacing the current simple texture boundaries or white lines."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Refine character models to include hands and facial features, as current figures lack human proportions and detail."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Model trees with a visible trunk and a crown that has light and dark foliage volume, not a single cone on a cylinder"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Make daytime windows read as glass with interior depth and reflections (F2 currently shows flat dark rectangles)"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add visible vehicle interiors through windows and detail the motorbike so the rider sits like a person rather than a basic figure on primitive geometry"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Buildings (w=0.25): break the repeating window grids on the tall blocks and give day glass depth - F2's flat brown panes are the weakest close-up the new sheets expose."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Ground and trees (w=0.25): model kerbs and verges at the road edge (F3), add tonal variation to the flat grass, and give trees structured crowns with real light/shade instead of speckled blobs."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "People and motorbike (C5+C1): add hands and simple faces, soften the slab arms, and add a fork and seat mount to the bike so the E/F enlargements stop reading as primitives."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

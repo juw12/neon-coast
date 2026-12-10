@@ -1,0 +1,146 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 5.0
+      },
+      "evidence": {
+        "C1": "paint that shows the sky",
+        "C2": "signs",
+        "C3": "flat grey road",
+        "C4": "lamps glow at night",
+        "C5": "rider legs hang straight"
+      },
+      "fixes": [
+        "Replace flat grey road surface with textured tarmac and add modelled kerbs/verges",
+        "Vary housing assets to ensure no two neighbours look alike and add authored details",
+        "Correct motorbike rider posture and improve geometry to reduce primitive look"
+      ],
+      "total": 6.3,
+      "seconds": 88.7
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Sedan (F1) and van (G4) show shaped bodies, round wheels with rims, glass, lamps, and paint reflecting the sky; motorbike reads as its kind. Lacks visible interiors and rider sits stiffly, keeping it from 8+.",
+        "C2": "Shop fronts (G1) show signs 'COFFEE', 'MINI MART', 'LAUNDRY' with depth behind glass; night view (G3) shows lit rooms with visible shelves; house (G2) has door and awning. Walls have some shading but neighbours look similar.",
+        "C3": "Road has crisp white markings and clean edge to grass (F3), but trees remain simple green masses/cones without trunks and crowns showing light and dark variation. No wet patches or modelled kerbs.",
+        "C4": "Sheet C clearly distinguishes noon (bright blue), dusk (orange/pink sky), and night (dark with lit windows and headlight glow). Shadows hold vehicles to ground. Sky gradient visible in F4.",
+        "C5": "Player and rider (Sheet E) have rounded heads, bodies, arms, legs in roughly human proportions with readable clothes (pink shirt, green shirt). No visible hands or faces; rider pose is stiff."
+      },
+      "fixes": [
+        "Model trees with distinct trunks and crowns that have internal light/dark variation rather than simple cone/sphere masses",
+        "Add visible hands, faces and more natural seated/standing poses to the player and motorbike rider",
+        "Add vehicle interior detail (seats, dashboard, steering wheel visible through glass) to push toward 'shipped racing game' quality"
+      ],
+      "total": 6.4,
+      "seconds": 17.6
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 6.0,
+        "C3": 5.0,
+        "C4": 7.0,
+        "C5": 6.0
+      },
+      "evidence": {
+        "C1": "Sedan and van read at a glance: rims, glass, lamps, sky in paint; no interiors; motorbike crude up close in E.",
+        "C2": "G1 shopfronts have signs and shelf depth behind glass; house windows are flat opaque brown, neighbours repeat, walls barely shaded.",
+        "C3": "F3: tarmac speckle, crisp edge line, clean grass border; but trees stay cone-blobs, kerbs are flat strips, grass untextured.",
+        "C4": "Sheet C: noon, dusk, night clearly graded; night windows lit, headlight pool; F4 hazy horizon; glow does not spill.",
+        "C5": "Sheet E: rounded capped head, pink top and jeans read; but arms are plain tubes, no hands or face."
+      },
+      "fixes": [
+        "Rework trees with trunks and irregular two-tone crowns; model kerbs and verges; give grass and paving real surface variation.",
+        "Make daytime windows transmissive, reflective glass instead of opaque brown panels; vary facades between neighbours and deepen wall shading.",
+        "Add hands, simple faces and bent arms to people; detail the motorbike with frame, spokes and controls."
+      ],
+      "total": 6.15,
+      "seconds": 306.4
+    }
+  },
+  "quorum": 3,
+  "council_score": 6.4,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 5.0,
+    "C4": 7.0,
+    "C5": 6.0
+  },
+  "criterion_spread": {
+    "C1": 0.0,
+    "C2": 1.0,
+    "C3": 0.0,
+    "C4": 0.0,
+    "C5": 1.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    6.15,
+    6.4
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Replace flat grey road surface with textured tarmac and add modelled kerbs/verges"
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Vary housing assets to ensure no two neighbours look alike and add authored details"
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Correct motorbike rider posture and improve geometry to reduce primitive look"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Model trees with distinct trunks and crowns that have internal light/dark variation rather than simple cone/sphere masses"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add visible hands, faces and more natural seated/standing poses to the player and motorbike rider"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle interior detail (seats, dashboard, steering wheel visible through glass) to push toward 'shipped racing game' quality"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Rework trees with trunks and irregular two-tone crowns; model kerbs and verges; give grass and paving real surface variation."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Make daytime windows transmissive, reflective glass instead of opaque brown panels; vary facades between neighbours and deepen wall shading."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Add hands, simple faces and bent arms to people; detail the motorbike with frame, spokes and controls."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

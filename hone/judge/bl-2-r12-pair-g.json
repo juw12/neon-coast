@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "B"
+      ],
+      "vote": "B",
+      "reasons": [
+        "Version 2 is the winner because the provided images demonstrate higher adherence to the rubric's criteria for authored buildings and vehicles, specifically showing depth behind glass (curtains), visible vehicle interiors, and more detailed signage compared to Version 1.",
+        "Version 1 demonstrates higher asset fidelity, particularly in the building windows which show depth and interior detail compared to Version 2's flat textures, and provides a clearer view of the night shop fronts without obstruction."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show comparable quality across the rubric criteria. The visible differences are minor: VERSION 1 has a dark blue sedan and blue van while VERSION 2 has a red sedan and white van; VERSION 2's house windows show slightly more yellow interior light suggesting better glass depth (C2), while VERSION 1's darker vehicle paint may better show sky reflection (C1). These trade-offs roughly cancel out, and the text descriptions are essentially identical.",
+        "Both versions show nearly identical quality across all rubric criteria. The vehicles, buildings, lighting, and ground surfaces are modeled at the same level of detail. The only differences are cosmetic color choices (red vs blue sedan, white vs blue van), which do not meaningfully affect scoring under C1-C5."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The written descriptions are identical, so the images decide it: Version 2's vehicles show interiors through the glass (steering wheel and seats in the van and the sedan), matching C1's top anchors, and its building fronts add variety (curtained windows, more distinct shop signs) toward C2's 'no two neighbours alike', while Version 1's glass is flat and dark; Version 1's slightly clearer tree in G3 only touches C3, which is outweighed.",
+        "The two versions are near-identical in build quality across the shop fronts, house front, and van, but V2 renders the tree at night in G3 (an element the rubric's box explicitly names and C3 scores) while V1 shows none; V1's only counterweights—curtains behind the house windows and the van's visible interior through the glass—are minor and roughly offset by its dark, treeless night panel."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 1,
+    "tie": 2
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}
