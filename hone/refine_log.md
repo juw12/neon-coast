@@ -2338,6 +2338,9 @@ traffic is still an assumed table until that key exists, and nobody has played i
   check is a script in the scratch folder, not a gate.
 - GitHub's macOS computers were short on the day: three Batam jobs of the last run were dropped twice before
   they ran. They did run, on the same commit.
+- The page of run 48578933091 says "failure" after six starts: GitHub dropped `gates (v2.1.0)`, a job of the
+  old release that is allowed to fail, each time but one for want of a macOS computer. Every job of this
+  commit passed (havoc on the slowed computer on the fifth start).
 - The pushed commit `f2bd66e` is broken in the bigger build; `0f11de5` and later are not.
 - batam resume's local failures of run 22 were not looked into. The night sky was looked at and left.
 - Not played by hand, and not on a real phone. Everything that was a limit after run 22 and is not named
