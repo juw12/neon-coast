@@ -567,6 +567,46 @@ model service the job asked (GitHub Models) answers every request with the two l
 `python tools/batam_judge_page.py test/shots/batam <folder>` makes a page with the ten pictures and the
 eight places to choose from, and says how many are right (8 of 10 pass).
 
+### A bigger offline build with a picture of Batam from above (run 21)
+
+Juwen lifted the limit of one small file ("make it more storage offline"). There are now two offline files:
+
+| file | size | what is in it |
+|---|---|---|
+| `NeonCoast.html` | 3,024,900 bytes (2,954 KB) | the game as before; committed; every existing gate runs on it |
+| `NeonCoastHD.html` | 4,558,511 bytes (4,452 KB) | the same game with a picture of the whole island from above inside; built by `python build.py`, not committed; GitHub keeps it as the artifact `NeonCoastHD` of the `batam-hd` job |
+
+![The big map without the picture and with it](docs/batam-hd-map.jpg)
+
+The picture is **EOxCloudless 2016** ([cloudless.eox.at](https://cloudless.eox.at), by EOX IT Services GmbH;
+contains modified Copernicus Sentinel data 2016 & 2017; CC BY 4.0, the one year of that layer that may be used
+commercially; the credit is in the bigger build's credits). `python tools/batam_aerial.py` fetches 195 tiles
+(zoom 14, 1.27 MB), lays them in the map's own grid (3,395 x 2,875 dots of 10 m) and writes
+`src/hd/00-batam-aerial.js` (a JPEG of 1.15 MB, 1.53 MB as text). The game paints it under the land-use
+shapes of the ground, and on the far sheet that the radar and the big map (M) are drawn from.
+
+What it changes, seen side by side on five landmarks, two views from above and the big map: **the big map and
+the radar show the real island** (forest, cleared land, the reservoirs, the built-up north). **At eye level
+the gain is small**: the ground loses its flat green and beige, and is blurred, because one dot of the picture
+is 10 m of road. Buildings, cars and people are what they were. The picture is from 2016 and 2017: what was
+built or cleared since is missing from it, while the roads and buildings over it are today's OpenStreetMap.
+
+**Checked** (`python test/batam_hd.py`, H1 to H7, real Chrome, here on Windows): 7 of 7. The bigger build
+opens with the network off, asks for nothing and logs nothing; the picture lies where the map says (land by
+the game's own coast against how blue the picture is at 9,760 points: 0.629 where it is, 0.582 to 0.604 when
+shifted 150 m in any of eight directions); the far sheet follows the picture (0.973 on land); an emulated
+phone opens it; the frame rate on the emulated phone is 155 against 166 frames a second for the small build,
+in turn, three rounds each (the limit of the gate is 0.9 of the small build). Not checked: a real phone (the
+unpacked picture takes about 39 MB of memory there), and nobody has played this build. On GitHub (run
+48504804327, first attempt) the same seven gates pass: 116 against 122 frames a second.
+
+**Check 5 of the pass line was judged for the first time in this run**, here and not on GitHub: OpenCode's
+model on this computer named 10 of the 10 unlabelled pictures right, and 10 of 10 again when
+`python tools/batam_judge_audit.py` gave it the same pictures under new random names in an empty folder (so
+it reads the pictures, not a file). That makes the pass line 6 of 6 here (seed 890912) and 5 of 6 with check 5
+not run on GitHub, where there is no judge. The judge is a model given the eight place names to choose from,
+not somebody who lives in Batam.
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a
@@ -639,7 +679,8 @@ vehicle to 10° of turning in a minute flat out, hands off the wheel, on a road 
 (the most is the sedan, 4.8°).
 
 Where the figures come from. Figures only: no code, model, texture or sound was taken from anywhere, and
-no brand is named in the game.
+no brand is named in the game. (The one picture taken from outside is the island from above in the bigger
+build, credited there: see "A bigger offline build" above.)
 
 - The sedan: a 1.5 litre small saloon, 79 kW, 140 N m, 2,550 mm wheelbase, 0-100 km/h in 12 s, 170 km/h
   ([auto-data.net](https://www.auto-data.net/en/toyota-vios-iii-1.5-vvti-109hp-27760), a public data sheet).

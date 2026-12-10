@@ -332,4 +332,15 @@
   `BATAM_JUDGE_KEY`, `BATAM_JUDGE_MODEL`; `tools/batam_judge_page.py` makes a page for a person to judge the
   ten pictures. Not played by hand; bikes queue behind cars, nobody overtakes, no rule for a roundabout; the
   rules cost about 0.3 ms a game step (0.2 ms before).
-
+- Batam map, a bigger offline build (run 21, same branch, not released): `NeonCoastHD.html`, 4,558,511 bytes
+  against 3,024,900 for `NeonCoast.html`, is the same game with a picture of the island from above inside
+  (EOxCloudless 2016, Sentinel-2, 10 m a dot, CC BY 4.0, credited in its credits). `tools/batam_aerial.py`
+  makes `src/hd/00-batam-aerial.js` from 195 tiles; `python build.py` writes both files; the bigger one is not
+  committed (GitHub keeps it as the artifact `NeonCoastHD`). The ground, the far sheet, the radar and the big
+  map take the picture. `test/batam_hd.py`: 7 of 7 gates (network off, the picture where the map says: 0.629
+  against at most 0.604 shifted 150 m, the far sheet 0.973 with the picture, credits, an emulated phone, 155
+  against 166 frames a second for the small build). Seen side by side: the big map and the radar are the real
+  island; at eye level the gain is small (the ground is blurred, one dot is 10 m). The picture is from 2016
+  and 2017. Not tried on a real phone (about 39 MB of memory unpacked); not played by hand.
+  Check 5 of the pass line was judged for the first time, here only: OpenCode's model named 10 of 10
+  pictures, and 10 of 10 again under random names (`tools/batam_judge_audit.py`); on GitHub it is still not run.
