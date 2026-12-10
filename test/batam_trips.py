@@ -5,7 +5,8 @@ once; a fault that shows in 1 trip of 7 needs many trips and the seconds before 
 second is kept for the last 10 s. For every trip it prints the knocks (5 health or more), the crime points and
 the walkers who went down near by, and for a crime of a point or more, a knock of 20 or a trip that ended early
 it prints the looks before it: the car, the patrol cars, the walkers and everything on wheels around it.
-It also says how long the car stood still (in all, and the longest stand with what was around it 15 s in), and
+It also says how long the car stood still (in all, and the longest stand with what was around it 15 s and 60 s in, what holds each of
+them and what the checks' driver made of it), and
 for a trip that ran out of time where the car was and the last looks.
 
     python test/batam_trips.py [trips=8] [game seconds a trip may take=1800] [game seconds per call=10] [setup js]
@@ -13,6 +14,7 @@ for a trip that ran out of time where the car was and the last looks.
 Run it alone: two browsers side by side on a busy computer gave false failures (run 19).
 """
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -20,7 +22,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-URL = (ROOT / "NeonCoast.html").as_uri() + "#batam"
+# another build of the game to compare with: BATAM_TRIPS_HTML=<path to its NeonCoast.html>
+URL = Path(os.environ.get("BATAM_TRIPS_HTML") or ROOT / "NeonCoast.html").resolve().as_uri() + "#batam"
 TRIPS = int(sys.argv[1]) if len(sys.argv) > 1 else 8
 LIMIT = float(sys.argv[2]) if len(sys.argv) > 2 else 1800
 SETUP = sys.argv[4] if len(sys.argv) > 4 else ""
@@ -77,10 +80,15 @@ BATCH = """([seconds]) => {
                 const dx = v.x - c.x, dz = v.z - c.z;
                 if (v === c || dx * dx + dz * dz > 40 * 40) continue;
                 others.push([v.type, v.driver || 'nobody', +(dx * fx + dz * fz).toFixed(1), +(dx * fz - dz * fx).toFixed(1), +v.vf.toFixed(1),
-                             +(Math.cos(v.h - c.h)).toFixed(2), v.siren ? 1 : 0]);
+                             +(Math.cos(v.h - c.h)).toFixed(2), v.siren ? 1 : 0,
+                             // what holds it: 1 it gives way, 2 it follows or goes round, 4 the box ahead of its nose, 8 on its way round something
+                             v.ai ? (v.ai.why | 0) + (v.ai.boxed ? 4 : 0) + (v.ai.round ? 8 : 0) : 0]);
             }
             ring.push({ t: +window.__t.toFixed(2), x: +c.x.toFixed(1), z: +c.z.toFixed(1), h: +c.h.toFixed(2), v: +c.vf.toFixed(1), hp: Math.round(c.hp),
-                        on: B.onRoad(c.x, c.z, 0) ? 1 : 0, stars: s.stars, pts: +s.pts.toFixed(2), ram: +s.took.ram.toFixed(1), shot: +s.took.shot.toFixed(1), cops, walkers, others });
+                        on: B.onRoad(c.x, c.z, 0) ? 1 : 0, stars: s.stars, pts: +s.pts.toFixed(2), ram: +s.took.ram.toFixed(1), shot: +s.took.shot.toFixed(1), cops, walkers, others,
+                        // the checks' driver: s it has stood behind something, s of patience, whether it sees something, on its way round how many
+                        auto: B.auto ? [+B.auto.jam.toFixed(1), +B.auto.wait.toFixed(1), B.auto.sees ? 1 : 0, B.auto.round ? (B.auto.rounds || [0]).length : 0,
+                                        (B.auto.jammed && B.auto.jammed.length) | 0, +Math.min(99, B.auto.cap).toFixed(1)] : null });
             if (ring.length > 40) ring.shift();
             // standing still: how long in all, the longest stand, where, and what was around the car 15 s into it
             const stand = window.__stand = window.__stand || { total: 0, run: 0, longest: 0, at: null, look: null, runLook: null };
@@ -88,14 +96,17 @@ BATCH = """([seconds]) => {
                 stand.total += 0.25;
                 stand.run += 0.25;
                 if (stand.run === 15) stand.runLook = ring[ring.length - 1];
+                if (stand.run === 60) stand.lateLook = ring[ring.length - 1];
                 if (stand.run > stand.longest) {
                     stand.longest = stand.run;
                     stand.at = [+(window.__t - stand.run).toFixed(1), Math.round(c.x), Math.round(c.z)];
                     stand.look = stand.runLook;
+                    stand.late = stand.lateLook;
                 }
             } else {
                 stand.run = 0;
                 stand.runLook = null;
+                stand.lateLook = null;
             }
             // a walker beside or just in front of the moving car: how near, and what it was doing
             if (Math.abs(c.vf) > 5) {
@@ -180,7 +191,7 @@ BATCH = """([seconds]) => {
              stars: s.stars, pts: +s.pts.toFixed(2), ram: +s.took.ram.toFixed(1), shot: +s.took.shot.toFixed(1), last: s.last, hint: s.hint,
              trafficHits: window.__trafficHits || 0,
              road: road ? road.name : '', toGo: Math.round(Math.hypot(r.x - goal.x, r.z - goal.z)), lastLooks: ring.slice(-6),
-             stand: { total: +stood.total.toFixed(1), longest: +stood.longest.toFixed(1), at: stood.at, road: standRoad ? standRoad.name : '', look: stood.look } };
+             stand: { total: +stood.total.toFixed(1), longest: +stood.longest.toFixed(1), at: stood.at, road: standRoad ? standRoad.name : '', look: stood.look, late: stood.late } };
 }"""
 
 
@@ -206,7 +217,12 @@ def show_look(look, down_ids=frozenset()):
           f"stars {look['stars']} pts {look['pts']} ram {look['ram']} shot {look['shot']} cops {look['cops']} | {told}", flush=True)
     close = sorted((o for o in look['others'] if abs(o[2]) < 30 and abs(o[3]) < 8), key=lambda o: abs(o[2]) + abs(o[3]))[:4]
     if close:
-        print('            wheels: ' + '; '.join(f"{o[0]} ({o[1]}{', siren' if o[6] else ''}) ahead {o[2]} right {o[3]} v {o[4]} {'same way' if o[5] > 0.5 else 'towards' if o[5] < -0.5 else 'across'}" for o in close), flush=True)
+        held = lambda o: ''.join(word for bit, word in ((1, ', gives way'), (2, ', follows'), (4, ', in its box'), (8, ', going round')) if len(o) > 7 and o[7] & bit)
+        print('            wheels: ' + '; '.join(f"{o[0]} ({o[1]}{', siren' if o[6] else ''}{held(o)}) ahead {o[2]} right {o[3]} v {o[4]} {'same way' if o[5] > 0.5 else 'towards' if o[5] < -0.5 else 'across'}" for o in close), flush=True)
+    if look.get('auto'):
+        a = look['auto']
+        print(f"            the driver: stood behind something {a[0]} s, patience {a[1]} s, {'sees something' if a[2] else 'sees nothing'}, "
+              f"on its way round {a[3]}, holds {a[4]} for jammed, cap {a[5]} m/s", flush=True)
 
 
 with sync_playwright() as p:
@@ -262,6 +278,9 @@ with sync_playwright() as p:
             print(f"      the longest stand: {stand['longest']} s from t {stand['at'][0]} at ({stand['at'][1]}, {stand['at'][2]}) on {stand['road']!r}; "
                   f"15 s into it:", flush=True)
             show_look(stand["look"])
+            if stand.get("late"):
+                print("      and 60 s into it:", flush=True)
+                show_look(stand["late"])
         longest_stand = max(longest_stand, stand["longest"])
         print(f"TRIP {trip}: {result['what'] or 'time'} state {result['state']} after {result['t'] / 60:.1f} game min ({time.time() - began:.0f} s real), "
               f"hp {result['hp']}, peak stars {peak}, crimes in a call {trip_crimes}, between two calls {result['gapCrimes']}, "
