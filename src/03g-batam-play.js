@@ -1391,8 +1391,8 @@ function bUpdate(dt, realDt, shown) {
 }
 
 // ---------- a driver for the checks: follows the route, on the left ----------
-const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1, shift: 0, cap: Infinity, round: null, wait: 0, squeezed: false, jam: 0, jammed: null, sees: false };
-const B_DRIVER = { side: 3.5, brake: 5 };          // m/s2 the driver of the checks asks of the real car
+const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1, shift: 0, cap: Infinity, round: null, rounds: [], wait: 0, squeezed: false, jam: 0, jammed: [], sees: false };
+const B_DRIVER = { side: 3.5, brake: 5, kerb: 0.5 };          // m/s2 the driver of the checks asks of the real car; m of tarmac it keeps beside the line it steers along
 // the point `dist` metres further along the found way than piece `i`, position `u` on it
 function bAlongRoute(i, u, dist, out) {
   const pts = bNav.pts;
@@ -1456,19 +1456,19 @@ function bDriverSees(car, range) {
 // The same for one that has a driver and still does not move: nose to nose with a rider who waits for the car that
 // waits for it (193 s in a trip of run 20), the driver gives it B_AUTO_ROUND.jam s, longer than anybody gives way
 // (7 s), and then goes round it too.
-const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2, jam: 12 };
+const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2, jam: 12, knot: 9 };
 function bAutoRound(car, near, off, half, dt) {
   const R = B_AUTO_ROUND;
   const myLat = (car.x - near.x) * near.dz - (car.z - near.z) * near.dx;       // m left of the middle of the road
   let stood = null;
   let stoodAt = Infinity;
-  let stoodLat = 0;
-  let stoodWid = 0;
   let stoodLen = 0;
   let oncoming = Infinity;
   let oncomingStands = false;
-  let kept = false;
   const from = R.from + Math.abs(car.vf);
+  const was = bAuto.jammed || [];
+  const still = [];                                                            // what stands ahead: [it, m ahead, m left of the middle, width, length]
+  const keptJam = [];
   for (const o of vehicles) {
     if (o === car) continue;
     const dx = o.x - near.x;
@@ -1476,21 +1476,20 @@ function bAutoRound(car, near, off, half, dt) {
     const ahead = dx * near.dx + dz * near.dz + 1;                             // `near` is a metre ahead of the car
     const lat = dx * near.dz - dz * near.dx;
     if (ahead > from + R.clear || Math.abs(lat) > half + 2.5) continue;
-    // one with a driver that has not moved for as long as the car has stood (R.jam), and stays that one until it moves or is passed
-    const jammed = o.driver && !o.dead && Math.hypot(o.vx, o.vz) < 0.5 && (bAuto.jam > R.jam || bAuto.jammed === o);
-    if (o === bAuto.jammed && jammed && ahead > -12 && ahead <= from + R.clear) kept = true;
+    // one with a driver that has not moved for as long as the car has stood (R.jam), and stays one until it moves or is passed
+    const jammed = o.driver && !o.dead && Math.hypot(o.vx, o.vz) < 0.5 && (bAuto.jam > R.jam || was.includes(o));
+    if (jammed && ahead > -12 && was.includes(o)) keptJam.push(o);
     if (o.dead || !o.driver || jammed) {
       // what it takes of the road as it lies there: a bike on its side across the lane is 2 m wide, not 0.8
       const cross = Math.abs(Math.sin(o.h) * near.dz - Math.cos(o.h) * near.dx);
       const along = Math.abs(Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz);
       const wid = cross * o.t.len + along * o.t.wid;
       const len = along * o.t.len + cross * o.t.wid;
-      if (Math.hypot(o.vx, o.vz) > 0.5 || ahead >= stoodAt || ahead > from || ahead < -((car.t.len + len) / 2 + 1)) continue;
-      if (Math.abs(lat - off) > (car.t.wid + wid) / 2 + R.pass) continue;
+      if (Math.hypot(o.vx, o.vz) > 0.5 || ahead > from || ahead < -((car.t.len + len) / 2 + 1)) continue;
+      still.push([o, ahead, lat, wid, len]);
+      if (ahead >= stoodAt || Math.abs(lat - off) > (car.t.wid + wid) / 2 + R.pass) continue;
       stood = o;
       stoodAt = ahead;
-      stoodLat = lat;
-      stoodWid = wid;
       stoodLen = len;
     } else if (ahead > 0 && Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz < -0.5) {
       if (ahead < oncoming) {
@@ -1499,6 +1498,32 @@ function bAutoRound(car, near, off, half, dt) {
       }
     }
   }
+  // The knot: what stands beside or just beyond the nearest one, with less than the car's width and a little air
+  // between them, is gone round with it in one go. (Two riders that waited for each other at a crossing: the driver
+  // went round the first, had the second in the box ahead of its nose and stood for the rest of the trip.)
+  const knot = [];
+  let lo = 0;
+  let hi = 0;
+  if (stood) {
+    let far = stoodAt;
+    const gap = car.t.wid + 2 * R.tight;
+    for (let grown = true; grown;) {
+      grown = false;
+      for (const s of still) {
+        if (knot.includes(s[0])) continue;
+        const sLo = s[2] - s[3] / 2;
+        const sHi = s[2] + s[3] / 2;
+        if (s[0] !== stood && (s[1] < stoodAt - 1 || s[1] > far + R.knot || sLo > hi + gap || sHi < lo - gap)) continue;
+        lo = knot.length ? Math.min(lo, sLo) : sLo;
+        hi = knot.length ? Math.max(hi, sHi) : sHi;
+        far = Math.max(far, s[1]);
+        knot.push(s[0]);
+        grown = true;
+      }
+    }
+  }
+  const stoodLat = (lo + hi) / 2;
+  const stoodWid = hi - lo;
   let want = 0;
   bAuto.cap = Infinity;
   if (stood) {
@@ -1536,9 +1561,10 @@ function bAutoRound(car, near, off, half, dt) {
     bAuto.wait = 0;
     bAuto.squeezed = false;
   }
-  if (stood && stood.driver && !stood.dead) bAuto.jammed = stood;
-  else if (!kept) bAuto.jammed = null;
-  bAuto.round = want !== 0 ? stood : null;                                     // the box ahead of its nose does not hold it for this one
+  for (const o of knot) if (o.driver && !o.dead && !keptJam.includes(o)) keptJam.push(o);
+  bAuto.jammed = keptJam;
+  bAuto.round = want !== 0 ? stood : null;                                     // the box ahead of its nose does not hold it for these
+  bAuto.rounds = want !== 0 ? knot : [];
   bAuto.shift += clamp(want - bAuto.shift, -R.slide * dt, R.slide * dt);
   return bAuto.shift;
 }
@@ -1570,10 +1596,28 @@ function bAutopilot(car, dt) {
   const start = { x: car.x, z: car.z, dx: Math.sin(car.h), dz: Math.cos(car.h), e: pts[i + 1][2] };
   const near = bAlongRoute(i, u, 1, Object.assign({}, start));
   // on its way round something it aims nearer its nose: from 12 m behind a thing it got to three quarters of the way over
-  const aim = bAlongRoute(i, u, (bAuto.round ? 3.5 : 6) + speed * 0.45, Object.assign({}, start));
+  let reach = (bAuto.round ? 3.5 : 6) + speed * 0.45;
+  let aim = bAlongRoute(i, u, reach, Object.assign({}, start));
   // keep left: the left half of a two-way road, the left lane of a wide one-way road
-  const half = BM.eHalf[aim.e];
-  const keep = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  let half = BM.eHalf[aim.e];
+  let keep = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  // It does not cut a corner: the straight line from the car to where it aims stays on the tarmac, or it aims
+  // nearer its nose. (On the 4 m wide one-way out of the ferry terminal, a bend of 70 degrees, the middle of the car
+  // was 0.1 m off the inside of the bend for a quarter of a second: the builds before run 20 did the same, and the
+  // sample of check 3 only fell on it once the driver set off without creeping first.)
+  if (!bAuto.round && Math.abs(bAuto.shift) < 0.01 && near.dx * aim.dx + near.dz * aim.dz < 0.97) {
+    for (let n = 0; n < 5 && reach > 3; n++) {
+      const tx = aim.x + aim.dz * keep;
+      const tz = aim.z - aim.dx * keep;
+      let on = true;
+      for (let w = 0.25; w < 0.9 && on; w += 0.25) on = bOnRoad(lerp(car.x, tx, w), lerp(car.z, tz, w), -B_DRIVER.kerb);
+      if (on) break;
+      reach = Math.max(3, reach * 0.75);
+      aim = bAlongRoute(i, u, reach, Object.assign({}, start));
+      half = BM.eHalf[aim.e];
+      keep = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+    }
+  }
   const off = keep + bAutoRound(car, near, keep, half, dt);
   const ax = aim.x + aim.dz * off - car.x;
   const az = aim.z - aim.dx * off - car.z;
