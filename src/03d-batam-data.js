@@ -619,11 +619,120 @@ function bBuildingAt(x, z) {
   for (let k = m.bCellStart[c]; k < m.bCellStart[c + 1]; k++) {
     const i = m.bCellList[k];
     if (m.bKind[i] === 7 || x < m.bBox[i * 4] || x > m.bBox[i * 4 + 2] || z < m.bBox[i * 4 + 1] || z > m.bBox[i * 4 + 3]) continue;
+    bSetBack(i);
     let inside = false;
     for (let a = m.bo[i], b = m.bo[i + 1] - 1; a < m.bo[i + 1]; b = a++) {
       if ((m.bz[a] > z) !== (m.bz[b] > z) && x < ((m.bx[b] - m.bx[a]) * (z - m.bz[a])) / (m.bz[b] - m.bz[a]) + m.bx[a]) inside = !inside;
     }
     if (inside) return i;
+  }
+  return -1;
+}
+
+// ---------- a building that stands in a road ----------
+// OpenStreetMap gives a road as a line and a house as an outline, and the game draws the line 5 to 14 m wide. In
+// the lanes of the housing estates about one building in four then stands in the tarmac, by under a metre up to
+// 3 m: a wall on the road, and the traffic that kept its lane drove into it (run 20: the knocks "with nothing on
+// wheels within 9 m" were two such houses, the same two on every trip). The road wins. The first time a building
+// is drawn or touched, each corner that stands in a road or within B_SETBACK.gap of it is drawn back to the kerb,
+// straight away from the middle of the road. Left as mapped: a corner more than B_SETBACK.most inside (the building
+// lies across the road), and a building that would lose more than half its ground or turn inside out.
+const B_SETBACK = { gap: 0.3, most: 3.6, keep: 0.5, reach: 11, passes: 2 };
+const bSetBacks = { seen: 0, drawn: 0, left: 0 };
+const bSetBackHit = {};
+let bSetBackDone = null;               // per building: 0 not looked at, 1 as mapped, 2 drawn back, 3 left in the road
+const bSetBackArea = (a, n) => {
+  let sum = 0;
+  for (let k = 0; k < n; k++) {
+    const q = a + ((k + 1) % n);
+    sum += BM.bx[a + k] * BM.bz[q] - BM.bx[q] * BM.bz[a + k];
+  }
+  return sum / 2;
+};
+function bSetBack(i) {
+  const m = BM;
+  if (!bSetBackDone) bSetBackDone = new Uint8Array(m.bo.length);
+  if (bSetBackDone[i]) return;
+  bSetBackDone[i] = 1;
+  if (m.bKind[i] === 7) return;                      // a canopy has no walls
+  bSetBacks.seen++;
+  const a = m.bo[i];
+  const n = m.bo[i + 1] - a;
+  let was = null;
+  let stuck = false;
+  for (let pass = 0; pass < B_SETBACK.passes; pass++) {
+    let moved = false;
+    for (let k = a; k < a + n; k++) {
+      if (!bNearRoad(m.bx[k], m.bz[k], B_SETBACK.reach, 7, bSetBackHit) || (m.ef[bSetBackHit.e] & 16)) continue;   // a bridge passes over
+      const kerb = m.eHalf[bSetBackHit.e] + B_SETBACK.gap;
+      if (bSetBackHit.d >= kerb - 0.02) continue;
+      if (kerb - bSetBackHit.d > B_SETBACK.most || bSetBackHit.d < 0.05) {
+        stuck = true;
+        continue;
+      }
+      if (!was) was = [Array.from(m.bx.subarray(a, a + n)), Array.from(m.bz.subarray(a, a + n)), bSetBackArea(a, n)];
+      // inside the box the building had: the grid of walls lists it by that box
+      m.bx[k] = clamp(bSetBackHit.x + ((m.bx[k] - bSetBackHit.x) / bSetBackHit.d) * kerb, m.bBox[i * 4], m.bBox[i * 4 + 2]);
+      m.bz[k] = clamp(bSetBackHit.z + ((m.bz[k] - bSetBackHit.z) / bSetBackHit.d) * kerb, m.bBox[i * 4 + 1], m.bBox[i * 4 + 3]);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  if (was) {
+    const now = bSetBackArea(a, n);
+    let bent = false;                                 // four corners stay a shape without a dent: its roof is two triangles
+    if (n === 4) {
+      for (let k = 0; k < 4 && !bent; k++) {
+        const p = a + k;
+        const q = a + ((k + 1) % 4);
+        const r = a + ((k + 2) % 4);
+        bent = ((m.bx[q] - m.bx[p]) * (m.bz[r] - m.bz[q]) - (m.bz[q] - m.bz[p]) * (m.bx[r] - m.bx[q])) * was[2] < 0;
+      }
+    }
+    if (bent || now * was[2] <= 0 || Math.abs(now) < Math.abs(was[2]) * B_SETBACK.keep) {
+      for (let k = 0; k < n; k++) {
+        m.bx[a + k] = was[0][k];
+        m.bz[a + k] = was[1][k];
+      }
+      stuck = true;
+    } else {
+      bSetBackDone[i] = 2;
+      bSetBacks.drawn++;
+    }
+  }
+  if (stuck && bSetBackDone[i] !== 2) {
+    bSetBackDone[i] = 3;
+    bSetBacks.left++;
+  }
+}
+
+// the building with a wall within r metres of a spot (or that the spot is inside), -1 for none: no canopies
+function bWallNear(x, z, r) {
+  const m = BM;
+  const c0 = clamp(Math.floor((x - r - m.X0) / B_CELL), 0, m.GW - 1);
+  const c1 = clamp(Math.floor((x + r - m.X0) / B_CELL), 0, m.GW - 1);
+  const r0 = clamp(Math.floor((z - r - m.Z0) / B_CELL), 0, m.GH - 1);
+  const r1 = clamp(Math.floor((z + r - m.Z0) / B_CELL), 0, m.GH - 1);
+  for (let row = r0; row <= r1; row++) {
+    for (let col = c0; col <= c1; col++) {
+      const c = row * m.GW + col;
+      for (let k = m.bCellStart[c]; k < m.bCellStart[c + 1]; k++) {
+        const i = m.bCellList[k];
+        if (m.bKind[i] === 7 || x + r < m.bBox[i * 4] || x - r > m.bBox[i * 4 + 2] || z + r < m.bBox[i * 4 + 1] || z - r > m.bBox[i * 4 + 3]) continue;
+        bSetBack(i);
+        let inside = false;
+        let best = r * r;
+        for (let a = m.bo[i], b = m.bo[i + 1] - 1; a < m.bo[i + 1]; b = a++) {
+          const dx = m.bx[b] - m.bx[a];
+          const dz = m.bz[b] - m.bz[a];
+          if ((m.bz[a] > z) !== (m.bz[b] > z) && x < (dx * (z - m.bz[a])) / dz + m.bx[a]) inside = !inside;
+          const len2 = dx * dx + dz * dz;
+          const t = len2 > 0 ? clamp(((x - m.bx[a]) * dx + (z - m.bz[a]) * dz) / len2, 0, 1) : 0;
+          best = Math.min(best, (x - m.bx[a] - dx * t) ** 2 + (z - m.bz[a] - dz * t) ** 2);
+        }
+        if (inside || best < r * r) return i;
+      }
+    }
   }
   return -1;
 }
