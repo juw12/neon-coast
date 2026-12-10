@@ -11753,6 +11753,8 @@ function bPickNext(e, fwd) {
   }
   return options[options.length - 2];
 }
+const B_PICK_AT = 45;          // m before the end of its edge at which a driver knows where it turns (16 until run 20: too late for the others to read)
+let bStepNo = 0;               // steps of the game so far (03j counts): how fresh what a driver noted about itself is
 // the spot `dist` metres further along the way a driver is going: x, z, the direction of travel, the edge
 const bSpot = { x: 0, z: 0, dx: 0, dz: 1, e: 0 };
 function bAhead(a, s, dist) {
@@ -11815,7 +11817,7 @@ function bLaneFollow(v) {
   let s = bProject(a.e, v.x, v.z);
   const dCur = bProj.d;
   let remain = a.fwd ? m.eLen[a.e] - s : s;
-  if (remain < 16 && a.ne === -1) {
+  if (remain < B_PICK_AT && a.ne === -1) {
     a.ne = bPickNext(a.e, a.fwd);
     if (a.ne < 0) a.ne = -2;
   }
@@ -11831,20 +11833,32 @@ function bLaneFollow(v) {
   }
   if (a.ne === -2 && remain < 3) a.lost = true;              // the end of a one-way with no way on
   const speed = Math.abs(v.vf);
-  const look = (v.type === 'bike' ? 5 : 6.5) + speed * 0.4;
+  // pulling out round something that stands, it looks less far ahead: with the full length a van that set out 8 m
+  // behind a car was 1.7 m to the side when it got there, and it needs 2.4
+  const look = ((v.type === 'bike' ? 5 : 6.5) + speed * 0.4) * (a.round ? 0.6 : 1);
   const here = bAhead(a, s, 0);
   const hx = here.dx;
   const hz = here.dz;
+  // where it is on its road, for the others (03j): metres along the edge, metres left of the middle, and when
+  a.s = s;
+  a.lat = (v.x - here.x) * hz - (v.z - here.z) * hx;
+  a.at = bStepNo;
   const far = bAhead(a, s, look + 12);
   const bend = 1 - (hx * far.dx + hz * far.dz);
   a.bend = bend;                                             // who turns gives way to who drives on (03j)
+  const fx = far.x;
+  const fz = far.z;
+  const fdx = far.dx;
+  const fdz = far.dz;
   const p = bAhead(a, s, look);
-  const off = bLaneOffset(v, p.e);
+  const off = bLaneOffset(v, p.e) + (a.dodge || 0);          // dodge: round something that stands in its lane (03j)
+  a.fx = fx + fdz * off;                                     // its lane further on: the line the others read round a bend
+  a.fz = fz - fdx * off;
   a.cx = p.x + p.dz * off;
   a.cz = p.z - p.dx * off;
   a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)));
 }
-const bTraffic = { on: true, people: true, gaveWay: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
+const bTraffic = { on: true, people: true, gaveWay: 0, kept: 0, merged: 0, dodged: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
 function bSpawnTraffic(minD, maxD, parked) {
   if (!bTraffic.on) return null;
   const m = BM;
@@ -14369,7 +14383,8 @@ const B_YIELD = {
   least: 0.8, margin: 2,   // m between its nose and the other's side: the least with which it still waits, and what it stops at when it has the room
   short: 1.5,              // m of its own way it stops short by
   reach: 90,               // m around it that it looks at
-  patience: 7, go: 4       // s of standing after which it goes, and for how long: no queue waits for ever
+  patience: 7, go: 4,      // s of standing after which it goes, and for how long: no queue waits for ever
+  bend: 0.03               // 1 - cos of the turn of its road within its look ahead from which the other's line is read along the road
 };
 const bCrossing = { ahead: 0, room: 0, then: 0 };
 const bWay = { x: 0, z: 0 };
@@ -14397,15 +14412,40 @@ function bHeading(v, out) {
 }
 // Is v about to cross the line that car drives along? 0 no; 1 yes, and v can still stop short of it;
 // 2 yes, and v is in it already or too fast to stop: v drives on and clears it.
+// The line is the road: a driver whose road bends within its look ahead is read along its lane (where it is,
+// where it aims, its lane 12 m further on, and straight on from there), not along the way it points now.
+// (Until run 20 the line was straight from where the other was heading: on a bend it ran off the road.)
 function bCross(v, car) {
   const speed = Math.hypot(car.vx, car.vz);
   if (speed < 3) return 0;                                      // the other stands or creeps: nobody to wait for
-  const ux = car.vx / speed;
-  const uz = car.vz / speed;
-  const dx = v.x - car.x;
-  const dz = v.z - car.z;
-  const ahead = dx * ux + dz * uz;                              // m the other has to go until it is level
-  if (ahead < 0 || ahead > speed * B_YIELD.time + 10) return 0;
+  const reach = speed * B_YIELD.time + 10;
+  const b = car.ai;
+  if (car.driver === 'player' || !b || b.cx === undefined || b.fx === undefined || !(b.bend > B_YIELD.bend) || bStepNo - b.at > B_FOLLOW.fresh) {
+    return bCrossLine(v, car, car.x, car.z, car.vx / speed, car.vz / speed, 0, reach, speed);
+  }
+  let x0 = car.x;
+  let z0 = car.z;
+  let done = 0;
+  for (let k = 0; k < 2; k++) {
+    const x1 = k ? b.fx : b.cx;
+    const z1 = k ? b.fz : b.cz;
+    const seg = Math.hypot(x1 - x0, z1 - z0);
+    if (seg < 1) continue;
+    const got = bCrossLine(v, car, x0, z0, (x1 - x0) / seg, (z1 - z0) / seg, done, k ? reach : done + seg, speed);
+    if (got) return got;
+    done += seg;
+    x0 = x1;
+    z0 = z1;
+  }
+  return 0;
+}
+// the same for one straight piece of the other's way: from (ox, oz) along (ux, uz), which the other reaches after
+// `gone` metres, as far as `end` metres of its way
+function bCrossLine(v, car, ox, oz, ux, uz, gone, end, speed) {
+  const dx = v.x - ox;
+  const dz = v.z - oz;
+  const ahead = gone + dx * ux + dz * uz;                       // m the other has to go until it is level
+  if (ahead < gone - (gone > 0 ? 3 : 0) || ahead > end) return 0;
   bHeading(v, bWay);
   const hx = bWay.x;
   const hz = bWay.z;
@@ -14464,12 +14504,18 @@ function bYield(v) {
     // the player's car is across its line: it brakes for it
     cap = Math.sqrt(2 * B_YIELD.ease * Math.max(0, bCrossing.ahead - (player.car.t.len + v.t.len) / 2 - 2));
   }
+  if (mine0 === 0 && player.car && player.car !== v && a.go <= 0) cap = Math.min(cap, bMergePlayer(v));   // it joins the road the player's car comes along
   if (a.go <= 0) {
     for (const o of vehicles) {
       if (o === v || o === player.car || !o.driver || !o.ai) continue;
       const dx = o.x - v.x;
       const dz = o.z - v.z;
       if (dx * dx + dz * dz > B_YIELD.reach * B_YIELD.reach) continue;
+      const join = bMerge(v, o);                                // they come to one node and leave it the same way
+      if (join < Infinity) {                                    // the line of the other may lie before the node: that is bCross's, below
+        cap = Math.min(cap, join);
+        bTraffic.merged++;                                      // steps, for the checks
+      }
       const mine = bCross(v, o);                                // it is about to cross the other's line
       if (mine === 1 && bHasWay(o, v)) {
         cap = Math.min(cap, Math.sqrt(2 * B_YIELD.ease * Math.max(0, bCrossing.room)));
@@ -14490,6 +14536,282 @@ function bYield(v) {
     }
   } else if (a.wait > 0) {
     a.wait = Math.max(0, a.wait - bStep * 2);
+  }
+  return cap;
+}
+// ---------- going the same way, joining a road, and what stands in the lane (run 20) ----------
+// Until here a driver behind another had the city's rule only: a box straight ahead of its nose, 6 m and 0.8 m
+// for each m/s, and full brakes when something is in it. Round a bend the box points off the road, and behind
+// a slower one it is too short. Recorded over 14 drives across the island: 16 knocks between two going the same
+// way, and 17 against a wreck or a bike with nobody on it, which the queue behind pushed into after 7 s.
+const B_FOLLOW = {
+  reach: 95,               // m around it that it looks at: 30 m and its speed to what stands, and 45 m beyond that for who comes the other way
+  gap: 2.5,                // m between two bumpers when both stand
+  ease: 4,                 // m/s2 it slows with behind another
+  side: 0.35,              // m beyond the two half widths within which the one in front is in its lane
+  pass: 0.8, least: 2.7,   // m of air it leaves beside something that stands; m between the two centres at the least (the city's box is 2.3 m to each side)
+  from: 30, slide: 2.5,    // m before it at which it starts to move over, m/s it moves over with
+  pull: 5, back: 4, to: 9, room: 7,   // it stands closer than `pull` m behind what it has to go round: it backs up, for `back` s at most, until
+                           // `to` m lie between them, when `room` m behind it are free (pulling out sideways takes about 8 m of road)
+  over: 0.6,               // m wider it aims while it is still behind it
+  held: 8, let: 10,        // m beyond it an oncoming driver may be once it is on its way round; m short of it that driver stands to let it finish
+  pace: 6, clear: 45,      // m/s past it; m beyond it that have to be free of oncoming drivers when it needs their half
+  fresh: 2                 // steps a driver's note of where it is on its road may be old
+};
+const B_MERGE = {
+  window: 3,               // s between its arrival and the player's car's at one node that count as a meeting
+  after: 1.5,              // s the other is there before it: no meeting, it follows
+  head: 1.5, len: 6,       // s and m it has to be ahead of the other at the node to go first out of turn
+  pick: 2.5,               // m/s2 it is taken to pick up speed with
+  short: 5, far: 16,       // m before the node the one who waits stands, at the least and at the most
+  reach: 60                // m from the node within which the other counts
+};
+const bNodeAt = { x: 0, z: 0, dx: 0, dz: 1 };
+// the node a driver comes to next and the direction its next edge leaves it in; and how straight on that is (1 straight, 0 a right angle)
+function bNextLeg(a) {
+  const m = BM;
+  const c = a.ne >> 1;
+  const atB = a.ne & 1;
+  const j0 = atB ? m.eo[c + 1] - 1 : m.eo[c];
+  const j1 = atB ? j0 - 1 : j0 + 1;
+  const len = Math.hypot(m.px[j1] - m.px[j0], m.pz[j1] - m.pz[j0]) || 1;
+  bNodeAt.x = m.px[j0];
+  bNodeAt.z = m.pz[j0];
+  bNodeAt.dx = (m.px[j1] - m.px[j0]) / len;
+  bNodeAt.dz = (m.pz[j1] - m.pz[j0]) / len;
+  return bNodeAt;
+}
+function bStraightOn(a) {
+  if (a.turnOf === a.ne) return a.turn;
+  const m = BM;
+  const i1 = a.fwd ? m.eo[a.e + 1] - 1 : m.eo[a.e];
+  const i0 = a.fwd ? i1 - 1 : i1 + 1;
+  const len = Math.hypot(m.px[i1] - m.px[i0], m.pz[i1] - m.pz[i0]) || 1;
+  const leg = bNextLeg(a);
+  a.turnOf = a.ne;
+  a.turn = ((m.px[i1] - m.px[i0]) * leg.dx + (m.pz[i1] - m.pz[i0]) * leg.dz) / len;
+  return a.turn;
+}
+function bToNode(a) {
+  return a.fwd ? BM.eLen[a.e] - a.s : a.s;
+}
+// Two drivers come to one node from two roads and leave it on the same one (a slip road, a fork that closes, the
+// ring of a roundabout): the speed v may have so that it stands before the node while o goes first. Infinity when
+// they do not meet, when v goes first, or when v is too near to stop.
+// Who goes first: a siren, the bigger road, who drives straighter on (the ring before who joins it), who is there sooner.
+function bMerge(v, o) {
+  const a = v.ai;
+  const b = o.ai;
+  if (a.ne < 0 || b.e === a.e || b.e < 0 || b.lost || bStepNo - b.at > B_FOLLOW.fresh) return Infinity;
+  const m = BM;
+  if ((a.fwd ? m.eb[a.e] : m.ea[a.e]) !== (b.fwd ? m.eb[b.e] : m.ea[b.e])) return Infinity;
+  const ro = bToNode(b);
+  if (ro > B_MERGE.reach) return Infinity;
+  if (b.ne >= 0) {
+    if ((b.ne >> 1) !== (a.ne >> 1)) return Infinity;           // it leaves the node another way: lines that cross are bCross's
+  } else {
+    const leg = bNextLeg(a);                                    // it has not chosen yet: it counts when v's road is straight on for it
+    const speed = Math.hypot(o.vx, o.vz) || 1;
+    if ((o.vx * leg.dx + o.vz * leg.dz) / speed < 0.5) return Infinity;
+  }
+  const rv = bToNode(a);
+  const tv = rv / Math.max(Math.abs(v.vf), 4);
+  const to = ro / Math.max(Math.abs(o.vf), 4);
+  // no meeting when o is through `after` s before v (v follows it then), or when v is there so much sooner that
+  // o does not have to brake behind it: `head` s and `len` m, and the way o gains on it while it picks up o's pace
+  const vo = Math.max(o.vf, 4);
+  const dv = Math.max(0, o.vf - Math.max(0, v.vf));
+  if (tv - to > B_MERGE.after || to - tv > B_MERGE.head + B_MERGE.len / vo + (dv * dv) / (2 * B_MERGE.pick * vo)) return Infinity;
+  const so = bSiren(o);
+  let first = so;                                               // does o go first?
+  if (so === bSiren(v)) {
+    const ca = m.ef[a.e] & 7;
+    const cb = m.ef[b.e] & 7;
+    if (ca !== cb) first = cb < ca;
+    else {
+      const sa = bStraightOn(a);
+      const sb = b.ne >= 0 ? bStraightOn(b) : 1;
+      if (Math.abs(sa - sb) > 0.05) first = sb > sa;
+      else if (Math.abs(tv - to) > 0.3) first = to < tv;
+      else first = (b.side || 0) > (a.side || 0);
+    }
+  }
+  // where v stands while it waits: short of the node by as much as keeps its nose out of the other's lane, which
+  // at a shallow join begins well before the node
+  const sin = Math.abs(Math.sin(v.h) * Math.cos(o.h) - Math.cos(v.h) * Math.sin(o.h));
+  const short = clamp(((v.t.wid + o.t.wid) / 2 + 1) / Math.max(sin, 0.2) + v.t.len / 2, B_MERGE.short, B_MERGE.far);
+  const room = rv - short;
+  // too near to stop counts while it has not begun to wait at this node: one that crept up to its line at 1 m/s
+  // was "too near" there and drove on in front of the other
+  const stops = a.heldAt === a.ne || room >= (v.vf * v.vf) / (2 * B_YIELD.brake);
+  // v goes first, or it is too near to stop: it drives on. One that comes in ahead of it all the same is followed (bFollow)
+  if (!first || !stops) return Infinity;
+  a.heldAt = a.ne;
+  return Math.sqrt(2 * B_YIELD.ease * Math.max(0, room));
+}
+// the same for the player's car, which has no chosen way: it counts when it drives at the node v comes to and
+// along the road v is about to join. It always goes first.
+function bMergePlayer(v) {
+  const a = v.ai;
+  const car = player.car;
+  if (a.ne < 0 || a.s === undefined) return Infinity;
+  const speed = Math.hypot(car.vx, car.vz);
+  if (speed < 3) return Infinity;
+  const ux = car.vx / speed;
+  const uz = car.vz / speed;
+  const leg = bNextLeg(a);
+  if (ux * leg.dx + uz * leg.dz < 0.5) return Infinity;
+  const dx = leg.x - car.x;
+  const dz = leg.z - car.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1 || d > speed * B_YIELD.time + 10 || (dx * ux + dz * uz) / d < 0.94) return Infinity;
+  if (ux * Math.sin(v.h) + uz * Math.cos(v.h) > 0.94) return Infinity;       // on v's own road behind it: that is following
+  const rv = bToNode(a);
+  if (Math.abs(rv / Math.max(Math.abs(v.vf), 4) - d / speed) > B_MERGE.window) return Infinity;
+  const room = rv - B_MERGE.short;
+  if (room < (v.vf * v.vf) / (2 * B_YIELD.brake)) return Infinity;
+  return Math.sqrt(2 * B_YIELD.ease * Math.max(0, room));
+}
+// Along its road: the speed v may have behind the one in front of it in its lane, on this edge or the next, and
+// a.dodge, the metres it moves over to get round something that stands there with nobody driving it.
+function bFollow(v) {
+  const a = v.ai;
+  if (a.lost || a.e === undefined || a.e < 0 || a.s === undefined) return Infinity;
+  const m = BM;
+  const F = B_FOLLOW;
+  const e = a.e;
+  const dir = a.fwd ? 1 : -1;
+  const remain = bToNode(a);
+  const ne = a.ne >= 0 ? a.ne >> 1 : -1;
+  const nfwd = a.ne >= 0 && !(a.ne & 1);
+  const half = m.eHalf[e];
+  const hx = Math.sin(v.h);
+  const hz = Math.cos(v.h);
+  const myLat = a.lat;
+  const lane = bLaneOffset(v, e);
+  let cap = Infinity;
+  let oncoming = Infinity;                                      // m to the nearest driver coming the other way on this edge
+  let stoodAt = Infinity;                                       // the nearest thing that stands in its lane: m ahead, m left of the middle, its width
+  let stoodLat = 0;
+  let stoodWid = 0;
+  let stoodLen = 0;
+  let stood = null;
+  let behind = Infinity;                                        // m of free road behind its tail, in its lane
+  for (const o of vehicles) {
+    if (o === v) continue;
+    const dx = o.x - v.x;
+    const dz = o.z - v.z;
+    if (dx * dx + dz * dz > F.reach * F.reach) continue;
+    const b = o.ai;
+    const need = (v.t.wid + o.t.wid) / 2;
+    const noted = !!o.driver && o.driver !== 'player' && !o.dead && !!b && b.e >= 0 && !b.lost && b.s !== undefined && bStepNo - b.at <= F.fresh;
+    let ahead;
+    let lat;
+    let pace;
+    if (noted) {
+      if (b.e === e) {
+        ahead = (b.s - a.s) * dir;
+        if (b.fwd !== a.fwd) {
+          if (ahead > 0 && ahead < oncoming) oncoming = ahead;
+          if (ahead > 0 && b.round && !a.round) {
+            // it comes the other way and is on its way round something that stands in its lane, through v's half:
+            // v lets it finish and stands short of that thing. (Both braking for each other, they stood nose to
+            // nose beside it for good.)
+            const goal = bLaneOffset(o, e) + (b.dodge || 0);            // where it is going, m left of the middle its way
+            if (goal - o.t.wid / 2 < 0 && Math.abs(-goal - myLat) < need + F.side) {
+              const to = (bProject(e, b.round.x, b.round.z) - a.s) * dir;
+              if (to > 0) cap = Math.min(cap, Math.sqrt(2 * F.ease * Math.max(0, to - (v.t.len + b.round.t.len) / 2 - F.let)));
+            }
+          } else if (ahead > 0 && -b.lat > 0 && Math.abs(-b.lat - myLat) < need + F.side) {
+            // one that comes the other way in v's half of the road: both brake
+            cap = Math.min(cap, Math.sqrt(2 * F.ease * Math.max(0, ahead / 2 - (v.t.len + o.t.len) / 2 - F.gap)));
+          }
+          continue;
+        }
+      } else if (b.e === ne && b.fwd === nfwd) {
+        ahead = remain + (nfwd ? b.s : m.eLen[ne] - b.s);
+      } else continue;
+      lat = b.lat;
+      pace = Math.max(0, o.vf);
+    } else {
+      // the player's car, one with nobody in it, a wreck, a cruiser in a chase: where it is on this driver's road
+      let s = bProject(e, o.x, o.z);
+      if (bProj.d <= half + 2.5) {
+        bEdgePoint(e, s, bEdgeAt);
+        ahead = (s - a.s) * dir;
+        lat = ((o.x - bEdgeAt.x) * bEdgeAt.dz - (o.z - bEdgeAt.z) * bEdgeAt.dx) * dir;
+      } else {
+        if (ne < 0) continue;
+        s = bProject(ne, o.x, o.z);
+        if (bProj.d > m.eHalf[ne] + 2.5) continue;
+        bEdgePoint(ne, s, bEdgeAt);
+        ahead = remain + (nfwd ? s : m.eLen[ne] - s);
+        lat = ((o.x - bEdgeAt.x) * bEdgeAt.dz - (o.z - bEdgeAt.z) * bEdgeAt.dx) * (nfwd ? 1 : -1);
+      }
+      pace = Math.max(0, o.vx * hx + o.vz * hz);
+      // it stands and nobody will drive it on: v goes round it
+      if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5 && ahead > -((v.t.len + o.t.len) / 2 + 1) && ahead < F.from + Math.abs(v.vf) && ahead < stoodAt
+          && Math.abs(lat - lane) < Math.max(need + F.pass, F.least)) {
+        stoodAt = ahead;
+        stood = o;
+        stoodLat = lat;
+        stoodWid = o.t.wid;
+        stoodLen = o.t.len;
+      }
+      if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5) continue;     // what stands is gone round below, or left to the city's rule (wait, then push past)
+    }
+    if (Math.abs(lat - myLat) > need + F.side) continue;
+    if (ahead <= 0.5) {
+      behind = Math.min(behind, -ahead - (v.t.len + o.t.len) / 2);
+      continue;
+    }
+    const room = ahead - (v.t.len + o.t.len) / 2 - F.gap;
+    cap = Math.min(cap, Math.sqrt(pace * pace * F.ease / (o.t.brake || 10) + 2 * F.ease * Math.max(0, room)));
+  }
+  // round what stands: on the side that needs less, when the road has the room and nobody comes
+  let want = 0;
+  if (stoodAt < Infinity) {
+    const apart = Math.max((v.t.wid + stoodWid) / 2 + F.pass, F.least);
+    const edge = half - v.t.wid / 2 + 1.2;                      // the verge counts: parked bikes stand 0.7 m off the tarmac
+    const left = stoodLat + apart;
+    const right = stoodLat - apart;
+    const oneway = m.ef[e] & 8;
+    const leftOk = left <= edge;
+    // once it is on its way round, it goes on unless one is almost there: turning back half out, it blocked both halves
+    const rightOk = right >= -edge && (oneway || right - v.t.wid / 2 >= 0 || oncoming > Math.max(0, stoodAt) + (a.round === stood ? F.held : F.clear));
+    if (leftOk && (!rightOk || Math.abs(left - lane) <= Math.abs(right - lane))) want = left - lane;
+    else if (rightOk) want = right - lane;
+    else if (right >= -edge && stoodAt > 0.5 && Math.abs(stoodLat - myLat) <= (v.t.wid + stoodWid) / 2 + F.side) {
+      // the room is there but somebody comes the other way: it waits far enough back to pull out when they are through
+      cap = Math.min(cap, Math.sqrt(2 * F.ease * Math.max(0, stoodAt - (v.t.len + stoodLen) / 2 - F.to)));
+    }
+    if (want !== 0) {
+      if (stoodAt < 15) cap = Math.min(cap, F.pace);
+      // not beside it yet: no faster than it can still stop behind it
+      if (stoodAt > 0.5 && Math.abs(stoodLat - myLat) <= (v.t.wid + stoodWid) / 2 + F.side) {
+        const room = stoodAt - (v.t.len + stoodLen) / 2;
+        cap = Math.min(cap, Math.sqrt(2 * F.ease * Math.max(0, room - 1)));
+        // it aims a little wider until it is beside it (the wheel follows the aim late), where the road has the room
+        const wide = want + Math.sign(want) * F.over;
+        if (lane + wide <= edge && lane + wide >= -edge) want = wide;
+        // too close behind it to pull out (it stopped right in front): back up first
+        if (a.rev > 0) {
+          if (room >= F.to || behind < 2) a.rev = 0;
+        } else if (room < F.pull && Math.abs(v.vf) < 0.4) {
+          a.backT = (a.backT || 0) + bStep;
+          if (a.backT > 1) {
+            a.backT = 0;
+            if (behind > F.room) a.rev = F.back;
+          }
+        }
+      }
+    }
+  }
+  a.round = want !== 0 ? stood : null;                          // the city's box ahead of its nose does not hold it for this one
+  const now = a.dodge || 0;
+  if (want !== now) {
+    a.dodge = now + clamp(want - now, -F.slide * bStep, F.slide * bStep);
+    if (now === 0 && want !== 0) bTraffic.dodged++;             // for the checks
   }
   return cap;
 }
@@ -14653,6 +14975,18 @@ if (BATAM) {
     return own >= theirs ? 0.3 : 0;
   };
   copGap = bCopGap;
+  // the city's box ahead of a driver's nose, but what the driver is on its way round is not in it: with it in,
+  // the driver stood 7 s behind a wreck it had the room to pass, and then pushed into it
+  const bBlockedCity = blockedAhead;
+  blockedAhead = function (v, range) {
+    const skip = v.ai && v.ai.round;
+    if (!skip) return bBlockedCity(v, range);
+    const x = skip.x;
+    skip.x += 1e6;                                                                   // out of the box for this look
+    const got = bBlockedCity(v, range);
+    skip.x = x;
+    return got;
+  };
   clearLine = bClearLine;
   respawn = bRespawnPolice;
   const bFollowTraffic = laneFollow;
@@ -14665,10 +14999,28 @@ if (BATAM) {
       v.ai.want = cap;
       bTraffic.gaveWay++;                                                             // steps, for the checks
     }
+    const behind = bFollow(v);
+    if (behind < v.ai.want) {
+      v.ai.want = behind;
+      bTraffic.kept++;                                                                // steps, for the checks
+    }
+    if (v.ai.rev > 0 && v.ai.round) {
+      // backing up to pull out round what stands: until it stands along the road again (the city's driver backs up with
+      // the wheel turned, to get off a wall; straight back along its own nose it came out where it had started, and
+      // pulled out short a second and a third time). Going backwards the wheel turns it the other way, so it aims off
+      // the road's direction by as much as its nose is off it.
+      bEdgePoint(v.ai.e, v.ai.s, bEdgeAt);
+      const sign = v.ai.fwd ? 1 : -1;
+      const off = clamp(Math.atan2(Math.sin(v.h) * bEdgeAt.dz * sign - Math.cos(v.h) * bEdgeAt.dx * sign,
+        Math.sin(v.h) * bEdgeAt.dx * sign + Math.cos(v.h) * bEdgeAt.dz * sign), -0.5, 0.5);
+      v.ai.cx = v.x + Math.sin(v.h - off) * 10;
+      v.ai.cz = v.z + Math.cos(v.h - off) * 10;
+    }
   };
   const bUpdateJobs = update;
   update = function (dt, realDt, shown) {
     bStep = dt;
+    bStepNo++;
     bUpdateJobs(dt, realDt, shown);
     if (state === 'play' && !bigMap.open) {
       if (wanted.stars > 0) {

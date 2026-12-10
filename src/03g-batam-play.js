@@ -124,6 +124,8 @@ function bPickNext(e, fwd) {
   }
   return options[options.length - 2];
 }
+const B_PICK_AT = 45;          // m before the end of its edge at which a driver knows where it turns (16 until run 20: too late for the others to read)
+let bStepNo = 0;               // steps of the game so far (03j counts): how fresh what a driver noted about itself is
 // the spot `dist` metres further along the way a driver is going: x, z, the direction of travel, the edge
 const bSpot = { x: 0, z: 0, dx: 0, dz: 1, e: 0 };
 function bAhead(a, s, dist) {
@@ -186,7 +188,7 @@ function bLaneFollow(v) {
   let s = bProject(a.e, v.x, v.z);
   const dCur = bProj.d;
   let remain = a.fwd ? m.eLen[a.e] - s : s;
-  if (remain < 16 && a.ne === -1) {
+  if (remain < B_PICK_AT && a.ne === -1) {
     a.ne = bPickNext(a.e, a.fwd);
     if (a.ne < 0) a.ne = -2;
   }
@@ -202,20 +204,32 @@ function bLaneFollow(v) {
   }
   if (a.ne === -2 && remain < 3) a.lost = true;              // the end of a one-way with no way on
   const speed = Math.abs(v.vf);
-  const look = (v.type === 'bike' ? 5 : 6.5) + speed * 0.4;
+  // pulling out round something that stands, it looks less far ahead: with the full length a van that set out 8 m
+  // behind a car was 1.7 m to the side when it got there, and it needs 2.4
+  const look = ((v.type === 'bike' ? 5 : 6.5) + speed * 0.4) * (a.round ? 0.6 : 1);
   const here = bAhead(a, s, 0);
   const hx = here.dx;
   const hz = here.dz;
+  // where it is on its road, for the others (03j): metres along the edge, metres left of the middle, and when
+  a.s = s;
+  a.lat = (v.x - here.x) * hz - (v.z - here.z) * hx;
+  a.at = bStepNo;
   const far = bAhead(a, s, look + 12);
   const bend = 1 - (hx * far.dx + hz * far.dz);
   a.bend = bend;                                             // who turns gives way to who drives on (03j)
+  const fx = far.x;
+  const fz = far.z;
+  const fdx = far.dx;
+  const fdz = far.dz;
   const p = bAhead(a, s, look);
-  const off = bLaneOffset(v, p.e);
+  const off = bLaneOffset(v, p.e) + (a.dodge || 0);          // dodge: round something that stands in its lane (03j)
+  a.fx = fx + fdz * off;                                     // its lane further on: the line the others read round a bend
+  a.fz = fz - fdx * off;
   a.cx = p.x + p.dz * off;
   a.cz = p.z - p.dx * off;
   a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)));
 }
-const bTraffic = { on: true, people: true, gaveWay: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
+const bTraffic = { on: true, people: true, gaveWay: 0, kept: 0, merged: 0, dodged: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
 function bSpawnTraffic(minD, maxD, parked) {
   if (!bTraffic.on) return null;
   const m = BM;
