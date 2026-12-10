@@ -1,4 +1,4 @@
-"""The police on the Batam map, checked in real Chrome: python test/batam_police.py
+﻿"""The police on the Batam map, checked in real Chrome: python test/batam_police.py
 
 Gates P1 to P21. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
 chase in seconds the checks step the game themselves (NEON.batam.police.run: the same update, 60 steps to the
@@ -61,7 +61,7 @@ EXTRA_ARGS = os.environ.get("NEON_CHROME_ARGS", "").split()
 BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "NeonCoast.html"
-URL = GAME.as_uri() + "#batam"
+URL = GAME.as_uri() + "?look=0#batam"
 SHOTS = ROOT / "test" / "shots" / "batam"
 REF = ROOT / "test" / "batam-ref.json.gz"
 GATES = 21
