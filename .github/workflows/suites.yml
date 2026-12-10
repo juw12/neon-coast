@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "the id of the one job to run (build, batam, batam-physics, batam-map, batam-jobs, batam-police, batam-resume, batam-look, batam-hd, suite); empty: all. live-app: the app on the internet, by hand only"
+        description: "the id of the one job to run (build, batam, batam-physics, batam-map, batam-jobs, batam-police, batam-resume, batam-look, batam-hd, batam-busy, suite); empty: all. live-app: the app on the internet, by hand only"
         required: false
         default: ""
       os:
@@ -607,7 +607,7 @@ jobs:
           if-no-files-found: ignore
 
   # The bigger offline build: NeonCoastHD.html, the same game with a picture of Batam from above inside
-  # (src/hd/00-batam-aerial.js, made by tools/batam_aerial.py). build.py writes it here; test/batam_hd.py, H1 to H7:
+  # (src/hd/00-batam-aerial.js, made by tools/batam_aerial.py). build.py writes it here; test/batam_hd.py, H1 to H10:
   # the small file carries no picture, the bigger one opens with the network off, the picture lies where the map
   # says, the far sheet is that picture, the credits, an emulated phone, the frame rate against the small build.
   # The built file is kept with the logs.
@@ -673,6 +673,65 @@ jobs:
             logs/
             test/batam-hd-result.json
             test/shots/batam/hd-*.png
+          if-no-files-found: ignore
+
+
+  # How busy the roads are by the clock in Batam (part 3k of src/03g-batam-play.js): test/batam_busy.py, B1 to B6.
+  # Steady is where the game starts and is as it was; "Batam time now" takes the hour at UTC+7 and a table of the
+  # day. The table is an assumption, not measured traffic: the gates check that the game does what the table
+  # says, at fixed instants and at this moment, on the road, in the pause menu, and at what frame rate.
+  batam-busy:
+    name: batam busy, traffic by the clock in Batam (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-busy' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the gates, up to two times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam busy, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $log = "logs/batam-busy-$attempt.txt"
+            "::group::batam-busy attempt $attempt"
+            python test/batam_busy.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^BATAM BUSY \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN)")) {
+              $text = $line.Line
+              if ($text.Length -gt 700) { $text = $text.Substring(0, 700) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += $(if ($passedAt) { "  batam-busy passed on attempt $passedAt." } else { "  batam-busy failed twice." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs and the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-busy
+          path: |
+            logs/
+            test/batam-busy-result.json
           if-no-files-found: ignore
 
   suite:
