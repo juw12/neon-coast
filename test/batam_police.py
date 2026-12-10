@@ -53,7 +53,7 @@ GAME = ROOT / "NeonCoast.html"
 URL = GAME.as_uri() + "#batam"
 SHOTS = ROOT / "test" / "shots" / "batam"
 REF = ROOT / "test" / "batam-ref.json.gz"
-GATES = 14
+GATES = 17
 
 # the rules as the README states them; the game's own numbers are read too and must agree
 COP_FROM, COP_TO = 85.0, 215.0     # m from the player a patrol car joins at
@@ -82,6 +82,16 @@ SIDE_FROMS = [14, 20, 26, 32, 38]  # m from the junction the van starts at, at 8
 HELD_UP = 0.5                      # s the rider may take longer through the junction than alone
 CROSS_LIMIT = 25                   # s for both to be through
 GAVE_WAY = 4                       # crossings of the 20 in which the van has to have slowed for the rider, at least
+
+QUEUE_SECS, QUEUE_PAST = 16, 40        # s the queue of P15 drives behind the van; s the three behind it have to get past it once it stands
+QUEUE_GAP = 4.0                    # m between two of the queue (centre to centre), at the least
+MERGE_MAIN = 60                    # m from the fork the driver that goes first starts at, at 12 m/s
+MERGE_SIDES = [20, 26, 32, 38, 44, 50, 56, 62]  # m from the fork the van that joins starts at, at 8 m/s
+MERGE_LIMIT = 30                   # s for both to be through
+MERGE_HELD = 1.0                   # s the one that goes first may take longer than alone
+MERGE_WAITED = 3                   # meetings of the 8 in which the van has to have held back, at least
+ROUND_FROMS = [0, 55, 70, 85, 100, 115, 130]    # m beyond the standing car the oncoming driver of P17 starts at (0: nobody comes)
+ROUND_LIMIT = 30                   # s for the van to be past the standing car and the oncoming driver past both
 
 # P14: the staged junction. Arguments: the start, m of the rider, m of the van (a list), s at most.
 CROSSING = r"""([hx, hz, mainFrom, sideFroms, limit]) => {
@@ -187,6 +197,254 @@ CROSSING = r"""([hx, hz, mainFrom, sideFroms, limit]) => {
   B.traffic.people = true;
   const road = B.roadAt(nx, nz, 20);
   return { node: best.node, x: nx, z: nz, d: best.d, cls: best.cls, sideCls: best.sideCls, name: road ? road.name : '', rows };
+}"""
+
+# P15 to P17 (run 20): the traffic among itself along a road. The staged scenes share these helpers.
+STAGE_EDGE = r"""
+  const B = NEON.batam, m = B.map, P = B.police;
+  const clamp1 = (x) => Math.max(-1, Math.min(1, x));
+  // the point `s` metres along edge e from its A end, and the direction towards B there
+  const edgeAt = (e, s) => {
+    let j = m.eo[e], left = Math.max(0, s);
+    const end = m.eo[e + 1] - 1;
+    for (;;) {
+      const seg = Math.hypot(m.px[j + 1] - m.px[j], m.pz[j + 1] - m.pz[j]) || 1;
+      if (left <= seg || j + 1 === end) {
+        const ux = (m.px[j + 1] - m.px[j]) / seg, uz = (m.pz[j + 1] - m.pz[j]) / seg;
+        left = Math.min(left, seg);
+        return { x: m.px[j] + ux * left, z: m.pz[j] + uz * left, ux, uz };
+      }
+      left -= seg;
+      j++;
+    }
+  };
+  // where a driver keeps on its road (the game's rule, with side 0.2): metres left of the middle
+  const laneOf = (type, e) => {
+    const half = m.eHalf[e];
+    if (m.ef[e] & 8) return type === 'bike' ? half * 0.35 : half >= 3.4 ? half * 0.45 : 0;
+    return type === 'bike' ? half * 0.68 : half >= 5.5 ? half * 0.72 : half * 0.5;
+  };
+  // a driver on edge e, `s` metres from its A end, going towards B (fwd) or A, in its lane; `more` goes into its ai
+  const driver = (type, e, s, fwd, speed, more, who) => {
+    const p = edgeAt(e, s);
+    const tx = fwd ? p.ux : -p.ux, tz = fwd ? p.uz : -p.uz;
+    const off = more && more.off !== undefined ? more.off : laneOf(type, e);
+    const v = NEON.addVehicle(type, p.x + tz * off, p.z - tx * off, Math.atan2(tx, tz), who === undefined ? 'ai' : who);
+    if (who === undefined) {
+      NEON.snapLane(v);
+      Object.assign(v.ai, { e, fwd, ne: -1, side: 0.2, pace: 1, lost: false }, more || {});
+    }
+    Object.assign(v, { vx: tx * speed, vz: tz * speed, vf: speed });
+    return v;
+  };
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  // a two-way road near the start with a bend in it: 70 degrees or more between 40 and 210 m, no corner of over 29 degrees in 10 m
+  const bendRoad = (hx, hz) => {
+    let best = null;
+    for (let e = 0; e < m.eLen.length; e++) {
+      const cls = m.ef[e] & 7;
+      if ((m.ef[e] & (8 | 16)) || cls < 2 || cls > 5 || m.eLen[e] < 250 || m.eHalf[e] < 3) continue;
+      const p0 = edgeAt(e, 0);
+      const d = Math.hypot(p0.x - hx, p0.z - hz);
+      if (d > 9000 || (best && d >= best.d)) continue;
+      let turn = 0, worst = 0, prev = edgeAt(e, 30);
+      for (let s = 40; s <= 210; s += 10) {
+        const q = edgeAt(e, s);
+        const ang = Math.acos(clamp1(prev.ux * q.ux + prev.uz * q.uz));
+        turn += ang;
+        worst = Math.max(worst, ang);
+        prev = q;
+      }
+      if (turn < 1.22 || worst > 0.5) continue;
+      best = { e, d, turn, worst };
+    }
+    return best;
+  };
+"""
+
+# P15: a queue round a bend behind a slow van, which then stops for good. Arguments: the start, s of the queue, s at most for the three to get past.
+QUEUE = "([hx, hz, secs, stopSecs]) => {" + STAGE_EDGE + r"""
+  const best = bendRoad(hx, hz);
+  if (!best) return null;
+  const e = best.e;
+  const park = edgeAt(e, 4);                          // the player's car stands at the start of the stretch, behind them all
+  const me = B.carAt(park.x, park.z, 'sedan');
+  B.traffic.people = false;
+  NEON.setWanted(0);
+  const kept = B.traffic.kept || 0, dodged = B.traffic.dodged || 0;
+  // a slow van and three behind it that would go faster
+  const van = driver('van', e, 105, true, 5, { pace: 0.45 });
+  const rest = [driver('bike', e, 78, true, 14, { pace: 1.2 }), driver('sedan', e, 52, true, 14, { pace: 1.1 }), driver('bike', e, 26, true, 14, { pace: 1.2 })];
+  const all = [van].concat(rest);
+  const hp = all.map((v) => v.hp);
+  const lostNow = () => all.reduce((sum, v, k) => sum + (hp[k] - v.hp), 0);
+  const res = { e, d: best.d, turn: best.turn, cls: m.ef[e] & 7, half: m.eHalf[e], len: m.eLen[e] };
+  let near = 1e9, steps = 0;
+  while (steps < secs * 60) {
+    P.run(3);
+    steps += 3;
+    for (let k = 1; k < all.length; k++) near = Math.min(near, apart(all[k], all[k - 1]));
+  }
+  res.queue = { lost: lostNow(), near, van: +van.vf.toFixed(1), paces: rest.map((v) => +v.vf.toFixed(1)), kept: (B.traffic.kept || 0) - kept };
+  // the van stops for good: nobody drives into it, and the three get past it
+  van.ai.lost = true;
+  const at = { x: van.x, z: van.z, ux: Math.sin(van.h), uz: Math.cos(van.h) };
+  const lost0 = lostNow();
+  let near2 = 1e9;
+  steps = 0;
+  const past = () => rest.filter((v) => (v.x - van.x) * at.ux + (v.z - van.z) * at.uz > 8).length;
+  while (steps < stopSecs * 60 && past() < 3) {
+    P.run(3);
+    steps += 3;
+    for (const v of rest) near2 = Math.min(near2, apart(v, van));
+  }
+  res.stop = { lost: lostNow() - lost0, near: near2, past: past(), secs: steps / 60, dodged: (B.traffic.dodged || 0) - dodged, vanV: +Math.hypot(van.vx, van.vz).toFixed(1) };
+  for (const v of all) NEON.removeVehicle(v);
+  B.traffic.people = true;
+  const road = B.roadAt(edgeAt(e, 120).x, edgeAt(e, 120).z, 20);
+  res.name = road ? road.name : '';
+  return res;
+}"""
+
+# P17: a car that stands in the lane, a van behind it and a driver who comes the other way. Arguments: the start,
+# m beyond the car the other starts at (0: nobody comes), s at most.
+ROUND = "([hx, hz, froms, limit]) => {" + STAGE_EDGE + r"""
+  const best = bendRoad(hx, hz);
+  if (!best) return null;
+  const e = best.e;
+  const park = edgeAt(e, 4);
+  const me = B.carAt(park.x, park.z, 'sedan');
+  const meAt = [me.x, me.z, me.h];
+  B.traffic.people = false;
+  const rows = [];
+  for (const from of froms) {
+    NEON.setWanted(0);
+    B.phys.put(meAt[0], meAt[1], meAt[2], 0);
+    const dodged = B.traffic.dodged || 0;
+    // a car that stands in the lane with nobody driving it on, a van that comes up behind it, and one that comes the other way
+    const dead = driver('sedan', e, 150, true, 0, { lost: true });
+    const van = driver('van', e, 80, true, 9);
+    const other = from ? driver('sedan', e, 150 + from, false, 9) : null;
+    const all = other ? [dead, van, other] : [dead, van];
+    const hp = all.map((v) => v.hp);
+    const at = { ux: Math.sin(dead.h), uz: Math.cos(dead.h) };
+    const past = (v, sign, by) => ((v.x - dead.x) * at.ux + (v.z - dead.z) * at.uz) * sign > by;
+    let steps = 0, nearDead = 1e9, nearOther = 1e9, stood = 0;
+    while (steps < limit * 60 && !(past(van, 1, 12) && (!other || past(other, -1, 12)))) {
+      P.run(3);
+      steps += 3;
+      nearDead = Math.min(nearDead, apart(van, dead));
+      if (other) nearOther = Math.min(nearOther, apart(van, other));
+      if (Math.hypot(van.vx, van.vz) < 0.5) stood += 3 / 60;
+    }
+    rows.push({ from, lost: all.map((v, k) => hp[k] - v.hp), secs: steps / 60, vanPast: past(van, 1, 12), otherPast: !other || past(other, -1, 12),
+      nearDead, nearOther, stood, dodged: (B.traffic.dodged || 0) - dodged });
+    for (const v of all) NEON.removeVehicle(v);
+  }
+  B.traffic.people = true;
+  return { e, d: best.d, cls: m.ef[e] & 7, half: m.eHalf[e], rows };
+}"""
+
+# P16: two roads that run into one. Arguments: the start, m of the one that goes first, m of the one that joins (a list), s at most.
+MERGE = r"""([hx, hz, mainFrom, sideFroms, limit]) => {
+  const B = NEON.batam, m = B.map, P = B.police;
+  // an edge as it leaves a node: its unit direction, and the point `d` metres along it from the node
+  const leave = (inc) => {
+    const c = inc >> 1, atB = inc & 1;
+    const j0 = atB ? m.eo[c + 1] - 1 : m.eo[c], step = atB ? -1 : 1;
+    const len = Math.hypot(m.px[j0 + step] - m.px[j0], m.pz[j0 + step] - m.pz[j0]) || 1;
+    return { inc, c, atB, j0, step, x: m.px[j0], z: m.pz[j0], dx: (m.px[j0 + step] - m.px[j0]) / len, dz: (m.pz[j0 + step] - m.pz[j0]) / len };
+  };
+  const along = (l, d) => {
+    let j = l.j0, left = d;
+    const end = l.atB ? m.eo[l.c] : m.eo[l.c + 1] - 1;
+    for (;;) {
+      const seg = Math.hypot(m.px[j + l.step] - m.px[j], m.pz[j + l.step] - m.pz[j]) || 1;
+      if (left <= seg || j + l.step === end) {
+        const ux = (m.px[j + l.step] - m.px[j]) / seg, uz = (m.pz[j + l.step] - m.pz[j]) / seg;
+        return { x: m.px[j] + ux * left, z: m.pz[j] + uz * left, ux, uz };
+      }
+      left -= seg;
+      j += l.step;
+    }
+  };
+  // a driver on edge `l`, `d` metres from the node and coming to it, that takes `next` there
+  const driver = (type, l, d, next, speed) => {
+    const p = along(l, d);
+    const tx = -p.ux, tz = -p.uz;                         // towards the node
+    const oneway = m.ef[l.c] & 8;
+    const off = oneway ? 0 : m.eHalf[l.c] * 0.5;
+    const v = NEON.addVehicle(type, p.x + tz * off, p.z - tx * off, Math.atan2(tx, tz), 'ai');
+    NEON.snapLane(v);
+    Object.assign(v.ai, { e: l.c, fwd: !!l.atB, ne: next.inc, side: 0, pace: 1, lost: false });
+    Object.assign(v, { vx: tx * speed, vz: tz * speed, vf: speed });
+    return v;
+  };
+
+  // two roads that run into one, near the start: three ways, both come in within 60 degrees of the way out and of
+  // each other, legal for a one-way road, nothing on a bridge
+  let best = null;
+  const comesIn = (w) => !(m.ef[w.c] & 8) || w.atB;      // a one-way road runs from its A end to its B end
+  const goesOut = (w) => !(m.ef[w.c] & 8) || !w.atB;
+  for (let node = 0; node + 1 < m.incStart.length; node++) {
+    if (m.incStart[node + 1] - m.incStart[node] !== 3) continue;
+    const ways = [0, 1, 2].map((k) => leave(m.inc[m.incStart[node] + k]));
+    const d = Math.hypot(ways[0].x - hx, ways[0].z - hz);
+    if (d > 9000 || (best && d >= best.d)) continue;
+    if (ways.some((w) => m.ef[w.c] & 16)) continue;
+    for (let s = 0; s < 3; s++) {
+      const out = ways[s], p = ways[(s + 1) % 3], q = ways[(s + 2) % 3];
+      if (!goesOut(out) || !comesIn(p) || !comesIn(q)) continue;
+      const sp = -(p.dx * out.dx + p.dz * out.dz), sq = -(q.dx * out.dx + q.dz * out.dz);
+      if (sp < 0.5 || sq < 0.5 || p.dx * q.dx + p.dz * q.dz < 0.5) continue;
+      const cp = m.ef[p.c] & 7, cq = m.ef[q.c] & 7;
+      // the one that goes first by the rule: the bigger road, else the one that drives straighter on
+      if (cp === cq && Math.abs(sp - sq) < 0.08) continue;
+      const pFirst = cp !== cq ? cp < cq : sp > sq;
+      const main = pFirst ? p : q, side = pFirst ? q : p;
+      if (m.eLen[main.c] < mainFrom + 15 || m.eLen[side.c] < 75 || m.eLen[out.c] < 60) continue;
+      best = { node, d, main, side, out, cls: m.ef[main.c] & 7, sideCls: m.ef[side.c] & 7, sMain: Math.max(sp, sq), sSide: Math.min(sp, sq) };
+    }
+  }
+  if (!best) return null;
+  const { main, side, out } = best;
+  const nx = main.x, nz = main.z;
+  const parkAt = along(out, 55);
+  const me = B.carAt(parkAt.x + 30 * out.dz, parkAt.z - 30 * out.dx, 'sedan');
+  const meAt = [me.x, me.z, me.h];
+  B.traffic.people = false;
+  const gone = (v) => Math.hypot(v.x - nx, v.z - nz) > 22;
+  const rows = [];
+  const drive = (sideFrom) => {
+    NEON.setWanted(0);
+    B.phys.put(meAt[0], meAt[1], meAt[2], 0);
+    const merged = B.traffic.merged || 0;
+    const first = driver('sedan', main, mainFrom, out, 12);
+    const second = sideFrom ? driver('van', side, sideFrom, out, 8) : null;
+    const both = second ? [first, second] : [first];
+    const hp = both.map((v) => v.hp);
+    let near = 1e9, steps = 0, stood = 0;
+    const through = [0, 0], seen = [false, false];
+    while (steps < limit * 60 && !(through[0] && (through[1] || !second))) {
+      P.run(3);
+      steps += 3;
+      if (second) near = Math.min(near, Math.hypot(first.x - second.x, first.z - second.z));
+      both.forEach((v, k) => {
+        if (Math.hypot(v.x - nx, v.z - nz) < 12) seen[k] = true;
+        if (seen[k] && !through[k] && gone(v)) through[k] = steps / 60;
+      });
+      if (second && Math.hypot(second.vx, second.vz) < 0.5) stood += 3 / 60;
+    }
+    const row = { sideFrom, lost: both.map((v, k) => hp[k] - v.hp), near, through, stood, merged: (B.traffic.merged || 0) - merged };
+    for (const v of both) NEON.removeVehicle(v);
+    return row;
+  };
+  const free = drive(0).through[0];
+  for (const sideFrom of sideFroms) rows.push(drive(sideFrom));
+  B.traffic.people = true;
+  const road = B.roadAt(nx, nz, 20);
+  return { node: best.node, x: nx, z: nz, d: best.d, cls: best.cls, sideCls: best.sideCls, sMain: best.sMain, sSide: best.sSide,
+    oneway: [main, side, out].map((w) => (m.ef[w.c] & 8) ? 1 : 0), name: road ? road.name : '', free, rows };
 }"""
 
 # ---------- the test's own projection: metres east and south of the game's origin, 1:1 (as test/batam.py) ----------
@@ -787,6 +1045,63 @@ def main():
                  f"{min(r['free'] for r in met):.2f} to {max(r['free'] for r in met):.2f} s alone; the rule: {HELD_UP}), the van slowed for it in {len(gave)} "
                  f"(at least {GAVE_WAY}) and stood {max(r['stood'] for r in met):.1f} s at the longest, the nearest the two came {min(r['near'] for r in met):.1f} m")
         facts["cross"] = cross
+
+        # ---- P15: a queue round a bend behind a slow van, which then stops for good
+        clear(page, False)
+        line = page.evaluate(QUEUE, home + [QUEUE_SECS, QUEUE_PAST])
+        name15 = "along the road: a queue keeps its distance round a bend, and goes round a van that stops for good"
+        if line is None:
+            gate(15, name15, False, "no road found near the start: two-way, with a bend of 70 degrees in 170 m")
+        else:
+            q, st = line["queue"], line["stop"]
+            ok = q["lost"] == 0 and st["lost"] == 0 and q["near"] >= QUEUE_GAP and st["past"] == 3
+            gate(15, name15, ok,
+                 f"{line['name'] or 'a road'} (class {line['cls']}, {2 * line['half']:.1f} m wide), {line['d']:.0f} m from the start, a bend of "
+                 f"{math.degrees(line['turn']):.0f} degrees: a van at {q['van']} m/s and two bikes and a car behind it that would go 14, {QUEUE_SECS} s: health lost "
+                 f"{q['lost']:.2f}, the nearest two came {q['near']:.1f} m (at least {QUEUE_GAP}), they drive {q['paces']} m/s; the van stops for good: "
+                 f"{st['past']} of 3 past it in {st['secs']:.1f} s (limit {QUEUE_PAST}), health lost {st['lost']:.2f}, the nearest one passed it at {st['near']:.2f} m")
+        facts["queue"] = line
+
+        # ---- P16: two roads run into one
+        clear(page, False)
+        fork = page.evaluate(MERGE, home + [MERGE_MAIN, MERGE_SIDES, MERGE_LIMIT])
+        name16 = "two roads run into one: the van that joins lets the driver on the straighter road go first"
+        if fork is None:
+            gate(16, name16, False, "no fork found near the start: two roads that run into one within 60 degrees")
+        else:
+            met = fork["rows"]
+            hit = [r for r in met if any(x > 0 for x in r["lost"])]
+            stuck = [r for r in met if not (r["through"][0] and r["through"][1])]
+            held = [r for r in met if r["through"][0] and r["through"][0] > fork["free"] + MERGE_HELD]
+            waited = [r for r in met if r["merged"] > 0]
+            worst = max((r["through"][0] - fork["free"] for r in met if r["through"][0]), default=0)
+            ok = not hit and not stuck and not held and len(waited) >= MERGE_WAITED
+            gate(16, name16, ok,
+                 f"a fork {fork['d']:.0f} m from the start (class {fork['cls']} and class {fork['sideCls']}, the one {math.degrees(math.acos(min(1, fork['sMain']))):.0f} "
+                 f"and the other {math.degrees(math.acos(min(1, fork['sSide']))):.0f} degrees off the way out), {len(met)} meetings: {len(hit)} with a hit, "
+                 f"{len(stuck)} not through in {MERGE_LIMIT} s, the first held up over {MERGE_HELD} s in {len(held)} (at most {worst:.2f} s over its {fork['free']:.2f} s "
+                 f"alone), the van held back in {len(waited)} (at least {MERGE_WAITED}) and stood {max(r['stood'] for r in met):.1f} s at the longest, "
+                 f"the nearest the two came {min(r['near'] for r in met):.1f} m")
+        facts["fork"] = fork
+
+        # ---- P17: a car stands in the lane and somebody comes the other way
+        clear(page, False)
+        gone = page.evaluate(ROUND, home + [ROUND_FROMS, ROUND_LIMIT])
+        name17 = "a car stands in the lane: the van behind it waits for who comes the other way, then goes round it"
+        if gone is None:
+            gate(17, name17, False, "no road found near the start: two-way, with a bend of 70 degrees in 170 m")
+        else:
+            met = gone["rows"]
+            hit = [r for r in met if any(x > 0 for x in r["lost"])]
+            late = [r for r in met if not (r["vanPast"] and r["otherPast"])]
+            close = min((r["nearOther"] for r in met if r["from"]), default=0)
+            ok = not hit and not late and all(r["dodged"] >= 1 for r in met)
+            gate(17, name17, ok,
+                 f"the same road ({2 * gone['half']:.1f} m wide), a car standing in the lane, a van from 70 m behind it at 9 m/s, alone and with a driver coming "
+                 f"the other way from {ROUND_FROMS[1]} to {ROUND_FROMS[-1]} m beyond it, {len(met)} runs: {len(hit)} with a hit, {len(late)} not past in {ROUND_LIMIT} s "
+                 f"(the slowest {max(r['secs'] for r in met):.1f} s, alone {met[0]['secs']:.1f} s), the van stood up to {max(r['stood'] for r in met):.1f} s, passed "
+                 f"the car at {min(r['nearDead'] for r in met):.2f} m and the oncoming driver at {close:.2f} m at the nearest (centre to centre)")
+        facts["round"] = gone
 
         # ---- P12: shot down; four stars; nothing logged
         clear(page, False)
