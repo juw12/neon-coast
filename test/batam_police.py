@@ -1,6 +1,6 @@
 """The police on the Batam map, checked in real Chrome: python test/batam_police.py
 
-Gates P1 to P19. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
+Gates P1 to P20. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
 chase in seconds the checks step the game themselves (NEON.batam.police.run: the same update, 60 steps to the
 second, no pictures in between), seat the player with NEON.batam.carAt, and let the driver of test/batam.py
 (NEON.batam.drive) take the wheel. Stars are given the way the game gives them (NEON.crime) or set
@@ -37,6 +37,8 @@ P15 to P17 the traffic along a road: a queue round a bend behind a van that stop
     stands in the lane with a driver coming the other way (their own lines say what is counted)
 P18 the checks' driver goes round what stands in its lane with nobody driving it: a motorbike, a car and a van
     lying across the lane at three places, nine runs. All past, no health lost, the thing not pushed
+P20 nose to nose with one that has a driver and does not move: the checks' driver stands at least 10 s, then goes
+    round it. Nine runs, all past, nothing touched
 P19 no wall in a lane: road points all over the island, a spot where a driver keeps in each lane, and a wall
     within 1.2 m of at most 0.5% of them. The test looks at the outlines itself
 
@@ -59,7 +61,7 @@ GAME = ROOT / "NeonCoast.html"
 URL = GAME.as_uri() + "#batam"
 SHOTS = ROOT / "test" / "shots" / "batam"
 REF = ROOT / "test" / "batam-ref.json.gz"
-GATES = 19
+GATES = 20
 
 # the rules as the README states them; the game's own numbers are read too and must agree
 COP_FROM, COP_TO = 85.0, 215.0     # m from the player a patrol car joins at
@@ -102,6 +104,8 @@ PASS_KINDS, PASS_SIDES = ["bike", "sedan", "van"], [-1.4, 0, 1.0]   # what lies 
 PASS_LIMIT = 60                    # s for the checks' driver to be 40 m past it
 PASS_MOVED = 0.1                   # m it may have been pushed, at most
 PASS_VERGE = 1.5                   # m the middle of the car may leave the tarmac going round it, at most
+JAM_SIDES = [-1.0, 0, 0.8]         # P20: m to the left of where the driver keeps, of the one that stands nose to nose
+JAM_WAIT = 10                      # s the driver has to have stood before it goes round one that has a driver, at least
 WALL_POINTS, WALL_SEED, WALL_R = 3000, 20, 1.2   # P19: road points, the seed, m round a spot in a lane
 WALL_SHARE = 0.005                 # of the lane spots, with a wall that near, at most (the build before run 20: 0.0262)
 
@@ -151,10 +155,86 @@ AUTO_ROUND = r"""([hx, hz, kinds, sides, limit]) => {
     if (!meAt) { const me = B.carAt(start.x, start.z, 'sedan'); meAt = [me.x, me.z, me.h]; }
     B.phys.put(meAt[0], meAt[1], meAt[2], 0);
     const car = NEON.player.car;
+    if (B.auto) Object.assign(B.auto, { jam: 0, wait: 0, shift: 0, round: null, jammed: null, squeezed: false, back: 0, still: 0 });   // every run starts as the first
     // it stands in the driver's lane 100 m on, `side` m left of where the driver keeps, across the road, with nobody on it
     const p = edgeAt(e, 110);
     const off = lane + side;
     const thing = NEON.addVehicle(kind, p.x + p.uz * off, p.z - p.ux * off, Math.atan2(p.ux, p.uz) + 1.2, null);
+    const hp = [car.hp, thing.hp];
+    const at0 = [thing.x, thing.z];
+    B.setRoute(goal.x + goal.uz * lane, goal.z - goal.ux * lane);
+    let steps = 0, nearest = 1e9, stood = 0, out = 0, arrived = false;
+    const along = () => (car.x - p.x) * p.ux + (car.z - p.z) * p.uz;
+    while (steps < limit * 60 && along() < 40) {
+      const got = B.drive(6, 0);
+      steps += 6;
+      nearest = Math.min(nearest, Math.hypot(car.x - thing.x, car.z - thing.z));
+      if (Math.abs(car.vf) < 0.5) stood += 0.1;
+      // how far the middle of the car gets from the tarmac
+      const lat = (car.x - p.x) * p.uz - (car.z - p.z) * p.ux;
+      out = Math.max(out, Math.abs(lat) - half);
+      if (got.arrived) { arrived = true; break; }
+    }
+    rows.push({ kind, side, secs: +(steps / 60).toFixed(1), past: along() >= 40 || arrived, lost: [+(hp[0] - car.hp).toFixed(2), +(hp[1] - thing.hp).toFixed(2)],
+      nearest: +nearest.toFixed(2), stood: +stood.toFixed(1), out: +out.toFixed(2), moved: +Math.hypot(thing.x - at0[0], thing.z - at0[1]).toFixed(2) });
+    NEON.removeVehicle(thing);
+  }
+  B.traffic.people = true;
+  return { e, d: Math.round(best.d), cls: m.ef[e] & 7, half, rows };
+}"""
+
+# P20: the same road, but what stands in the lane has a driver, faces the car and does not move. Arguments as P18.
+AUTO_JAM = r"""([hx, hz, kinds, sides, limit]) => {
+  const B = NEON.batam, m = B.map;
+  const edgeAt = (e, s) => {
+    let j = m.eo[e], left = Math.max(0, s);
+    const end = m.eo[e + 1] - 1;
+    for (;;) {
+      const seg = Math.hypot(m.px[j + 1] - m.px[j], m.pz[j + 1] - m.pz[j]) || 1;
+      if (left <= seg || j + 1 === end) {
+        const ux = (m.px[j + 1] - m.px[j]) / seg, uz = (m.pz[j + 1] - m.pz[j]) / seg;
+        left = Math.min(left, seg);
+        return { x: m.px[j] + ux * left, z: m.pz[j] + uz * left, ux, uz };
+      }
+      left -= seg;
+      j++;
+    }
+  };
+  // the two-way road nearest the start: class 2 to 5, 300 m or longer, at least 3 m to a side, no corner of over 12 degrees in its first 260 m
+  let best = null;
+  for (let e = 0; e < m.eLen.length; e++) {
+    const cls = m.ef[e] & 7;
+    if ((m.ef[e] & (8 | 16)) || cls < 2 || cls > 5 || m.eLen[e] < 300 || m.eHalf[e] < 3) continue;
+    const p0 = edgeAt(e, 0);
+    const d = Math.hypot(p0.x - hx, p0.z - hz);
+    if (best && d >= best.d) continue;
+    let worst = 0, prev = edgeAt(e, 0);
+    for (let s = 10; s <= 260; s += 10) {
+      const q = edgeAt(e, s);
+      worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, prev.ux * q.ux + prev.uz * q.uz))));
+      prev = q;
+    }
+    if (worst > 0.21) continue;
+    best = { e, d, worst };
+  }
+  if (!best) return null;
+  const e = best.e, half = m.eHalf[e], lane = half * 0.5;
+  const start = edgeAt(e, 10), goal = edgeAt(e, 250);
+  const rows = [];
+  let meAt = null;
+  B.traffic.people = false;
+  for (const kind of kinds) for (const side of sides) {
+    NEON.setWanted(0);
+    if (!meAt) { const me = B.carAt(start.x, start.z, 'sedan'); meAt = [me.x, me.z, me.h]; }
+    B.phys.put(meAt[0], meAt[1], meAt[2], 0);
+    const car = NEON.player.car;
+    if (B.auto) Object.assign(B.auto, { jam: 0, wait: 0, shift: 0, round: null, jammed: null, squeezed: false, back: 0, still: 0 });   // every run starts as the first
+    // it stands in the driver's lane 100 m on, `side` m left of where the driver keeps
+    const p = edgeAt(e, 110);
+    const off = lane + side;
+    // nose to nose: it has a driver, faces the car and does not move (pace 0)
+    const thing = NEON.addVehicle(kind, p.x + p.uz * off, p.z - p.ux * off, Math.atan2(-p.ux, -p.uz), 'ai');
+    Object.assign(thing.ai, { e, fwd: false, ne: -1, side: 0.2, pace: 0, lost: true });
     const hp = [car.hp, thing.hp];
     const at0 = [thing.x, thing.z];
     B.setRoute(goal.x + goal.uz * lane, goal.z - goal.ux * lane);
@@ -1286,6 +1366,28 @@ def main():
                  f"{len(hurt)} with health lost, {len(shoved)} with the thing pushed (the most {max(r['moved'] for r in runs):.2f} m, limit {PASS_MOVED} m), "
                  f"the middle of the car up to {off:.2f} m off the tarmac (limit {PASS_VERGE} m)")
         facts["pass"] = went
+
+        # ---- P20: nose to nose with one that has a driver and does not move
+        clear(page, False)
+        jam = page.evaluate(AUTO_JAM, home + [PASS_KINDS, JAM_SIDES, PASS_LIMIT])
+        name20 = "nose to nose with a driver who does not move: the checks' driver waits, then goes round, without a touch"
+        if jam is None:
+            gate(20, name20, False, "no road found near the start: two-way, 300 m, straight for 260 m")
+        else:
+            runs = jam["rows"]
+            late = [r for r in runs if not r["past"]]
+            hurt = [r for r in runs if any(x > 0 for x in r["lost"])]
+            shoved = [r for r in runs if r["moved"] > PASS_MOVED]
+            hasty = [r for r in runs if r["stood"] < JAM_WAIT]
+            off = max(r["out"] for r in runs)
+            ok = not late and not hurt and not shoved and not hasty and off <= PASS_VERGE
+            gate(20, name20, ok,
+                 f"the road of P18, a motorbike, a car and a van with a driver, facing the car in its lane 100 m on and standing for good, at "
+                 f"{', '.join(f'{s:+.1f}' for s in JAM_SIDES)} m from where the driver keeps, {len(runs)} runs: {len(late)} not past in {PASS_LIMIT} s "
+                 f"({min(r['secs'] for r in runs):.1f} to {max(r['secs'] for r in runs):.1f} s), the driver stood {min(r['stood'] for r in runs):.1f} to "
+                 f"{max(r['stood'] for r in runs):.1f} s first (at least {JAM_WAIT} s: it waits longer than anybody gives way), {len(hurt)} with health lost, "
+                 f"{len(shoved)} with the other pushed (the most {max(r['moved'] for r in runs):.2f} m), the middle of the car up to {off:.2f} m off the tarmac (limit {PASS_VERGE} m)")
+        facts["jam"] = jam
 
         # ---- P19: no wall in a lane
         clear(page, False)
