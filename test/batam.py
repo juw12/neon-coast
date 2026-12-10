@@ -247,7 +247,9 @@ DRIVE_BATCH = """([steps]) => {
         return [t[0], t[1], t[2], t[3], B.onRoad(t[0], t[1], 0) ? 1 : 0, corners, B.maskAt(t[0], t[1])];
     });
     const road = B.roadAt(r.x, r.z, 30);
+    const police = B.police ? B.police.state() : null;
     return { samples, arrived: r.arrived, left: r.left, x: r.x, z: r.z, hp: r.hp, state: r.state, searches: r.searches, inCar: !!car,
+             stars: police ? police.stars : 0,
              road: road ? { name: road.name, bridge: road.bridge, d: road.d, half: road.half } : null };
 }"""
 
@@ -336,9 +338,15 @@ def check_drive(browser):
     samples = []
     last = None
     started = time.time()
+    most_stars = 0
+    first_star_minute = None
     for _ in range(400):
         last = page.evaluate(DRIVE_BATCH, [1200])
         samples += last["samples"]
+        # the police are on this map: a walker or a rider knocked down on the way shows here (a look after every batch)
+        most_stars = max(most_stars, last["stars"])
+        if last["stars"] and first_star_minute is None:
+            first_star_minute = len(samples) / 180
         if last["arrived"] or last["state"] != "play" or not last["inCar"] or time.time() - started > 900:
             break
 
@@ -398,6 +406,8 @@ def check_drive(browser):
         "right_of_centre_on_two_way": wrong_side, "worst_right_m": round(worst_right, 2), "against_one_way": against,
         "arrived": last["arrived"], "end_metres_from_bridge_position": round(end_distance, 1), "end_road": last["road"],
         "car_health": round(last["hp"]), "route_searches": last["searches"], "first_bad": first_bad,
+        "most_wanted_stars": most_stars,
+        "first_star_game_minute": round(first_star_minute, 1) if first_star_minute is not None else None,
     }
     # the car where it stopped, to look at
     page.evaluate("() => { NEON.batam.view.noMesh = false; NEON.batam.settle(NEON.player.x, NEON.player.z); }")
@@ -418,7 +428,8 @@ def check_drive(browser):
           f"in one stretch between; longest step between two samples {longest_step:.1f} m; "
           f"of {n} samples: {outside} outside the map, {off_centre} with the car's middle off the tarmac "
           f"({off_any_wheel} with a corner of the car over the edge), {wrong_side} right of the centre line on a two-way road, "
-          f"{against} against a one-way road; car health {last['hp']:.0f}/100"
+          f"{against} against a one-way road; car health {last['hp']:.0f}/100; wanted stars on the way: "
+          + (f"up to {most_stars}, the first by game minute {first_star_minute:.0f} (not part of the gate)" if most_stars else "none")
           + (f"; first: {first_bad}" if first_bad else ""))
 
 
@@ -569,10 +580,21 @@ def check_judge(browser):
         keys=", ".join(PLACES),
     ).replace('"', "'").replace("\n", " ")
     command = template.format(prompt=prompt, files=" ".join(files), attach=" ".join(f"-f {name}" for name in files))
+    # Not subprocess.run(timeout=...): on Windows that ends the shell and then waits for ever on the judge the shell
+    # started, which still holds the pipes (seen with opencode on 2026-12-09: this suite stood still for an hour).
+    judge = subprocess.Popen(command, cwd=room, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     try:
-        done = subprocess.run(command, cwd=room, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-        reply = done.stdout + "\n" + done.stderr
+        said, complained = judge.communicate(timeout=900)
+        reply = said + "\n" + complained
     except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(judge.pid), "/T", "/F"], capture_output=True)
+        else:
+            judge.kill()
+        try:
+            judge.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
         reply = "the judge did not answer in 15 minutes"
     (SHOTS / "judge-reply.txt").write_text(reply, encoding="utf-8")
     answers = {}

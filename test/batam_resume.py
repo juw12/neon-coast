@@ -1149,6 +1149,11 @@ def check_app(browser):
 
 
 def main():
+    # a line may hold what the game shows (the account button: "name \u2713"); a console or pipe of another
+    # code page must print it with a "?" and not stop the check with a UnicodeEncodeError
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     print(f"Batam: carrying on where you stopped, and the account, {GAME.stat().st_size / 1024:.0f} KB", flush=True)
     print("every device is " + ("a private window of one browser (NEON_PRIVATE=1)" if PRIVATE else "a browser of its own with a profile on the disk"), flush=True)
     server, why = start_server()

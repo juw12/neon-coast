@@ -546,8 +546,49 @@ of this build is green except `havoc` on the slowed-down computer, as before.
 
 **How close to GTA 6, judged by the builder at Juwen's order: about 5%.** The layout is the real Batam (every
 road within 0.75 m of OpenStreetMap, eight landmarks within 15 m); what stands on it is flat-coloured blocks,
-box people, no police and no story on this map. The table with every part is in `hone/refine_log.md` under
-run 18. It is an estimate by the one who built it. Nobody outside has judged, and nobody has played this build.
+box people and no story on this map (the police came in run 19, below). The table with every part is in
+`hone/refine_log.md` under run 18. It is an estimate by the one who built it. Nobody outside has judged, and nobody has played this build.
+
+### The police on the Batam map (run 19)
+
+Break the law on the island and the stars come up as they do in the city (`src/03j-batam-police.js`).
+
+- **The rules are the city's:** five stars, more patrol cars with every star, officers who shoot from two
+  stars, the helicopter at four, an arrest when you stand beside a patrol car, pay when you lose them
+  ($150 at two stars).
+- **They drive the real roads:** a patrol car joins on a road 85 to 215 m from you, the nearest of six
+  places by road, and takes the shortest way to you over the road graph, on the left. Measured: 370 m of
+  road for 157 m as the crow flies, at a standing player in 9.0 s, on tarmac in 99% of 168 samples of
+  three chases, never in the water or inside a building.
+- **Losing them:** 13 s out of their sight at two stars. The clock starts at their first sight of you,
+  after 25 s at most, so stars also end where no patrol car can come.
+- **Arrest and hospital:** you are set free at the nearest police station of OpenStreetMap (six on the
+  island; three have no name there and are called "Police station, <ward>") for a fee, or patched up at
+  the nearest hospital.
+- **Batam only:** a bump with the traffic counts when you drove into it, not when you were hit; a walker
+  waits at the kerb for a gap, also for a slow car that may be turning into the street, and keeps 12 m
+  from the junctions; cruisers keep 7 m behind each other and do not ram at two stars (30 chases: 0 damage
+  from ramming).
+- **A quiet town:** now and then a patrol car answers a call, siren on, and is not after you. It gives way
+  to your car: it does not turn across your lane or pull out in front of you when it can still stop.
+- **The traffic gives way:** a driver about to cross another's line (a turn across the lane, a pull out of a
+  side road) slows and stops short of it when the other goes first: your car before everyone, a siren before
+  the traffic, the bigger road before the smaller, who drives on before who turns. One already in the line
+  clears it, and the other brakes for it. Nobody waits more than 7 s. Before, the traffic had no such rule
+  among itself: within 150 m of the car a motorbike ran into a van turning across it three or four times a
+  drive, and a wrecked bike burns and blows up beside whoever passes. Measured over 12 and 14 recorded
+  drives: knocks to the traffic 7.1 a drive -> 2.7, from crossing 3.5 -> 0.2, wrecks 3 -> 0.
+- **The lawful drive stays lawful:** the scripted drive from the ferry terminal to the Barelang bridge
+  picked up a star in 2 trips of 14 once the police were there (a walker stepping out round a corner, a
+  patrol car turning across the lane). After the changes above: 0 of 73 (59 before the traffic's own
+  rule, 14 with it). `test/batam_trips.py` is the recorder that measured it; clean trips do not prove a
+  rare fault gone.
+
+`test/batam_police.py` checks this in the built game: 14 of 14 gates. What it does not show: nobody has
+played a chase yet, the traffic's rule has no word for bends, roundabouts or two going the same way and
+costs 0.05 ms a game step, cruisers do not brake for walkers, and with the traffic on the city's rule that
+officers shoot at a car under 8 m/s is harsh on Batam's bends. The full list is in `hone/refine_log.md`
+under run 19.
 
 ### How the car drives on the Batam map
 
@@ -1152,7 +1193,9 @@ first finger; adding `?touch=1` to the address shows the phone layout with a mou
 it off.
 
 The phone files are `manifest.webmanifest`, `sw.js` and `icons/` (drawn by `tools/make_icons.py`). They
-are only asked for on a web address; the single HTML file opened from disk asks for nothing.
+are only asked for on a web address; the single HTML file opened from disk asks for nothing. The installed
+app asks the network first and shows its stored copy when the network fails or has not answered in four
+seconds (a weak signal no longer keeps it from opening).
 
 ## Version 1.4 · Skyline
 

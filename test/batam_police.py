@@ -1,6 +1,6 @@
 """The police on the Batam map, checked in real Chrome: python test/batam_police.py
 
-Gates P1 to P13. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
+Gates P1 to P14. The built game (NeonCoast.html#batam) is opened and played by its own code. To get through a
 chase in seconds the checks step the game themselves (NEON.batam.police.run: the same update, 60 steps to the
 second, no pictures in between), seat the player with NEON.batam.carAt, and let the driver of test/batam.py
 (NEON.batam.drive) take the wheel. Stars are given the way the game gives them (NEON.crime) or set
@@ -30,6 +30,9 @@ P11 a walker looks before it crosses: it waits on the kerb for a car that comes,
 P12 shot down: patched up at the nearest hospital of the map; four stars bring the helicopter; nothing logged
 P13 a quiet town: with the traffic on a patrol car answers a call (one car, siren on, on a road 85 to 215 m away, no
     star for the player); with the traffic off (the checks of the driving take it off for a clear road) none sets out
+P14 the traffic gives way: a van from a side road and a rider on the through road, set to meet at a junction 20
+    times (both ways along the road, the van turning either way, five distances). Nobody is hit, the rider is
+    never held up (its time alone through the junction, plus half a second), and the van gets through too
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS as in test/batam.py.
 """
@@ -50,7 +53,7 @@ GAME = ROOT / "NeonCoast.html"
 URL = GAME.as_uri() + "#batam"
 SHOTS = ROOT / "test" / "shots" / "batam"
 REF = ROOT / "test" / "batam-ref.json.gz"
-GATES = 13
+GATES = 14
 
 # the rules as the README states them; the game's own numbers are read too and must agree
 COP_FROM, COP_TO = 85.0, 215.0     # m from the player a patrol car joins at
@@ -74,6 +77,117 @@ MORE_CHASES = 3                    # more chases for P8 when the last one of P7 
 KERB_PATIENCE = 14.0               # s a walker waits for a gap before it turns back
 KERB_STAY = 1.2                    # m from the corner of the kerb a walker that waits may be
 CLOCK_STEP = 0.05                  # s: the clock that loses them is set back every step of the wait, so it never shows more than one step
+MAIN_FROM = 55                     # m from the junction the rider of P14 starts at, at 14 m/s
+SIDE_FROMS = [14, 20, 26, 32, 38]  # m from the junction the van starts at, at 8 m/s
+HELD_UP = 0.5                      # s the rider may take longer through the junction than alone
+CROSS_LIMIT = 25                   # s for both to be through
+GAVE_WAY = 4                       # crossings of the 20 in which the van has to have slowed for the rider, at least
+
+# P14: the staged junction. Arguments: the start, m of the rider, m of the van (a list), s at most.
+CROSSING = r"""([hx, hz, mainFrom, sideFroms, limit]) => {
+  const B = NEON.batam, m = B.map, P = B.police;
+  // an edge as it leaves a node: its unit direction, and the point `d` metres along it from the node
+  const leave = (inc) => {
+    const c = inc >> 1, atB = inc & 1;
+    const j0 = atB ? m.eo[c + 1] - 1 : m.eo[c], step = atB ? -1 : 1;
+    const len = Math.hypot(m.px[j0 + step] - m.px[j0], m.pz[j0 + step] - m.pz[j0]) || 1;
+    return { inc, c, atB, j0, step, x: m.px[j0], z: m.pz[j0], dx: (m.px[j0 + step] - m.px[j0]) / len, dz: (m.pz[j0 + step] - m.pz[j0]) / len };
+  };
+  const along = (l, d) => {
+    let j = l.j0, left = d;
+    const end = l.atB ? m.eo[l.c] : m.eo[l.c + 1] - 1;
+    for (;;) {
+      const seg = Math.hypot(m.px[j + l.step] - m.px[j], m.pz[j + l.step] - m.pz[j]) || 1;
+      if (left <= seg || j + l.step === end) {
+        const ux = (m.px[j + l.step] - m.px[j]) / seg, uz = (m.pz[j + l.step] - m.pz[j]) / seg;
+        return { x: m.px[j] + ux * left, z: m.pz[j] + uz * left, ux, uz };
+      }
+      left -= seg;
+      j += l.step;
+    }
+  };
+  // a side road that ends on a through road, near the start: three ways, the through road straight and two-way,
+  // the side road smaller, two-way, at 70 to 110 degrees, nothing on a bridge
+  let best = null;
+  for (let node = 0; node + 1 < m.incStart.length; node++) {
+    if (m.incStart[node + 1] - m.incStart[node] !== 3) continue;
+    const ways = [0, 1, 2].map((k) => leave(m.inc[m.incStart[node] + k]));
+    const d = Math.hypot(ways[0].x - hx, ways[0].z - hz);
+    if (d > 6000 || (best && d >= best.d)) continue;
+    if (ways.some((w) => m.ef[w.c] & (8 | 16))) continue;
+    for (let s = 0; s < 3; s++) {
+      const a = ways[(s + 1) % 3], b = ways[(s + 2) % 3], side = ways[s];
+      const cls = m.ef[a.c] & 7;
+      if (cls !== (m.ef[b.c] & 7) || (m.ef[side.c] & 7) <= cls || cls > 4) continue;
+      if (a.dx * b.dx + a.dz * b.dz > -0.97 || Math.abs(side.dx * a.dx + side.dz * a.dz) > 0.35) continue;
+      if (m.eLen[a.c] < mainFrom + 15 || m.eLen[b.c] < mainFrom + 15 || m.eLen[side.c] < 75) continue;
+      // straight for the length used: the far points lie on the line of the first metres
+      const fa = along(a, mainFrom), fb = along(b, mainFrom), fs = along(side, 55);
+      if (fa.ux * a.dx + fa.uz * a.dz < 0.97 || fb.ux * b.dx + fb.uz * b.dz < 0.97 || fs.ux * side.dx + fs.uz * side.dz < 0.95) continue;
+      best = { node, d, a, b, side, cls, sideCls: m.ef[side.c] & 7 };
+    }
+  }
+  if (!best) return null;
+  const { a, b, side } = best;
+  const nx = a.x, nz = a.z;
+  // a driver on edge `l`, `d` metres from the junction and coming to it, that takes `next` there
+  const driver = (type, l, d, next, speed) => {
+    const p = along(l, d);
+    const tx = -p.ux, tz = -p.uz;                         // towards the junction
+    const off = m.eHalf[l.c] * 0.5;
+    const v = NEON.addVehicle(type, p.x + tz * off, p.z - tx * off, Math.atan2(tx, tz), 'ai');
+    NEON.snapLane(v);
+    Object.assign(v.ai, { e: l.c, fwd: !!l.atB, ne: next.inc, side: 0, pace: 1, lost: false });
+    Object.assign(v, { vx: tx * speed, vz: tz * speed, vf: speed });
+    return v;
+  };
+  const parkAt = along(side, 65);
+  const me = B.carAt(parkAt.x, parkAt.z, 'sedan');
+  B.traffic.people = false;
+  const rows = [];
+  const out = (v) => Math.hypot(v.x - nx, v.z - nz) > 22;
+  for (const [from, to, turn] of [[a, b, b], [a, b, a], [b, a, a], [b, a, b]]) {
+    // the rider alone first: the time it takes through the junction with nobody in its way
+    B.phys.put(parkAt.x, parkAt.z, me.h, 0);
+    const alone = driver('bike', from, mainFrom, to, 14);
+    let free = 0, met = false;
+    while (free < limit && !(met && out(alone))) {
+      P.run(3);
+      free += 3 / 60;
+      if (Math.hypot(alone.x - nx, alone.z - nz) < 12) met = true;
+    }
+    NEON.removeVehicle(alone);
+    for (const sideFrom of sideFroms) {
+      NEON.setWanted(0);
+      B.phys.put(parkAt.x, parkAt.z, me.h, 0);
+      const gave = B.traffic.gaveWay || 0;
+      const main = driver('bike', from, mainFrom, to, 14);
+      const van = driver('van', side, sideFrom, turn, 8);
+      const hp = [main.hp, van.hp];
+      let near = 1e9, steps = 0, stood = 0;
+      const through = [0, 0], seen = [false, false];
+      while (steps < limit * 60 && !(through[0] && through[1])) {
+        P.run(3);
+        steps += 3;
+        near = Math.min(near, Math.hypot(main.x - van.x, main.z - van.z));
+        [main, van].forEach((v, k) => {
+          if (Math.hypot(v.x - nx, v.z - nz) < 12) seen[k] = true;
+          if (seen[k] && !through[k] && out(v)) through[k] = steps / 60;
+        });
+        if (Math.hypot(van.vx, van.vz) < 0.5) stood += 3 / 60;
+      }
+      rows.push({
+        main: from === a ? 'a to b' : 'b to a', van: turn === to ? 'joins it' : 'the other way', sideFrom, free,
+        lost: [hp[0] - main.hp, hp[1] - van.hp], near, through, stood, gave: (B.traffic.gaveWay || 0) - gave,
+      });
+      NEON.removeVehicle(main);
+      NEON.removeVehicle(van);
+    }
+  }
+  B.traffic.people = true;
+  const road = B.roadAt(nx, nz, 20);
+  return { node: best.node, x: nx, z: nz, d: best.d, cls: best.cls, sideCls: best.sideCls, name: road ? road.name : '', rows };
+}"""
 
 # ---------- the test's own projection: metres east and south of the game's origin, 1:1 (as test/batam.py) ----------
 ORIGIN_LAT, ORIGIN_LON = 1.085, 104.0225
@@ -652,6 +766,27 @@ def main():
              + f"; in the 6 s after: at most {on['most']}, siren on in {on['siren']} of {on['samples']} samples, in the water {on['wet']}, inside a building "
              f"{on['inside']}, stars {on['stars']}, points {on['pts']:.2f}")
         facts["quiet"] = quiet
+
+        # ---- P14: the traffic gives way among itself
+        clear(page, False)
+        cross = page.evaluate(CROSSING, home + [MAIN_FROM, SIDE_FROMS, CROSS_LIMIT])
+        if cross is None:
+            gate(14, "the traffic gives way: a van from a side road does not hold up a rider on the through road", False,
+                 "no junction found near the start: a side road on a straight two-way road")
+        else:
+            met = cross["rows"]
+            hit = [r for r in met if r["lost"][0] > 0 or r["lost"][1] > 0]
+            stuck = [r for r in met if not (r["through"][0] and r["through"][1])]
+            held = [r for r in met if r["through"][0] and r["through"][0] > r["free"] + HELD_UP]
+            gave = [r for r in met if r["gave"] > 0]
+            worst = max((r["through"][0] - r["free"] for r in met if r["through"][0]), default=0)
+            ok = not hit and not stuck and not held and len(gave) >= GAVE_WAY
+            gate(14, "the traffic gives way: a van from a side road does not hold up a rider on the through road", ok,
+                 f"{cross['name'] or 'a road'} (class {cross['cls']}) and a side road (class {cross['sideCls']}), {cross['d']:.0f} m from the start, {len(met)} crossings: "
+                 f"{len(hit)} with a hit, {len(stuck)} not through in {CROSS_LIMIT} s, the rider held up in {len(held)} (at most {worst:.2f} s over its "
+                 f"{min(r['free'] for r in met):.2f} to {max(r['free'] for r in met):.2f} s alone; the rule: {HELD_UP}), the van slowed for it in {len(gave)} "
+                 f"(at least {GAVE_WAY}) and stood {max(r['stood'] for r in met):.1f} s at the longest, the nearest the two came {min(r['near'] for r in met):.1f} m")
+        facts["cross"] = cross
 
         # ---- P12: shot down; four stars; nothing logged
         clear(page, False)

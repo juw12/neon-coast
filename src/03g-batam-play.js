@@ -283,13 +283,14 @@ function bLaneFollow(v) {
   const hz = here.dz;
   const far = bAhead(a, s, look + 12);
   const bend = 1 - (hx * far.dx + hz * far.dz);
+  a.bend = bend;                                             // who turns gives way to who drives on (03j)
   const p = bAhead(a, s, look);
   const off = bLaneOffset(v, p.e);
   a.cx = p.x + p.dz * off;
   a.cz = p.z - p.dx * off;
   a.want = a.lost ? 0 : Math.max(3.5, B_CRUISE[m.ef[a.e] & 7] * a.pace * (1 - 0.65 * clamp(bend * 1.5, 0, 1)));
 }
-const bTraffic = { on: true, people: true };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
+const bTraffic = { on: true, people: true, gaveWay: 0 };     // the checks switch them off for an empty map: no traffic joins, nobody on foot
 function bSpawnTraffic(minD, maxD, parked) {
   if (!bTraffic.on) return null;
   const m = BM;
@@ -337,12 +338,18 @@ function bSpawnTraffic(minD, maxD, parked) {
 
 // ---------- people on the kerb ----------
 // a walker goes up one side of a stretch of street, crosses when the road is clear (bUpdatePed), and comes back down the other
+const B_KERB_CLEAR = 12;                        // m of kerb left free at each end of a road, where the junction is
 function bKerbLoop(x, z) {
   const m = BM;
   if (!bNearRoad(x, z, 60, 6) || (m.ef[bRoadHit.e] & 7) < 2 || (m.ef[bRoadHit.e] & 16)) return null;
   const e = bRoadHit.e;
-  const s0 = clamp(bRoadHit.s - 20, 0, m.eLen[e]);
-  const s1 = clamp(bRoadHit.s + 25, 0, m.eLen[e]);
+  // The walk keeps B_KERB_CLEAR metres from both ends of its road. An edge ends in the middle of the road that
+  // crosses it, and a walker looks only before it crosses its own street: with the walk running to the end of
+  // the edge it stepped into the crossing road's traffic without looking (the pass-line drive knocked one down
+  // in 1 trip of 7, which since the police came is a star and a patrol car on its tail).
+  if (m.eLen[e] < 2 * B_KERB_CLEAR + 8) return null;
+  const s0 = clamp(bRoadHit.s - 20, B_KERB_CLEAR, m.eLen[e] - B_KERB_CLEAR);
+  const s1 = clamp(bRoadHit.s + 25, B_KERB_CLEAR, m.eLen[e] - B_KERB_CLEAR);
   if (s1 - s0 < 8) return null;
   const off = m.eHalf[e] + 1.4;
   const a = bEdgePoint(e, s0, {});
@@ -394,6 +401,7 @@ function bSpawnWalker(minD, maxD) {
 const B_KERB_PATIENCE = 14;    // s
 const B_KERB_SPARE = 2.5;      // s on top of the time the crossing takes
 const B_KERB_LOOK = 0.25;      // s between two looks
+const B_KERB_TURNING = 9;      // m/s: under this a car may be taking a corner
 const bKerb = { waits: 0, turns: 0, crossings: 0 };
 function bCrossingBusy(ped, from, to) {
   const mx = (from[0] + to[0]) / 2;
@@ -407,6 +415,13 @@ function bCrossingBusy(ped, from, to) {
     const dx = mx - v.x;
     const dz = mz - v.z;
     const along = (dx * v.vx + dz * v.vz) / speed;          // m it has to go until it is level with the crossing
+    // Slow and near, and not driving away: it may be coming round a corner into this street, and then its line
+    // says nothing yet. (The pass-line drive: the car turned in 23 m away at 5 m/s with its line 20 m off the
+    // crossing, the walker set off, and 3 s later it lay on the bonnet: a star.)
+    if (speed < B_KERB_TURNING) {
+      const far = Math.hypot(dx, dz);
+      if (far < Math.min(45, 12 + speed * need * 0.5) && along > -0.2 * far) return true;
+    }
     if (along < -4 || along > speed * need + 8) continue;
     const side = Math.abs(dx * v.vz - dz * v.vx) / speed;   // m its line passes from the middle of the crossing
     if (side < wide / 2 + 2 + along * 0.35) return true;    // wider with the distance: the road may bend
@@ -1462,6 +1477,39 @@ function bAlongRoute(i, u, dist, out) {
   }
   return out;
 }
+// The driver looks where the people and the cars in front of it are going, not only where they are.
+// blockedAhead sees a walker 1.5 m from the car's line: one who walks into the road at 2 m/s is that near when
+// the car is 3 m away. (Found by the pass-line drive once a walker knocked down cost a star: run 19.)
+function bDriverSees(car, range) {
+  if (blockedAhead(car, range)) return true;
+  const fx = Math.sin(car.h);
+  const fz = Math.cos(car.h);
+  const speed = Math.abs(car.vf);
+  // will it be in the car's line when the car gets there, or cross it before?
+  const meets = (x, z, vx, vz, half, reach) => {
+    const dx = x - car.x;
+    const dz = z - car.z;
+    const ahead = dx * fx + dz * fz;
+    if (ahead < 1 || ahead > range) return false;
+    const side = dz * fx - dx * fz;
+    if (Math.abs(side) > reach) return false;
+    const t = Math.min(4, ahead / Math.max(3, speed - (vx * fx + vz * fz)));
+    const then = side + (vz * fx - vx * fz) * t;
+    return Math.abs(then) < half || side * then < 0;
+  };
+  for (const ped of peds) {
+    if (ped.state === 'down' || ped.kerbT > 0) continue;        // lying there, or waiting on the kerb for the car to pass
+    const pace = ped.state === 'flee' ? 6.2 : ped.speed;
+    if (meets(ped.x, ped.z, Math.sin(ped.h) * pace, Math.cos(ped.h) * pace, 1.8, 10)) return true;
+  }
+  for (const other of vehicles) {
+    if (other === car || other.dead) continue;
+    if (Math.abs(Math.cos(other.h - car.h)) > 0.8) continue;      // the same way or the other way: each in its lane
+    if (Math.hypot(other.vx, other.vz) < 1.5) continue;           // standing at the side road
+    if (meets(other.x, other.z, other.vx, other.vz, 2.6, 14)) return true;
+  }
+  return false;
+}
 function bAutopilot(car, dt) {
   const pts = bNav.pts;
   keys.KeyW = keys.KeyS = keys.Space = false;
@@ -1521,7 +1569,7 @@ function bAutopilot(car, dt) {
     }
     if (route.length < 45) want = Math.min(want, 5);
     if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
-    if (blockedAhead(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7))) want = 0;
+    if (bDriverSees(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7))) want = 0;
   } else {
     for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
       bAlongRoute(i, u, d, far);

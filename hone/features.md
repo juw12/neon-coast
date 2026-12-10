@@ -216,8 +216,8 @@
   123,585 buildings, 55 kelurahan, drawn in squares of 256 m around the player (7 x 7, on a phone 5 x 5).
   Left-hand traffic, mostly motorbikes, a route line on the left side of the road. Eight landmarks at their
   OpenStreetMap positions (Barelang bridge, the WELCOME TO BATAM sign, Masjid Agung, Dataran Engku Putri,
-  the ferry terminal, Hang Nadim, Batu Ampar port, the Tanjung Uncang shipyards). No jobs, story or police
-  there. `test/batam.py` is its pass line: five of six checks pass on GitHub's Macs, and the sixth (a
+  the ferry terminal, Hang Nadim, Batu Ampar port, the Tanjung Uncang shipyards). No story there (paid runs
+  and the police came later, see below). `test/batam.py` is its pass line: five of six checks pass on GitHub's Macs, and the sixth (a
   separate judge names 8 of 10 unlabelled screenshots) has not been run by anyone yet. No real phone has
   run this map, and stage 2 (Sekupang, Batu Aji, Muka Kuning, Nongsa in the detail of stage 1) is open.
 - Batam, paid runs (same branch, not released): eight jobs in a ring between the real places of the island
@@ -225,7 +225,7 @@
   way at 40 km/h plus 30 s, the pay $50 plus $60 a km, 25% more for arriving with 30% of the clock left; out
   of time means no pay and the same run again. Cash and clock on screen, a green $ on both maps, the count
   kept in Batam's save, and a destination the player set is never taken away. `test/batam_jobs.py`: 7 of 7
-  gates in the built game. No run has been driven against its clock yet; no police, no story, no sounds.
+  gates in the built game. No run has been driven against its clock yet; no story, no sounds of its own.
 - Batam, where to? (same branch, not released): M, a name, Enter sets a route on the Batam map
   (`src/03g-batam-play.js`): 2,104 names of roads, mosques, areas, districts, parks, malls (invented names),
   ferry terminals, hospitals, sights and landmarks, Ocarina among the 17 sights the importer now keeps.
@@ -306,4 +306,20 @@
 - Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
   (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
   a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.
+- Batam map, the police (run 19, same branch, not released): the city's wanted level on the island
+  (`src/03j-batam-police.js`): five stars, patrol cars per star, officers who shoot from two stars, the
+  helicopter at four, an arrest beside a patrol car, pay for a getaway. A patrol car joins on a road 85 to
+  215 m away, the nearest of six places by road, and follows the shortest way to the player over the real
+  roads, on the left. The clock that loses them starts at their first sight of the player (after 25 s at
+  most). An arrest ends at the nearest police station of OpenStreetMap (six on the island; an unnamed one is
+  "Police station, <ward>"), a fall at the nearest hospital. Batam only: a bump with the traffic counts when
+  the player drove into it, a walker waits at the kerb for a gap (also for a slow car that may be turning
+  in) and walks no nearer than 12 m to a junction, cruisers keep 7 m behind each other. In a quiet town a
+  patrol car answers a call now and then, siren on, and gives way to the player's car. The traffic gives way
+  among itself as well: your car first, then a siren, then the bigger road, who turns waits, nobody waits
+  more than 7 s (knocks to the traffic near the car on the pass-line trip 7.1 -> 2.7 a trip, from crossing
+  3.5 -> 0.2, wrecks 3 -> 0, in 12 against 14 recorded trips). `test/batam_police.py`:
+  14 of 14 gates in the built game. `test/batam_trips.py` (a recorder, not a gate) drives the pass-line trip
+  many times: 14 trips, 0 stars on the way (before: 2 of 14, one ending in an arrest). Nobody has played a chase there yet; cruisers do not brake for walkers; with the traffic
+  on, the city's rule that officers shoot at a car under 8 m/s is harsh on Batam's bends.
 

@@ -240,6 +240,144 @@ function bCopGap(v, want) {
 // after the player it is the best of B_COP_PICKS places: 200 m off as the crow flies can be 900 m of road on a
 // dual carriageway (measured at the start: one place in four over 490 m), and a car that far cannot be there
 // before the wait for a first sight is over.
+// Who drives on the island gives way. A driver that is about to cross the line of another (a turn across its
+// lane, a pull out of a side road) slows and stops short of that line when the other has the way, and one that
+// has the way still brakes for a vehicle that is already in its line and cannot stop. Who has the way: the
+// player's car before everyone, a siren before the traffic, the bigger road before the smaller, who drives on
+// before who turns. (The pass-line drive: a patrol car on a call turned across the lane 10 m in front of the car
+// at 15 m/s. The player "drove into a police car": 1.3 points, one star. And the traffic among itself, counted
+// within 150 m of the car over 16 drives: a motorbike at 14 m/s into a van turning across it, four or five
+// times a drive; a bike of 45 health wrecked in one such hit burns and blows up beside whoever passes.)
+const B_YIELD = {
+  time: 4, near: 6,        // s it looks ahead, m from the other's line that count as out of its way
+  brake: 12, ease: 5,      // m/s2 it knows it can stop with, m/s2 it slows with on the way to the line
+  least: 0.8, margin: 2,   // m between its nose and the other's side: the least with which it still waits, and what it stops at when it has the room
+  short: 1.5,              // m of its own way it stops short by
+  reach: 90,               // m around it that it looks at
+  patience: 7, go: 4       // s of standing after which it goes, and for how long: no queue waits for ever
+};
+const bCrossing = { ahead: 0, room: 0, then: 0 };
+const bWay = { x: 0, z: 0 };
+// where a vehicle is going: a driver's aim says a turn sooner than where the car points
+function bHeading(v, out) {
+  const a = v.ai;
+  if (v.driver !== 'player' && a && a.cx !== undefined) {
+    const hx = a.cx - v.x;
+    const hz = a.cz - v.z;
+    const aim = Math.hypot(hx, hz);
+    if (aim >= 1) {
+      out.x = hx / aim;
+      out.z = hz / aim;
+      return;
+    }
+  }
+  const speed = Math.hypot(v.vx, v.vz);
+  if (speed > 1) {
+    out.x = v.vx / speed;
+    out.z = v.vz / speed;
+    return;
+  }
+  out.x = Math.sin(v.h);
+  out.z = Math.cos(v.h);
+}
+// Is v about to cross the line that car drives along? 0 no; 1 yes, and v can still stop short of it;
+// 2 yes, and v is in it already or too fast to stop: v drives on and clears it.
+function bCross(v, car) {
+  const speed = Math.hypot(car.vx, car.vz);
+  if (speed < 3) return 0;                                      // the other stands or creeps: nobody to wait for
+  const ux = car.vx / speed;
+  const uz = car.vz / speed;
+  const dx = v.x - car.x;
+  const dz = v.z - car.z;
+  const ahead = dx * ux + dz * uz;                              // m the other has to go until it is level
+  if (ahead < 0 || ahead > speed * B_YIELD.time + 10) return 0;
+  bHeading(v, bWay);
+  const hx = bWay.x;
+  const hz = bWay.z;
+  if (Math.abs(ux * hx + uz * hz) > 0.7) return 0;              // the same way or the other way: each in its lane
+  const side = dx * uz - dz * ux;                               // m it is from the other's line now
+  const across = hx * uz - hz * ux;
+  const own = Math.hypot(v.vx, v.vz);
+  const then = side + across * Math.max(own, 4) * (ahead / speed);   // and when the other is level, if it drove on (standing: if it pulled away)
+  if (Math.abs(then) > B_YIELD.near && side * then > 0) return 0;
+  // the gap between its nose and the side of the other, and the road it needs to stop
+  const nose = (v.t.len / 2) * Math.abs(Math.sin(v.h) * uz - Math.cos(v.h) * ux);
+  const gap = Math.abs(side) - nose - car.t.wid / 2;
+  const lean = Math.abs(across);
+  bCrossing.ahead = ahead;
+  bCrossing.then = then;
+  bCrossing.room = (gap - B_YIELD.margin) / lean - B_YIELD.short;    // m of its own way left before it has to stand
+  return gap - B_YIELD.least > ((own * own) / (2 * B_YIELD.brake) + 1) * lean ? 1 : 2;
+}
+function bSiren(v) {
+  return v.driver === 'cop' && (v.call > 0 || wanted.stars > 0);
+}
+// does o go before v? Never both ways round, so two drivers do not wait for each other.
+function bHasWay(o, v) {
+  if (o === player.car) return true;
+  if (v === player.car) return false;
+  const so = bSiren(o);
+  if (so !== bSiren(v)) return so;
+  const a = o.ai;
+  const b = v.ai;
+  const ca = a.e >= 0 ? BM.ef[a.e] & 7 : 7;
+  const cb = b.e >= 0 ? BM.ef[b.e] & 7 : 7;
+  if (ca !== cb) return ca < cb;                                // the bigger road
+  const ta = (a.bend || 0) > 0.12;
+  const tb = (b.bend || 0) > 0.12;
+  if (ta !== tb) return tb;                                     // who turns waits for who drives on
+  return (a.side || 0) > (b.side || 0);                         // level: always the same one of the two
+}
+let bStep = 1 / 60;                                             // s of the last step, for the patience of a waiting driver
+// the speed a driver in traffic may have now, with the others around it: Infinity when nobody is in its way
+function bYield(v) {
+  const a = v.ai;
+  if (a.lost || a.e === undefined || a.e < 0) return Infinity;
+  a.go = Math.max(0, (a.go || 0) - bStep);
+  let cap = Infinity;
+  // In the line of the player's car already: it clears it, whoever else is about. (Ten drives with the first
+  // form of this rule: a driver that braked for a third stood across the lane, and the car ran into it.)
+  const mine0 = player.car && player.car !== v ? bCross(v, player.car) : 0;
+  if (mine0 === 2) {
+    a.wait = 0;
+    return cap;
+  }
+  if (mine0 === 1) {
+    cap = Math.sqrt(2 * B_YIELD.ease * Math.max(0, bCrossing.room));
+    if (v.driver === 'cop') bPolice.gaveWay = (bPolice.gaveWay || 0) + 1;                           // steps, for the checks
+  } else if (player.car && player.car !== v && bCross(player.car, v) === 2 && Math.abs(bCrossing.then) <= B_YIELD.near) {
+    // the player's car is across its line: it brakes for it
+    cap = Math.sqrt(2 * B_YIELD.ease * Math.max(0, bCrossing.ahead - (player.car.t.len + v.t.len) / 2 - 2));
+  }
+  if (a.go <= 0) {
+    for (const o of vehicles) {
+      if (o === v || o === player.car || !o.driver || !o.ai) continue;
+      const dx = o.x - v.x;
+      const dz = o.z - v.z;
+      if (dx * dx + dz * dz > B_YIELD.reach * B_YIELD.reach) continue;
+      const mine = bCross(v, o);                                // it is about to cross the other's line
+      if (mine === 1 && bHasWay(o, v)) {
+        cap = Math.min(cap, Math.sqrt(2 * B_YIELD.ease * Math.max(0, bCrossing.room)));
+        continue;
+      }
+      // the other is in its line and cannot stop: it brakes, unless each is in the line of the other and it goes first
+      if (bCross(o, v) === 2 && Math.abs(bCrossing.then) <= B_YIELD.near && (mine !== 2 || bHasWay(o, v))) {
+        const room = bCrossing.ahead - (o.t.len + v.t.len) / 2 - 2;
+        cap = Math.min(cap, Math.sqrt(2 * B_YIELD.ease * Math.max(0, room)));
+      }
+    }
+  }
+  if (cap < 1.5) {
+    a.wait = (a.wait || 0) + bStep;
+    if (a.wait > B_YIELD.patience) {
+      a.wait = 0;
+      a.go = B_YIELD.go;
+    }
+  } else if (a.wait > 0) {
+    a.wait = Math.max(0, a.wait - bStep * 2);
+  }
+  return cap;
+}
 const B_COP_PICKS = 6;
 const bCopHit = {};
 function bSpawnCop() {
@@ -407,9 +545,15 @@ if (BATAM) {
     if (chase) return bChaseFollow(v);
     bFollowTraffic(v);
     if (v.driver === 'cop' && v.call > 0 && !v.ai.lost) v.ai.want *= B_CALL_PACE;     // on a call: siren on, past the traffic's pace
+    const cap = bYield(v);
+    if (cap < v.ai.want) {
+      v.ai.want = cap;
+      bTraffic.gaveWay++;                                                             // steps, for the checks
+    }
   };
   const bUpdateJobs = update;
   update = function (dt, realDt, shown) {
+    bStep = dt;
     bUpdateJobs(dt, realDt, shown);
     if (state === 'play' && !bigMap.open) {
       if (wanted.stars > 0) {
