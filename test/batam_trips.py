@@ -122,8 +122,9 @@ BATCH = """([seconds]) => {
         const before = [];
         if (c) {
             for (const v of NEON.vehicles) {
-                if (v === c || v.dead || Math.hypot(v.x - c.x, v.z - c.z) > 150) continue;
-                before.push({ v, hp: v.hp, x: v.x, z: v.z, h: v.h, vf: v.vf, driver: v.driver || 'nobody', turning: !!(v.ai && v.ai.ne >= 0) });
+                if (v === c || Math.hypot(v.x - c.x, v.z - c.z) > 150) continue;
+                // a burnt-out wreck is listed too (it was left out until run 20, and a knock against one read as 'nothing within 9 m')
+                before.push({ v, hp: v.hp, x: v.x, z: v.z, h: v.h, vf: v.vf, wreck: !!v.dead, driver: v.dead ? 'a wreck' : v.driver || 'nobody', turning: !!(v.ai && v.ai.ne >= 0) });
             }
         }
         const downBefore = new Set(NEON.peds.filter(p => p.state === 'down'));
@@ -137,7 +138,7 @@ BATCH = """([seconds]) => {
         if (c2 && hpBefore - c2.hp >= 5) notes.push(`t ${window.__t.toFixed(1)} the car lost ${(hpBefore - c2.hp).toFixed(0)} health (now ${c2.hp.toFixed(0)}), v ${vBefore.toFixed(1)} -> ${c2.vf.toFixed(1)}, patrol cars at [${copsNow}] m`);
         for (const was of before) {
             const lost = was.hp - was.v.hp;
-            if (lost < 5) continue;
+            if (lost < 5 || was.wreck) continue;
             window.__trafficHits = (window.__trafficHits || 0) + 1;
             if (was.v.dead && lost >= 50) continue;        // caught in a blast, not a crash
             let other = null;
@@ -148,7 +149,7 @@ BATCH = """([seconds]) => {
             const road = B.roadAt(was.x, was.z, 15);
             const gap = other ? Math.hypot(other.x - was.x, other.z - was.z) : 99;
             const cos = other ? Math.cos(other.h - was.h) : 0;
-            notes.push(`t ${window.__t.toFixed(1)} traffic: a ${was.v.type} (${was.driver}${was.turning ? ', turning' : ''}, v ${was.vf.toFixed(1)}) lost ${lost.toFixed(0)} health (now ${was.v.hp.toFixed(0)}) on ${road ? road.name : 'no road'}, ${Math.hypot(was.x - r.x, was.z - r.z).toFixed(0)} m from the car` +
+            notes.push(`t ${window.__t.toFixed(1)} traffic: a ${was.v.type} (${was.driver}${was.turning ? ', turning' : ''}, v ${was.vf.toFixed(1)}) lost ${lost.toFixed(0)} health (now ${was.v.hp.toFixed(0)}) at (${was.x.toFixed(0)}, ${was.z.toFixed(0)}) on ${road ? road.name : 'no road'}, ${Math.hypot(was.x - r.x, was.z - r.z).toFixed(0)} m from the car` +
                 (mine ? '; against the car itself' : other && gap < 9 ? `; nearest a ${other.v.type} (${other.driver}${other.turning ? ', turning' : ''}, v ${other.vf.toFixed(1)}) ${gap.toFixed(1)} m off, ${cos > 0.5 ? 'the same way' : cos < -0.5 ? 'the other way' : 'across'}` : '; nothing on wheels within 9 m'));
         }
         if (s.pts > window.__pts + 0.05) notes.push(`t ${window.__t.toFixed(1)} crime +${(s.pts - window.__pts).toFixed(2)} points, v ${vBefore.toFixed(1)}, patrol cars at [${copsNow}] m`);
