@@ -496,7 +496,9 @@ function describeAccount(db, session) {
 
 // ---------- how fast Batam's main roads are right now (run 23) ----------
 // GET /v1/traffic: the speed now and the speed with nobody on the road at twelve fixed points, one on each of
-// Batam's longest main roads (the middle node of the longest OpenStreetMap way of that name). Anybody may ask;
+// Batam's longest main roads (the middle node of the longest OpenStreetMap way of that name, or, where a side road
+// joins within 25 m of it, the nearest node or half-way point of that way where none does: asked at a junction, a
+// traffic service may answer for the side road). Anybody may ask;
 // nothing about who asks is kept. The numbers are TomTom's (Traffic API, Flow Segment Data) and are asked for
 // with the secret TOMTOM_KEY: without it the answer is 503 "no_key" and the game keeps to its own clock table.
 // One answer is kept for half an hour, so a month needs at most 12 x 48 x 31 = 17,856 requests of TomTom's
@@ -504,15 +506,15 @@ function describeAccount(db, session) {
 // Written against TomTom's documentation. No key was at hand when this was written: it has not run against
 // TomTom itself, only against the stand-in of server/local.mjs, which answers in the same shape.
 const TRAFFIC_POINTS = [
-  { id: "jenderal-sudirman", road: "Jalan Jenderal Sudirman", lat: 1.0993284, lon: 104.0465627 },
+  { id: "jenderal-sudirman", road: "Jalan Jenderal Sudirman", lat: 1.0992068, lon: 104.0468886 },
   { id: "jenderal-ahmad-yani", road: "Jalan Jenderal Ahmad Yani", lat: 1.0835586, lon: 104.0315205 },
-  { id: "raja-haji-fisabilillah", road: "Jalan Raja Haji Fisabilillah", lat: 1.1248096, lon: 104.0223169 },
-  { id: "yos-sudarso", road: "Jalan Yos Sudarso", lat: 1.1606603, lon: 104.0166786 },
-  { id: "duyung", road: "Jalan Duyung", lat: 1.1386927, lon: 104.0008757 },
-  { id: "laksamana-bintan", road: "Jalan Laksamana Bintan", lat: 1.1190442, lon: 104.0441214 },
+  { id: "raja-haji-fisabilillah", road: "Jalan Raja Haji Fisabilillah", lat: 1.1248021, lon: 104.0219731 },
+  { id: "yos-sudarso", road: "Jalan Yos Sudarso", lat: 1.1611641, lon: 104.0163407 },
+  { id: "duyung", road: "Jalan Duyung", lat: 1.1384062, lon: 104.0010115 },
+  { id: "laksamana-bintan", road: "Jalan Laksamana Bintan", lat: 1.1189264, lon: 104.0443374 },
   { id: "gajah-mada", road: "Jalan Gajah Mada", lat: 1.1102498, lon: 103.997109 },
-  { id: "soeprapto", road: "Jalan Soeprapto", lat: 1.0462522, lon: 103.9597471 },
-  { id: "brigjen-katamso", road: "Jalan Brigjen Katamso", lat: 1.0595999, lon: 103.9180362 },
+  { id: "soeprapto", road: "Jalan Soeprapto", lat: 1.0462262, lon: 103.9600003 },
+  { id: "brigjen-katamso", road: "Jalan Brigjen Katamso", lat: 1.0593827, lon: 103.9181797 },
   { id: "pangeran-diponegoro", road: "Jalan Pangeran Diponegoro", lat: 1.0781499, lon: 103.9752899 },
   { id: "hang-tuah", road: "Jalan Hang Tuah", lat: 1.1440573, lon: 104.1261552 },
   { id: "trans-barelang", road: "Jalan Trans Barelang", lat: 0.9974833, lon: 104.031672 },

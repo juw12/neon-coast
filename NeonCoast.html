@@ -13188,17 +13188,19 @@ function bBusyAt(ms) {
 // measured share of its speed, and the number of vehicles goes up as the share goes down:
 // level x (1 + B_LIVE.crowd x (1 - share)). That link between speed and number is an ASSUMPTION (a straight
 // line, as in Greenshields' model of a road), not a measurement. The points are the middle node of the longest
-// OpenStreetMap way of each road's name, in the game's metres.
+// OpenStreetMap way of each road's name, in the game's metres; where a side road joins within 25 m of that node
+// (seven of the twelve) the nearest node or half-way point of the way where none does, 27 to 67 m along. The first
+// cut had five of them on a junction with a road without a name, and the game's nearest road there was that one.
 const B_LIVE_POINTS = [
-  ['jenderal-sudirman', 'Jalan Jenderal Sudirman', 2678.2, -1584.4],
+  ['jenderal-sudirman', 'Jalan Jenderal Sudirman', 2714.4, -1570.9],
   ['jenderal-ahmad-yani', 'Jalan Jenderal Ahmad Yani', 1004.0, 159.4],
-  ['raja-haji-fisabilillah', 'Jalan Raja Haji Fisabilillah', -20.4, -4401.9],
-  ['yos-sudarso', 'Jalan Yos Sudarso', -647.9, -8366.1],
-  ['duyung', 'Jalan Duyung', -2406.8, -5937.1],
-  ['laksamana-bintan', 'Jalan Laksamana Bintan', 2406.5, -3764.4],
+  ['raja-haji-fisabilillah', 'Jalan Raja Haji Fisabilillah', -58.6, -4401.1],
+  ['yos-sudarso', 'Jalan Yos Sudarso', -685.5, -8421.8],
+  ['duyung', 'Jalan Duyung', -2391.7, -5905.4],
+  ['laksamana-bintan', 'Jalan Laksamana Bintan', 2430.5, -3751.4],
   ['gajah-mada', 'Jalan Gajah Mada', -2826.0, -2792.0],
-  ['soeprapto', 'Jalan Soeprapto', -6984.4, 4284.5],
-  ['brigjen-katamso', 'Jalan Brigjen Katamso', -11626.8, 2808.6],
+  ['soeprapto', 'Jalan Soeprapto', -6956.2, 4287.4],
+  ['brigjen-katamso', 'Jalan Brigjen Katamso', -11610.8, 2832.6],
   ['pangeran-diponegoro', 'Jalan Pangeran Diponegoro', -5254.5, 757.4],
   ['hang-tuah', 'Jalan Hang Tuah', 11536.8, -6530.2],
   ['trans-barelang', 'Jalan Trans Barelang', 1020.8, 9677.1],
