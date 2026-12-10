@@ -1,0 +1,150 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.2,
+    "C2": 0.25,
+    "C3": 0.25,
+    "C4": 0.2,
+    "C5": 0.1
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "shaped body, round wheels with tyres and rims, glass, lamps, paint that shows the sky",
+        "C2": "glass reads as glass by day and as lit rooms at night, walls have light and shade",
+        "C3": "road reads as tarmac with crisp markings and an edge, trees have a trunk and a crown with light and dark in it",
+        "C4": "morning, noon, dusk and night each have their own light and colour, lamps glow at night",
+        "C5": "a person has a rounded head, a body, arms and legs in human proportions and clothes that read"
+      },
+      "fixes": [
+        "Model hands and facial features for the player character; currently they are featureless mannequins (C5).",
+        "Add visible interiors (dashboards, seats) to vehicles through the glass to meet 'shipped racing game' standard (C1).",
+        "Author unique shop fronts and house facades with awnings and varied doors to remove the repetitive 'tract housing' look (C2)."
+      ],
+      "total": 7.0,
+      "seconds": 23.9
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 5.0,
+        "C2": 4.0,
+        "C3": 3.0,
+        "C4": 6.0,
+        "C5": 4.0
+      },
+      "evidence": {
+        "C1": "Cars read as their kind (sedan, pickup, van, police car distinguishable in sheet D) and motorbike reads as a motorbike, with wheels showing rims and paint reflecting sky, but no visible interiors, no convincing glass, no clear lamps, and the rider sits stiffly on the bike",
+        "C2": "Buildings are boxes with repeating window pictures; some signs visible ('MINI MART', 'LAUNDRY') and windows light up at night, but walls are flat single colours with no light/shade down their height, no awnings, no doors, no depth behind glass, and neighbours look alike",
+        "C3": "Road is flat grey with basic lane lines and arrows; grass is a smeared green texture with no clean border to the road; trees are clearly two cones or simple ball-on-cone shapes with no trunk/crown detail, no wet patches, no kerbs or verges",
+        "C4": "Sheet C shows distinct noon (bright blue sky), dusk (orange/pink sky), and night (dark sky with lit windows and glowing street lamps); shadows hold cars and trees to the ground, but distance does not fade into the sky and many surfaces still read flat",
+        "C5": "Player is a basic figure with pink top and dark pants; rider has yellow helmet and blue top; bodies have rough human proportions but no faces, no hands, no convincing walk, and the rider sits like a rigid figure bolted to the bike"
+      },
+      "fixes": [
+        "Replace the cone/ball trees with proper trunks and crowns that have light and dark in the foliage, and add kerbs and verges where the road meets the grass",
+        "Author the building fronts: add awnings, doors, varied signage, depth behind the glass, and light/shade down wall heights so neighbours no longer look alike",
+        "Add vehicle detail that reads as a shipped racing game: visible interiors through glass, working headlamps and brake lights, and a rider whose posture and limbs convince as a person on a motorbike"
+      ],
+      "total": 4.35,
+      "seconds": 11.9
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0,
+        "C5": 7.0
+      },
+      "evidence": {
+        "C1": "Sedan, pickup, van, police car and Cub-style bike each read at a glance; sheet E shows tyres with rims, mirrors, exhaust, headlamp, and the red car's windshield reveals seat interiors. But the van is still a flat-sided box, the bike is toy-proportioned, and the teal sedan's interior is crude blobs - short of 'nothing that reads as a primitive'.",
+        "C2": "Night sheet C3 shows varied warm/cool lit windows ('lit rooms at night'), shopfronts carry MINI MART / LAUNDRY signs with a canopy depth, houses have pitched roofs and doors. But the big office blocks remain one flat colour with a repeating window grid, and there are no awnings or depth behind the glass.",
+        "C3": "Roads have crisp white markings, an edge line and a pale verge strip (sheets B/D); trees have trunks and two-tone crowns; grass and concrete aprons meet cleanly. But up close (sheet E) the grass is a faint repeating smear, the tarmac is near-flat, and there are no modelled kerbs or mirroring wet patches.",
+        "C4": "Sheet C gives noon, dusk and night distinct grades - orange dusk sky, purple night with a glowing headlight pool and lit shopfronts; contact shadows hold cars, bikes and trees down; distant towers fade in sheet D2. But noon frames have large flat grass and road, and haze/glow spill is mild - not 'nothing flat anywhere'.",
+        "C5": "Player has a rounded head, cap, striped jacket and trousers in human proportions (sheet E1-2); rider wears a visored helmet and reaches the bars. But the face is blank and the hands are simple mitts - none of 'hands, faces, a walk that convinces'."
+      },
+      "fixes": [
+        "Author the building fronts (C2, w=0.25): break the repeating window grid on the big blocks and add awnings, doors, signage variety and visible depth behind shopfront glass so no two neighbours are alike.",
+        "Model the ground edge (C3, w=0.25): add 3D kerbs and verges, mirroring wet patches, and richer multi-tone foliage; give grass and tarmac a closer, less repeating surface.",
+        "Close the sheet-E gaps (C1 w=0.20, C5 w=0.10): put real interiors behind all car glass, give the van panel depth and wheel arches, and add hands, faces and a more human rider posture - the close-up sheet magnifies these reads."
+      ],
+      "total": 7.0,
+      "seconds": 164.7
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.0,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.0,
+    "C5": 7.0
+  },
+  "criterion_spread": {
+    "C1": 2.0,
+    "C2": 3.0,
+    "C3": 4.0,
+    "C4": 1.0,
+    "C5": 3.0
+  },
+  "split_criteria": [
+    "C2",
+    "C3",
+    "C5"
+  ],
+  "judge_total_range": [
+    4.35,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Model hands and facial features for the player character; currently they are featureless mannequins (C5)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Add visible interiors (dashboards, seats) to vehicles through the glass to meet 'shipped racing game' standard (C1)."
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Author unique shop fronts and house facades with awnings and varied doors to remove the repetitive 'tract housing' look (C2)."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Replace the cone/ball trees with proper trunks and crowns that have light and dark in the foliage, and add kerbs and verges where the road meets the grass"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Author the building fronts: add awnings, doors, varied signage, depth behind the glass, and light/shade down wall heights so neighbours no longer look alike"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Add vehicle detail that reads as a shipped racing game: visible interiors through glass, working headlamps and brake lights, and a rider whose posture and limbs convince as a person on a motorbike"
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Author the building fronts (C2, w=0.25): break the repeating window grid on the big blocks and add awnings, doors, signage variety and visible depth behind shopfront glass so no two neighbours are alike."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Model the ground edge (C3, w=0.25): add 3D kerbs and verges, mirroring wet patches, and richer multi-tone foliage; give grass and tarmac a closer, less repeating surface."
+    },
+    {
+      "judge": "GLM-5.3-Flash",
+      "fix": "Close the sheet-E gaps (C1 w=0.20, C5 w=0.10): put real interiors behind all car glass, give the van panel depth and wheel arches, and add hands, faces and a more human rider posture - the close-up sheet magnifies these reads."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

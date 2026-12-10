@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "A"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 improves upon Version 1 by adding clouds to the sky, which enhances the 'Light and air' (C4) criterion by providing atmospheric depth and reducing the flatness of the environment.",
+        "Version 2 demonstrates superior vehicle material quality (C1), with paint that more distinctly reflects the sky and light sources compared to the flatter, matte appearance of vehicles in Version 1."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "VERSION 2 shows slightly more shaped vehicles (the sedan has a more car-like profile with hood/trunk distinction, the pickup has a clearer bed shape, the van has better proportions) and the sky shows visible clouds rather than appearing flat. Buildings, roads, and overall composition are very similar between versions, but the modest improvements in vehicles (C1) and light/air (C4) give VERSION 2 a slight edge.",
+        "Both versions show essentially the same quality across all rubric criteria—vehicles are boxy with basic detail, buildings have repeating windows, roads are flat with markings, and lighting is consistent noon. The only differences are vehicle paint colors (sedan, pickup, van), which do not affect the rubric scores."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The sheets are near-identical in composition, but Version 2 adds clouds that give the sky and light real depth (C4) and uses warmer, more legible vehicle paint (beige sedan, red pickup, white van with clear glazing) that reads slightly better as finished game cars (C1); Version 1's flat gradient sky and darker, flatter paint are marginally weaker.",
+        "The two sets of pictures are pixel-for-pixel the same scene, buildings, road, light and police car; the only difference is the paint hues of the sedan, pickup and van. Both palettes equally read at a glance as their kinds with shaped bodies, wheels, glass and sky-responding paint, so no rubric criterion (C1–C5) separates them."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

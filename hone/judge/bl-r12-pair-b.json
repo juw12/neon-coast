@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 improves the 'Light and air' criterion by adding clouds to the skybox, creating more atmospheric depth compared to Version 1's flat gradient sky. Additionally, Version 2 shows consistent vehicle coloring across shots, whereas Version 1 shows a color discrepancy between the top and bottom rows.",
+        "The text descriptions are verbatim identical, and the visual evidence demonstrates equivalent graphical fidelity, lighting, and asset quality against the rubric criteria, with the only discernible difference being a vehicle color variation."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show nearly identical visual quality: boxy cars with minimal detail, flat-colored buildings with simple windows, flat grey roads, and relatively flat lighting. The differences between the two are negligible across all rubric criteria.",
+        "Both versions show essentially identical visual quality with simple boxy cars, flat-colored buildings with basic windows, flat gray roads, and basic daytime lighting. The text descriptions are also identical, and neither version demonstrates the depth, detail, or atmospheric quality needed to score above the baseline level on any rubric criterion."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2's clouded sky and car glass showing seats read less flat; other criteria look equivalent.",
+        "Sheets are near-identical; only the sedan's paint differs (teal versus pale), both read equally well; negligible difference."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

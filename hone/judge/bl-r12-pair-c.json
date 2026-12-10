@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The text descriptions are identical and the screenshots demonstrate equivalent graphical fidelity, asset quality, and lighting implementation, with only negligible differences in vehicle color and sky details that do not shift the rubric scoring bands.",
+        "The text descriptions are identical, and the images demonstrate indistinguishable environmental fidelity, lighting, and asset quality, differing only in car color and capture timing."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show comparable quality across all rubric criteria: shaped vehicles with visible wheels and glass, buildings with signs and lit windows at night, roads with markings and grass borders, trees with crowns, and distinct lighting for day/dusk/night. The only meaningful differences are car color (blue vs red) and minor time/speed values, which do not affect scoring.",
+        "The two versions show essentially the same scene at nearly the same moments (clock times differ by 1-2 minutes, speeds by a few km/h). Visual quality across all rubric criteria—vehicles, buildings, ground/roads/trees, and light/air—is indistinguishable between the two versions."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The visible sheets are near-identical in buildings, road, vehicles and hour-by-hour lighting, but VERSION 2 adds stylistically consistent clouds (tinted correctly at noon, dusk and night) that make the sky richer and less flat under C4, plus a slightly more legible red car paint, with no regressions anywhere.",
+        "The two sheets are near-identical across every criterion: same building facades with lit shop fronts and windows at dusk/night, same roads, grass and trees, and the same day-to-night light grading; the only visible differences (car paint colour at the start spot, minor sign cropping, the size of the navigation arrow) are negligible and do not move either version up or down the rubric's levels."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

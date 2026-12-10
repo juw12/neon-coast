@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 demonstrates higher visual fidelity with visible car interiors through the windshields and added cloud formations in the sky, improving scores in Vehicles and Light and Air compared to Version 1's hollow cars and flat sky.",
+        "Both versions demonstrate identical rendering quality, geometry, and lighting, differing only in cosmetic asset colors which do not impact the rubric's quality criteria."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "tie",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Both versions show essentially the same level of quality across all rubric criteria. The only visible difference is the car color (dark blue vs. red/maroon) and a marginally more visible windshield on V2's car, which is too minor to meaningfully differentiate them on C1 Vehicles. Buildings, ground/roads/trees, lighting, and people appear identical between the two versions.",
+        "The two versions are nearly identical in all rubric-relevant aspects (vehicles, buildings, ground/roads/trees, lighting, people). The only visible difference is the foreground car color (maroon vs. navy), which is a negligible distinction that does not meaningfully affect any of the five criteria."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 is a step better on the weighted criteria: its car glass is transparent with a visible interior (C1), the rider wears a distinct yellow helmet and readable clothes (C5), and its clouded, warmer sky reads closer to the postcard light of C4, while buildings, ground and roads are essentially identical between the two. Version 1's flat hazy sky and opaque dark windows sit one band lower on those same points.",
+        "The two sheets show identical scenes, buildings, roads, trees, people and lighting; the only differences are the parked car's paint (red vs dark blue) and the rider's helmet colour (yellow vs dark), which do not change how anything reads at a glance or move any criterion to a different band."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}

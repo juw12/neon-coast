@@ -1,0 +1,51 @@
+{
+  "mode": "pair",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "judges": {
+    "Pega-Vision": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 displays superior vehicle detail by rendering interior headrests through the rear window, whereas Version 1's car windows are opaque, aligning better with the C1 rubric requirement for interiors.",
+        "The text descriptions for both versions are identical, and the provided images demonstrate equivalent graphical fidelity and adherence to the rubric criteria, differing only in minor asset color variations that do not impact overall quality."
+      ]
+    },
+    "Pega-Thinking": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "Version 2 shows slightly better vehicle detail (the red car has more visible body shape and windows compared to Version 1's flatter blue/grey car) and the rider has a distinct yellow helmet, edging ahead on C1 Vehicles and C5 People. The remaining criteria appear comparable based on the visible sheet.",
+        "Both versions show comparable structural quality across the rubric criteria: similarly shaped vehicles with round wheels and visible detail, people with human proportions and readable clothing, grass with surface texture, and roads with markings. The visible differences are limited to color choices (car paint, rider clothing) which are not directly scored by the rubric, making the overall quality difference negligible."
+      ]
+    },
+    "GLM-5.3-Flash": {
+      "picks_AB_BA": [
+        "B",
+        "tie"
+      ],
+      "vote": "tie",
+      "reasons": [
+        "The scenes, ground, buildings and bike are essentially identical, but Version 2's car glass is genuinely transparent with seats visible inside (reading as glass with depth, a step toward the rubric's 'interiors'), and its rider's yellow helmet with visor reads more clearly as a helmet; Version 1's opaque dark windows and black helmet read slightly flatter.",
+        "The two sheets are pixel-for-pixel the same scenes except for cosmetic swaps — the parked car's paint (red vs blue) and the rider's helmet and shirt colours — and neither swap changes how any criterion scores: both cars keep shaped bodies, wheels, glass and sky-lit paint, both riders keep human proportions and readable clothes, and buildings, ground and light are identical. The differences are negligible against the rubric."
+      ]
+    }
+  },
+  "votes": {
+    "A": 0,
+    "B": 0,
+    "tie": 3
+  },
+  "quorum": 3,
+  "b_wins": false,
+  "label": "council-judged (3 judges)"
+}
