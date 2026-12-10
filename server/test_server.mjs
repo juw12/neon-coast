@@ -251,6 +251,63 @@ check("the sixth sign-up from one address within an hour is refused", extra.join
     `${keysWrong.status}, ${keysNoSession.status}, ${keysRight.status}, ${daveOldCode.status}, ${daveNewCode.status}`);
 }
 
+// The roads right now (run 23). Without a key the worker says so. The rest needs the stand-in of local.mjs
+// (made-up speeds in TomTom's shape): it shows that the worker asks, keeps, counts and stops as written, and
+// nothing about TomTom itself.
+{
+  const control = async (wish) => {
+    const response = await fetch(BASE + "/local/traffic", { method: "POST", body: JSON.stringify(wish) });
+    return response.ok ? response.json() : null;
+  };
+  const local = await control({ key: false, forget: true, used: 0, fail: false });
+  const noKey = await call("GET", "/v1/traffic", { origin: "https://juw12.github.io" });
+  if (!local) {
+    // the real server: whatever it has, it must answer in one of the two ways the game knows
+    check("traffic: the real server answers with speeds or says it has no key",
+      (noKey.status === 503 && noKey.data.error === "no_key") || (noKey.status === 200 && Array.isArray(noKey.data.points)), `${noKey.status}`);
+  } else {
+    check("traffic: no key, no numbers: 503 no_key, readable from the app's origin",
+      noKey.status === 503 && noKey.data.error === "no_key" && noKey.headers.get("access-control-allow-origin") === "https://juw12.github.io", `${noKey.status}`);
+    const before = await control({ key: true });
+    const first = await call("GET", "/v1/traffic");
+    const afterFirst = await control({});
+    const second = await call("GET", "/v1/traffic");
+    const afterSecond = await control({});
+    const points = first.data.points || [];
+    check("traffic: twelve points, each with the speed now and the free speed, marked as the stand-in",
+      first.status === 200 && first.data.source === "stand-in" && first.data.cached === false && points.length === 12
+      && points.every((p) => p.id && p.road.startsWith("Jalan ") && p.free === 60 && p.now >= 21 && p.now <= 60 && p.error === undefined)
+      && new Set(points.map((p) => p.id)).size === 12,
+      `${first.status}, ${points.length} points, ${points.slice(0, 3).map((p) => p.id + " " + p.now + "/" + p.free).join(", ")}`);
+    check("traffic: the answer is kept: a second question costs nothing at the source and the month's counter stands at 12",
+      second.status === 200 && second.data.cached === true && second.data.at === first.data.at
+      && afterFirst.asked - before.asked === 12 && afterSecond.asked === afterFirst.asked && afterSecond.used === 12,
+      `asked ${afterFirst.asked - before.asked} then ${afterSecond.asked - afterFirst.asked}, counter ${afterSecond.used}`);
+    await control({ forget: true });
+    const many = await Promise.all([1, 2, 3, 4, 5].map(() => call("GET", "/v1/traffic")));
+    const afterMany = await control({});
+    check("traffic: five players asking at once cost one round",
+      many.every((answer) => answer.status === 200) && afterMany.asked - afterSecond.asked === 12 && afterMany.used === 24,
+      `asked ${afterMany.asked - afterSecond.asked}, counter ${afterMany.used}`);
+    await control({ used: 17990 });
+    const capKept = await call("GET", "/v1/traffic");
+    await control({ forget: true });
+    const capNone = await call("GET", "/v1/traffic");
+    const afterCap = await control({});
+    check("traffic: at the month's limit nothing more is asked: the kept answer, or 503 month_cap with none",
+      capKept.status === 200 && capKept.data.cached === true && capNone.status === 503 && capNone.data.error === "month_cap"
+      && afterCap.asked === afterMany.asked && afterCap.used === 17990, `${capKept.status}, ${capNone.status}, counter ${afterCap.used}`);
+    await control({ used: 0, forget: true, fail: true });
+    const refused = await call("GET", "/v1/traffic");
+    await control({ fail: false });
+    const afterRefusal = await call("GET", "/v1/traffic");
+    check("traffic: a source that refuses the key gives 502 and is not kept; the next question asks again",
+      refused.status === 502 && refused.data.error === "source_failed" && afterRefusal.status === 200 && afterRefusal.data.cached === false,
+      `${refused.status} ${refused.data.error}, then ${afterRefusal.status}`);
+    await control({ key: false, forget: true, used: 0 });
+  }
+}
+
 const failed = results.filter((result) => !result.pass).length;
 console.log(failed ? `SERVER TESTS FAIL ${failed}/${results.length}` : `SERVER TESTS PASS ${results.length}/${results.length}`);
 process.exit(failed ? 1 : 0);

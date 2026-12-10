@@ -82,6 +82,15 @@ const SCHEMA = `
     at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS attempts_key ON attempts (key, at);
+  CREATE TABLE IF NOT EXISTS traffic (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    body TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS traffic_use (
+    month TEXT PRIMARY KEY,
+    count INTEGER NOT NULL
+  );
 `;
 
 // Thin wrapper over the Durable Object's SQLite: first row, all changed rows, or nothing.
@@ -485,13 +494,110 @@ function describeAccount(db, session) {
   };
 }
 
-async function handle(request, db) {
+// ---------- how fast Batam's main roads are right now (run 23) ----------
+// GET /v1/traffic: the speed now and the speed with nobody on the road at twelve fixed points, one on each of
+// Batam's longest main roads (the middle node of the longest OpenStreetMap way of that name). Anybody may ask;
+// nothing about who asks is kept. The numbers are TomTom's (Traffic API, Flow Segment Data) and are asked for
+// with the secret TOMTOM_KEY: without it the answer is 503 "no_key" and the game keeps to its own clock table.
+// One answer is kept for half an hour, so a month needs at most 12 x 48 x 31 = 17,856 requests of TomTom's
+// free 20,000 (a figure read on TomTom's price page in December 2026, not tested); a counter stops at 18,000.
+// Written against TomTom's documentation. No key was at hand when this was written: it has not run against
+// TomTom itself, only against the stand-in of server/local.mjs, which answers in the same shape.
+const TRAFFIC_POINTS = [
+  { id: "jenderal-sudirman", road: "Jalan Jenderal Sudirman", lat: 1.0993284, lon: 104.0465627 },
+  { id: "jenderal-ahmad-yani", road: "Jalan Jenderal Ahmad Yani", lat: 1.0835586, lon: 104.0315205 },
+  { id: "raja-haji-fisabilillah", road: "Jalan Raja Haji Fisabilillah", lat: 1.1248096, lon: 104.0223169 },
+  { id: "yos-sudarso", road: "Jalan Yos Sudarso", lat: 1.1606603, lon: 104.0166786 },
+  { id: "duyung", road: "Jalan Duyung", lat: 1.1386927, lon: 104.0008757 },
+  { id: "laksamana-bintan", road: "Jalan Laksamana Bintan", lat: 1.1190442, lon: 104.0441214 },
+  { id: "gajah-mada", road: "Jalan Gajah Mada", lat: 1.1102498, lon: 103.997109 },
+  { id: "soeprapto", road: "Jalan Soeprapto", lat: 1.0462522, lon: 103.9597471 },
+  { id: "brigjen-katamso", road: "Jalan Brigjen Katamso", lat: 1.0595999, lon: 103.9180362 },
+  { id: "pangeran-diponegoro", road: "Jalan Pangeran Diponegoro", lat: 1.0781499, lon: 103.9752899 },
+  { id: "hang-tuah", road: "Jalan Hang Tuah", lat: 1.1440573, lon: 104.1261552 },
+  { id: "trans-barelang", road: "Jalan Trans Barelang", lat: 0.9974833, lon: 104.031672 },
+];
+const TRAFFIC_SOURCE = "https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json";
+const TRAFFIC_FRESH_MS = 30 * 60 * 1000;
+const TRAFFIC_MONTH_CAP = 18000;
+const TRAFFIC_PATIENCE_MS = 8000;
+let trafficAsking = null;                        // one round of questions at a time, however many players ask
+
+async function askTrafficPoint(base, key, point) {
+  const answer = { id: point.id, road: point.road, lat: point.lat, lon: point.lon };
+  const stop = new AbortController();
+  const giveUp = setTimeout(() => stop.abort(), TRAFFIC_PATIENCE_MS);
+  try {
+    const url = base + "?point=" + point.lat + "," + point.lon + "&unit=KMPH&key=" + encodeURIComponent(key);
+    const response = await fetch(url, { signal: stop.signal });
+    if (!response.ok) {
+      return { ...answer, error: response.status };
+    }
+    const flow = ((await response.json()) || {}).flowSegmentData || {};
+    const now = Number(flow.currentSpeed);
+    const free = Number(flow.freeFlowSpeed);
+    if (!(now >= 0) || !(free > 0)) {
+      return { ...answer, error: "no_speed" };
+    }
+    return { ...answer, now, free, sure: Number(flow.confidence) || 0, closed: flow.roadClosure === true };
+  } catch (error) {
+    return { ...answer, error: "unreachable" };
+  } finally {
+    clearTimeout(giveUp);
+  }
+}
+
+async function readTraffic(db, env, now) {
+  const key = env && env.TOMTOM_KEY;
+  if (!key) {
+    throw new HttpError(503, "no_key");
+  }
+  const kept = db.first("SELECT at, body FROM traffic WHERE id = 1");
+  if (kept && now - kept.at < TRAFFIC_FRESH_MS) {
+    return { status: 200, body: { ...JSON.parse(kept.body), cached: true } };
+  }
+  if (!trafficAsking) {
+    trafficAsking = (async () => {
+      const month = new Date(now).toISOString().slice(0, 7);
+      const used = db.first("SELECT count FROM traffic_use WHERE month = ?", month);
+      if ((used ? used.count : 0) + TRAFFIC_POINTS.length > TRAFFIC_MONTH_CAP) {
+        if (kept) {
+          return { status: 200, body: { ...JSON.parse(kept.body), cached: true, stale: true } };
+        }
+        throw new HttpError(503, "month_cap");
+      }
+      db.run(
+        "INSERT INTO traffic_use (month, count) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET count = count + ?",
+        month, TRAFFIC_POINTS.length, TRAFFIC_POINTS.length,
+      );
+      const base = env.TRAFFIC_UPSTREAM || TRAFFIC_SOURCE;
+      const points = await Promise.all(TRAFFIC_POINTS.map((point) => askTrafficPoint(base, key, point)));
+      if (!points.some((point) => point.error === undefined)) {
+        // nothing came back (a wrong key answers 403 for every point): nothing is kept, the next player asks again
+        return { status: 502, body: { error: "source_failed", first: points[0].error } };
+      }
+      const body = { source: env.TRAFFIC_UPSTREAM ? "stand-in" : "tomtom", at: now, freshMs: TRAFFIC_FRESH_MS, unit: "km/h", points };
+      db.run(
+        "INSERT INTO traffic (id, at, body) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, body = excluded.body",
+        now, JSON.stringify(body),
+      );
+      return { status: 200, body: { ...body, cached: false } };
+    })();
+    trafficAsking.then(() => { trafficAsking = null; }, () => { trafficAsking = null; });
+  }
+  return trafficAsking;
+}
+
+async function handle(request, db, env) {
   const url = new URL(request.url);
   const route = request.method + " " + url.pathname;
   const now = Date.now();
 
   if (Math.random() < 0.02) {
     tidy(db, now);
+  }
+  if (route === "GET /v1/traffic") {
+    return readTraffic(db, env, now);
   }
   if (route === "POST /v1/signup") {
     return signup(db, request, now);
@@ -550,7 +656,8 @@ function jsonResponse(result, extraHeaders = {}) {
 
 // The one storage object. Requests reach it through the Worker below.
 export class NeonCoastStore {
-  constructor(ctx) {
+  constructor(ctx, env) {
+    this.env = env || {};
     this.db = new Database(ctx.storage.sql);
     ctx.storage.sql.exec(SCHEMA);
     // A store from before run 16 gets the two columns of the wrapped key; one that has them is left alone.
@@ -564,7 +671,7 @@ export class NeonCoastStore {
 
   async fetch(request) {
     try {
-      return jsonResponse(await handle(request, this.db));
+      return jsonResponse(await handle(request, this.db, this.env));
     } catch (error) {
       if (error instanceof HttpError) {
         return jsonResponse({ status: error.status, body: { error: error.code } });
