@@ -607,6 +607,96 @@ it reads the pictures, not a file). That makes the pass line 6 of 6 here (seed 8
 not run on GitHub, where there is no judge. The judge is a model given the eight place names to choose from,
 not somebody who lives in Batam.
 
+### The houses OpenStreetMap does not have, and traffic by the clock in Batam (run 22)
+
+Juwen: "the houses not updated, why cant u see from google map 3d, also can this have able to simulate the
+busy rate of traffic in real time on that game".
+
+**Why the houses were missing.** The map was not out of date: the OpenStreetMap extract was fetched on
+2026-12-08. OpenStreetMap itself does not have them. Whole housing estates of Batam are a grid of roads there
+with no building drawn (103,093 of its buildings in Batam were last touched in 2022). Overture Maps (release
+2026-11-18.0, ODbL) knows 297,145 buildings in Batam's box: 123,030 of OpenStreetMap, and 174,115 more that
+Google (Open Buildings, 119,739) and Microsoft (ML Buildings, 54,376) traced from pictures from above and
+published for anyone to use. The game had 123,585: about 42 % of what open data knows.
+
+**Why not Google Maps 3D.** Its terms do not allow it (Map Tiles API policies, read on 2026-12-10): the 3D
+tiles may not be fetched ahead, stored, used offline, or have their shapes and pictures taken out, and
+Google's traffic layer may only be shown on a Google map. A game that is one offline file, and is meant to
+be sold, can use none of that. Whether Batam is covered in 3D at all Google does not say. The 174,115
+footprints above are the part of Google's and Microsoft's work that is licensed for this.
+
+**What was built.** `python tools/batam_houses.py` reads Overture's buildings for Batam's box (28.6 MB, kept
+in `tools/.batam-cache/houses/`) and keeps 141,004 of the 174,115 traced footprints (90,403 of Google, 50,601
+of Microsoft) in `src/hd/01-batam-houses.js`: 1.23 MB packed, 0.81 MB deflated, 1.09 MB as text in the HTML.
+Left out, and why:
+
+| left out | how many |
+|---|---|
+| Google is less than 0.70 sure it is a building | 21,922 |
+| the middle line of a road runs within 1 m of it | 9,073 |
+| smaller than 12 square metres | 1,502 |
+| on water by the game's coast | 306 |
+| touching a building the game already has | 272 |
+| more than 3.6 m into a road (the game could not draw it back) | 30 |
+| outside the map | 6 |
+
+They are in the bigger build only: `NeonCoastHD.html` now has 264,589 buildings and is 5,650,448 bytes;
+`NeonCoast.html` has the 123,585 it had and is 3,029,687 bytes. A building of the small build keeps its
+number in the bigger one. The credits of the bigger build name Overture Maps Foundation (ODbL), Google Open
+Buildings and Microsoft ML Buildings.
+
+![The same place from above, without the further buildings and with them](docs/batam-houses.jpg)
+
+At three places looked at from above, the small build had 21, 0 and 0 buildings within 300 m; the bigger
+build has 330, 423 and 941 there. **What they are not**: no height comes with a traced footprint (18 of
+174,115 have one), so the kind and the floors are guessed by the same rules the map uses for an
+OpenStreetMap building without tags (134,812 houses, 3,493 shophouses, 1,811 sheds, 888 blocks); a terrace
+of ten houses is often one long footprint; when each picture was taken is not told; and they are drawn as the
+same plain boxes as every other building here. They make the island right from above and on the radar, not at
+the front door.
+
+**Checked** (`python test/batam_hd.py`, now H1 to H10, here on Windows): 10 of 10. H8: 141,004 further
+buildings in the bigger build and none in the small one. H9: 200 footprints drawn by lot from the download:
+199 lie inside a further building of the game, 1 within 4 m of one, none has none (the limit of 190 inside
+was set after this was measured). H10: 858 of 141,004 (0.61 %) have a corner on a drawn road after the game
+has drawn the walls back, against 1,175 of 123,585 (0.95 %) of OpenStreetMap's own; 410 keep a corner in a
+road that the game could not draw back (154 of the map's own). H7, frame rate on the emulated phone:
+the bigger build 79 against 76 for the small one here (a computer busy with other work), 167 against 176 on
+GitHub's (run 48533333697, where the suite is also 10 of 10); the gate allows 0.90 of the small build.
+
+**Traffic by the clock in Batam.** The pause menu of the Batam map has a new setting,
+*Traffic*: **Steady** (where the game starts, and exactly how it was: 26 vehicles and 22 people kept near
+the player, the day starts at 09:30) or **Batam time now**. With the second the hour of the game is the hour
+in Batam at this moment (UTC+7), so the light is the light outside, and the numbers kept near the player
+follow this table (1 = steady; between two hours it goes in a straight line):
+
+| hour | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mon to Fri | 0.15 | 0.12 | 0.1 | 0.1 | 0.15 | 0.35 | 0.8 | 1.3 | 1.2 | 0.95 | 0.85 | 0.9 | 1 | 0.9 | 0.85 | 0.95 | 1.2 | 1.35 | 1.25 | 1 | 0.8 | 0.6 | 0.4 | 0.25 |
+| Sat, Sun | 0.2 | 0.15 | 0.12 | 0.1 | 0.12 | 0.25 | 0.45 | 0.6 | 0.75 | 0.9 | 1 | 1.05 | 1.05 | 1 | 1 | 1.05 | 1.1 | 1.15 | 1.2 | 1.15 | 1 | 0.8 | 0.55 | 0.35 |
+
+**This table is an assumption, not measured traffic.** It is the shape of a working town's day written by
+hand; no count of Batam's roads is in the game and none is fetched, so the game stays offline. The pause menu
+says so next to the day, the hour and the level it took. It is the same everywhere on the island (no road is
+busier than another), and public holidays are not known. What "real time" could mean beyond the clock is a
+live feed: TomTom's and HERE's traffic services cover Indonesia and allow their figures on a map of one's
+own, but they need a key that belongs to an account (Juwen's to make), a small server to keep that key out of
+the page, and a connection while playing. That is not built.
+
+**Checked** (`python test/batam_busy.py`, B1 to B6, here on Windows): 6 of 6. Steady is where it starts and
+as it was, and the city has no such setting. At five fixed instants the hour, the day and the level are what
+Python's own clock arithmetic and the table give (a Thursday 10:30 UTC is Thursday 17:30 in Batam, level
+1.30, 34 vehicles; a Saturday 17:00 UTC is already Sunday there). On the road, a player standing still at the
+ferry terminal has 32.3 vehicles with a driver within 270 m at 17:30 on a working day, 24.9 steady and 2.9 at
+03:00. With nothing set the game said Thursday 17:52 when this computer's clock at UTC+7 said 17:52. On the
+emulated phone the busiest hour ran at 49 frames a second against 54 steady here (the gate allows 0.9 of
+steady). **That gate is not firm**: on GitHub's computer (run 48533333697) the first attempt failed it, 97
+against 117 (0.83), and the second passed, 108 against 101; the job runs a failed suite once more, so the run
+is green. Three measurements: 0.83, 0.91 and 1.07 of steady. More vehicles cost something on a phone; how
+much is not settled by these figures. The setting is a button, is kept over a reload, and "Steady" puts
+the numbers back. The gates check that the game does what its table says; nothing checks the table against
+Batam, because there is nothing measured to check it against.
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a

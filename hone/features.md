@@ -344,3 +344,21 @@
   and 2017. Not tried on a real phone (about 39 MB of memory unpacked); not played by hand.
   Check 5 of the pass line was judged for the first time, here only: OpenCode's model named 10 of 10
   pictures, and 10 of 10 again under random names (`tools/batam_judge_audit.py`); on GitHub it is still not run.
+- Batam map, the houses OpenStreetMap does not have, and traffic by the clock (run 22, same branch, not
+  released): OpenStreetMap has no buildings in whole estates of Batam; Overture Maps 2026-11-18.0 (ODbL) holds
+  174,115 footprints there that Google (Open Buildings) and Microsoft (ML Buildings) traced from pictures from
+  above. `tools/batam_houses.py` keeps 141,004 of them (left out: 21,922 Google is less than 0.70 sure of,
+  9,073 on a road's middle line, 1,502 tiny, 306 on water, 272 touching an own building, 30 deep in a road,
+  6 outside) as `src/hd/01-batam-houses.js` (1.09 MB in the HTML). They are in the bigger build only:
+  `NeonCoastHD.html` has 264,589 buildings (5,650,448 bytes), `NeonCoast.html` the 123,585 it had
+  (3,029,687 bytes). No heights come with them: kind and floors are guessed; plain boxes. Google Maps 3D
+  is not used: its terms forbid storing, offline use and taking shapes out. `test/batam_hd.py`: 10 of 10
+  (H8 to H10 new: 199 of 200 by lot inside a further building; 0.61 % with a corner on a road against 0.95 %
+  of the map's own). A setting on the Batam map, Traffic: Steady (the default, as it was) or Batam time now:
+  the hour of the game is the hour in Batam (UTC+7) and the vehicles and people near the player follow a
+  table of the day (0.10 of steady at 03:00, 1.35 at 17:00 on a working day). The table is an assumption, not
+  measured traffic, and the pause menu says so; nothing is fetched. `test/batam_busy.py`: 6 of 6 (32.3
+  vehicles near the player at 17:30, 24.9 steady, 2.9 at 03:00; the emulated phone 49 against 54 frames a
+  second at the busiest hour; on GitHub's computer that gate failed once, 97 against 117, and passed on the
+  second attempt, 108 against 101). Live traffic needs a key from TomTom or HERE and a server: not built. Not
+  played by hand.
