@@ -951,6 +951,7 @@ function bBuildingMeshes(ci, cj, x0, z0) {
   for (let k = m.bChunkStart[c]; k < m.bChunkStart[c + 1]; k++) {
     const i = m.bChunkList[k];
     if (bSkipBuilding.has(i)) continue;
+    bSetBack(i);
     const kind = m.bKind[i];
     const floors = m.bFloors[i];
     const a = m.bo[i];
@@ -1313,6 +1314,7 @@ function bPushOut(x, z, r, out) {
         const i = m.bCellList[k];
         if (m.bKind[i] === 7) continue;
         if (out.x + r < m.bBox[i * 4] || out.x - r > m.bBox[i * 4 + 2] || out.z + r < m.bBox[i * 4 + 1] || out.z - r > m.bBox[i * 4 + 3]) continue;
+        bSetBack(i);
         // nearest point of the outline, and whether the centre is inside it
         let inside = false;
         let best = 1e18;

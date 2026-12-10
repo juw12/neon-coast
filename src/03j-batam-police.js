@@ -621,13 +621,19 @@ function bFollow(v) {
       }
       pace = Math.max(0, o.vx * hx + o.vz * hz);
       // it stands and nobody will drive it on: v goes round it
-      if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5 && ahead > -((v.t.len + o.t.len) / 2 + 1) && ahead < F.from + Math.abs(v.vf) && ahead < stoodAt
-          && Math.abs(lat - lane) < Math.max(need + F.pass, F.least)) {
-        stoodAt = ahead;
-        stood = o;
-        stoodLat = lat;
-        stoodWid = o.t.wid;
-        stoodLen = o.t.len;
+      if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5 && ahead < F.from + Math.abs(v.vf) && ahead < stoodAt) {
+        // what it takes of the road as it lies there: a bike on its side across the lane is 2 m wide, not 0.8
+        const cross = Math.abs(Math.sin(o.h) * bEdgeAt.dz - Math.cos(o.h) * bEdgeAt.dx);
+        const along = Math.abs(Math.sin(o.h) * bEdgeAt.dx + Math.cos(o.h) * bEdgeAt.dz);
+        const wide = cross * o.t.len + along * o.t.wid;
+        const long = along * o.t.len + cross * o.t.wid;
+        if (ahead > -((v.t.len + long) / 2 + 1) && Math.abs(lat - lane) < Math.max((v.t.wid + wide) / 2 + F.pass, F.least)) {
+          stoodAt = ahead;
+          stood = o;
+          stoodLat = lat;
+          stoodWid = wide;
+          stoodLen = long;
+        }
       }
       if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5) continue;     // what stands is gone round below, or left to the city's rule (wait, then push past)
     }
@@ -850,7 +856,7 @@ if (BATAM) {
   // the driver stood 7 s behind a wreck it had the room to pass, and then pushed into it
   const bBlockedCity = blockedAhead;
   blockedAhead = function (v, range) {
-    const skip = v.ai && v.ai.round;
+    const skip = v.ai ? v.ai.round : v === player.car ? bAuto.round : null;
     if (!skip) return bBlockedCity(v, range);
     const x = skip.x;
     skip.x += 1e6;                                                                   // out of the box for this look

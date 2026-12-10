@@ -1391,7 +1391,7 @@ function bUpdate(dt, realDt, shown) {
 }
 
 // ---------- a driver for the checks: follows the route, on the left ----------
-const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1 };
+const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1, shift: 0, cap: Infinity, round: null, wait: 0, squeezed: false };
 const B_DRIVER = { side: 3.5, brake: 5 };          // m/s2 the driver of the checks asks of the real car
 // the point `dist` metres further along the found way than piece `i`, position `u` on it
 function bAlongRoute(i, u, dist, out) {
@@ -1449,6 +1449,85 @@ function bDriverSees(car, range) {
   }
   return false;
 }
+// What stands in the driver's way with nobody to drive it on (a wreck, a bike without its rider): the driver of the
+// checks goes round it as the traffic does (part 3j), on the side that needs less, through the other half only when
+// nobody comes or stands there within B_AUTO_ROUND.clear m. Before run 20 it stood behind it for good: one trip in
+// eight ended after 20 minutes behind a fallen motorbike on Jalan Trans Barelang, with the queue behind it.
+const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2 };
+function bAutoRound(car, near, off, half, dt) {
+  const R = B_AUTO_ROUND;
+  const myLat = (car.x - near.x) * near.dz - (car.z - near.z) * near.dx;       // m left of the middle of the road
+  let stood = null;
+  let stoodAt = Infinity;
+  let stoodLat = 0;
+  let stoodWid = 0;
+  let stoodLen = 0;
+  let oncoming = Infinity;
+  const from = R.from + Math.abs(car.vf);
+  for (const o of vehicles) {
+    if (o === car) continue;
+    const dx = o.x - near.x;
+    const dz = o.z - near.z;
+    const ahead = dx * near.dx + dz * near.dz + 1;                             // `near` is a metre ahead of the car
+    const lat = dx * near.dz - dz * near.dx;
+    if (ahead > from + R.clear || Math.abs(lat) > half + 2.5) continue;
+    if (o.dead || !o.driver) {
+      // what it takes of the road as it lies there: a bike on its side across the lane is 2 m wide, not 0.8
+      const cross = Math.abs(Math.sin(o.h) * near.dz - Math.cos(o.h) * near.dx);
+      const along = Math.abs(Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz);
+      const wid = cross * o.t.len + along * o.t.wid;
+      const len = along * o.t.len + cross * o.t.wid;
+      if (Math.hypot(o.vx, o.vz) > 0.5 || ahead >= stoodAt || ahead > from || ahead < -((car.t.len + len) / 2 + 1)) continue;
+      if (Math.abs(lat - off) > (car.t.wid + wid) / 2 + R.pass) continue;
+      stood = o;
+      stoodAt = ahead;
+      stoodLat = lat;
+      stoodWid = wid;
+      stoodLen = len;
+    } else if (ahead > 0 && Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz < -0.5) {
+      oncoming = Math.min(oncoming, ahead);                                    // it comes, or stands, facing this way
+    }
+  }
+  let want = 0;
+  bAuto.cap = Infinity;
+  if (stood) {
+    // after R.patience s behind it with no way round, it takes the verge and less air, as people do
+    const squeeze = bAuto.wait > R.patience || (bAuto.round === stood && bAuto.squeezed);
+    const apart = (car.t.wid + stoodWid) / 2 + (squeeze ? R.tight : R.pass);
+    const edge = half - car.t.wid / 2 + (squeeze ? R.far : R.verge);
+    const left = stoodLat + apart;
+    const right = stoodLat - apart;
+    const oneway = BM.ef[near.e] & 8;
+    const leftOk = left <= edge;
+    const rightOk = right >= -edge && (oneway || right - car.t.wid / 2 >= 0 || oncoming > Math.max(0, stoodAt) + (bAuto.round === stood ? R.held : R.clear));
+    if (leftOk && (!rightOk || Math.abs(left - off) <= Math.abs(right - off))) want = left - off;
+    else if (rightOk) want = right - off;
+    const room = stoodAt - (car.t.len + stoodLen) / 2;
+    const inLine = Math.abs(stoodLat - myLat) < (car.t.wid + stoodWid) / 2 + (squeeze ? 0.1 : 0.3);
+    if (want !== 0) {
+      bAuto.cap = R.pace;
+      // not beside it yet: no faster than it can still stop behind it, and too close to pull out it backs up first
+      if (inLine && stoodAt > 0.5) {
+        bAuto.cap = Math.min(R.pace, Math.sqrt(2 * R.ease * Math.max(0, room - 1)));
+        // squeezing by on the verge it has further to go sideways, so it starts from further back
+        if (room < (squeeze ? R.pull * 2.4 : R.pull) && Math.abs(car.vf) < 0.4 && bAuto.back <= 0) bAuto.back = R.back;
+      }
+    } else if (inLine) {
+      bAuto.cap = Math.sqrt(2 * R.ease * Math.max(0, room - 3));               // no room, or somebody comes: it waits behind it
+      if (Math.abs(car.vf) < 0.5 && oncoming > Math.max(0, stoodAt) + R.clear) bAuto.wait += dt;
+    }
+    if (want !== 0) {
+      bAuto.squeezed = squeeze;
+      bAuto.wait = 0;
+    }
+  } else {
+    bAuto.wait = 0;
+    bAuto.squeezed = false;
+  }
+  bAuto.round = want !== 0 ? stood : null;                                     // the box ahead of its nose does not hold it for this one
+  bAuto.shift += clamp(want - bAuto.shift, -R.slide * dt, R.slide * dt);
+  return bAuto.shift;
+}
 function bAutopilot(car, dt) {
   const pts = bNav.pts;
   keys.KeyW = keys.KeyS = keys.Space = false;
@@ -1479,7 +1558,8 @@ function bAutopilot(car, dt) {
   const aim = bAlongRoute(i, u, 6 + speed * 0.45, Object.assign({}, start));
   // keep left: the left half of a two-way road, the left lane of a wide one-way road
   const half = BM.eHalf[aim.e];
-  const off = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  const keep = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  const off = keep + bAutoRound(car, near, keep, half, dt);
   const ax = aim.x + aim.dz * off - car.x;
   const az = aim.z - aim.dx * off - car.z;
   const turn = wrapPi(Math.atan2(ax, az) - car.h);
@@ -1509,6 +1589,7 @@ function bAutopilot(car, dt) {
     if (route.length < 45) want = Math.min(want, 5);
     if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
     if (bDriverSees(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7))) want = 0;
+    want = Math.min(want, bAuto.cap);
   } else {
     for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
       bAlongRoute(i, u, d, far);
@@ -1518,6 +1599,7 @@ function bAutopilot(car, dt) {
     if (route.length < 45) want = Math.min(want, 5);
     if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
     if (blockedAhead(car, 7 + speed * 0.9)) want = 0;
+    want = Math.min(want, bAuto.cap);
   }
   if (speed < 0.5 && want > 0) bAuto.still += dt;
   else bAuto.still = Math.max(0, bAuto.still - dt);
@@ -1531,7 +1613,10 @@ function bAutopilot(car, dt) {
     touch.sx = -touch.sx;
     return;
   }
-  if (car.vf < want) keys.KeyW = true;
+  // to stand is to stand: the car creeps at 1.4 m/s with no pedal down, and crept into what it was waiting behind
+  if (want < 0.3 && car.vf > 0.3) keys.KeyS = true;
+  else if (want < 0.3 && car.vf > -0.3) keys.Space = true;
+  else if (car.vf < want) keys.KeyW = true;
   else if (car.vf > want + 1.5) keys.KeyS = true;
 }
 
@@ -1540,6 +1625,12 @@ const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
+  // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot
+  setBacks: bSetBacks, setBackCfg: B_SETBACK,
+  wallAt(x, z, r) {
+    const i = bWallNear(x, z, r);
+    return i < 0 ? null : { i, kind: BM.bKind[i], state: bSetBackDone ? bSetBackDone[i] : 0 };
+  },
   // n points on the drawn roads, by length: [x, z, edge]
   sample(n, seed) {
     const m = BM;

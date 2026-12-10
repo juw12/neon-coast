@@ -9493,11 +9493,120 @@ function bBuildingAt(x, z) {
   for (let k = m.bCellStart[c]; k < m.bCellStart[c + 1]; k++) {
     const i = m.bCellList[k];
     if (m.bKind[i] === 7 || x < m.bBox[i * 4] || x > m.bBox[i * 4 + 2] || z < m.bBox[i * 4 + 1] || z > m.bBox[i * 4 + 3]) continue;
+    bSetBack(i);
     let inside = false;
     for (let a = m.bo[i], b = m.bo[i + 1] - 1; a < m.bo[i + 1]; b = a++) {
       if ((m.bz[a] > z) !== (m.bz[b] > z) && x < ((m.bx[b] - m.bx[a]) * (z - m.bz[a])) / (m.bz[b] - m.bz[a]) + m.bx[a]) inside = !inside;
     }
     if (inside) return i;
+  }
+  return -1;
+}
+
+// ---------- a building that stands in a road ----------
+// OpenStreetMap gives a road as a line and a house as an outline, and the game draws the line 5 to 14 m wide. In
+// the lanes of the housing estates about one building in four then stands in the tarmac, by under a metre up to
+// 3 m: a wall on the road, and the traffic that kept its lane drove into it (run 20: the knocks "with nothing on
+// wheels within 9 m" were two such houses, the same two on every trip). The road wins. The first time a building
+// is drawn or touched, each corner that stands in a road or within B_SETBACK.gap of it is drawn back to the kerb,
+// straight away from the middle of the road. Left as mapped: a corner more than B_SETBACK.most inside (the building
+// lies across the road), and a building that would lose more than half its ground or turn inside out.
+const B_SETBACK = { gap: 0.3, most: 3.6, keep: 0.5, reach: 11, passes: 2 };
+const bSetBacks = { seen: 0, drawn: 0, left: 0 };
+const bSetBackHit = {};
+let bSetBackDone = null;               // per building: 0 not looked at, 1 as mapped, 2 drawn back, 3 left in the road
+const bSetBackArea = (a, n) => {
+  let sum = 0;
+  for (let k = 0; k < n; k++) {
+    const q = a + ((k + 1) % n);
+    sum += BM.bx[a + k] * BM.bz[q] - BM.bx[q] * BM.bz[a + k];
+  }
+  return sum / 2;
+};
+function bSetBack(i) {
+  const m = BM;
+  if (!bSetBackDone) bSetBackDone = new Uint8Array(m.bo.length);
+  if (bSetBackDone[i]) return;
+  bSetBackDone[i] = 1;
+  if (m.bKind[i] === 7) return;                      // a canopy has no walls
+  bSetBacks.seen++;
+  const a = m.bo[i];
+  const n = m.bo[i + 1] - a;
+  let was = null;
+  let stuck = false;
+  for (let pass = 0; pass < B_SETBACK.passes; pass++) {
+    let moved = false;
+    for (let k = a; k < a + n; k++) {
+      if (!bNearRoad(m.bx[k], m.bz[k], B_SETBACK.reach, 7, bSetBackHit) || (m.ef[bSetBackHit.e] & 16)) continue;   // a bridge passes over
+      const kerb = m.eHalf[bSetBackHit.e] + B_SETBACK.gap;
+      if (bSetBackHit.d >= kerb - 0.02) continue;
+      if (kerb - bSetBackHit.d > B_SETBACK.most || bSetBackHit.d < 0.05) {
+        stuck = true;
+        continue;
+      }
+      if (!was) was = [Array.from(m.bx.subarray(a, a + n)), Array.from(m.bz.subarray(a, a + n)), bSetBackArea(a, n)];
+      // inside the box the building had: the grid of walls lists it by that box
+      m.bx[k] = clamp(bSetBackHit.x + ((m.bx[k] - bSetBackHit.x) / bSetBackHit.d) * kerb, m.bBox[i * 4], m.bBox[i * 4 + 2]);
+      m.bz[k] = clamp(bSetBackHit.z + ((m.bz[k] - bSetBackHit.z) / bSetBackHit.d) * kerb, m.bBox[i * 4 + 1], m.bBox[i * 4 + 3]);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  if (was) {
+    const now = bSetBackArea(a, n);
+    let bent = false;                                 // four corners stay a shape without a dent: its roof is two triangles
+    if (n === 4) {
+      for (let k = 0; k < 4 && !bent; k++) {
+        const p = a + k;
+        const q = a + ((k + 1) % 4);
+        const r = a + ((k + 2) % 4);
+        bent = ((m.bx[q] - m.bx[p]) * (m.bz[r] - m.bz[q]) - (m.bz[q] - m.bz[p]) * (m.bx[r] - m.bx[q])) * was[2] < 0;
+      }
+    }
+    if (bent || now * was[2] <= 0 || Math.abs(now) < Math.abs(was[2]) * B_SETBACK.keep) {
+      for (let k = 0; k < n; k++) {
+        m.bx[a + k] = was[0][k];
+        m.bz[a + k] = was[1][k];
+      }
+      stuck = true;
+    } else {
+      bSetBackDone[i] = 2;
+      bSetBacks.drawn++;
+    }
+  }
+  if (stuck && bSetBackDone[i] !== 2) {
+    bSetBackDone[i] = 3;
+    bSetBacks.left++;
+  }
+}
+
+// the building with a wall within r metres of a spot (or that the spot is inside), -1 for none: no canopies
+function bWallNear(x, z, r) {
+  const m = BM;
+  const c0 = clamp(Math.floor((x - r - m.X0) / B_CELL), 0, m.GW - 1);
+  const c1 = clamp(Math.floor((x + r - m.X0) / B_CELL), 0, m.GW - 1);
+  const r0 = clamp(Math.floor((z - r - m.Z0) / B_CELL), 0, m.GH - 1);
+  const r1 = clamp(Math.floor((z + r - m.Z0) / B_CELL), 0, m.GH - 1);
+  for (let row = r0; row <= r1; row++) {
+    for (let col = c0; col <= c1; col++) {
+      const c = row * m.GW + col;
+      for (let k = m.bCellStart[c]; k < m.bCellStart[c + 1]; k++) {
+        const i = m.bCellList[k];
+        if (m.bKind[i] === 7 || x + r < m.bBox[i * 4] || x - r > m.bBox[i * 4 + 2] || z + r < m.bBox[i * 4 + 1] || z - r > m.bBox[i * 4 + 3]) continue;
+        bSetBack(i);
+        let inside = false;
+        let best = r * r;
+        for (let a = m.bo[i], b = m.bo[i + 1] - 1; a < m.bo[i + 1]; b = a++) {
+          const dx = m.bx[b] - m.bx[a];
+          const dz = m.bz[b] - m.bz[a];
+          if ((m.bz[a] > z) !== (m.bz[b] > z) && x < (dx * (z - m.bz[a])) / dz + m.bx[a]) inside = !inside;
+          const len2 = dx * dx + dz * dz;
+          const t = len2 > 0 ? clamp(((x - m.bx[a]) * dx + (z - m.bz[a]) * dz) / len2, 0, 1) : 0;
+          best = Math.min(best, (x - m.bx[a] - dx * t) ** 2 + (z - m.bz[a] - dz * t) ** 2);
+        }
+        if (inside || best < r * r) return i;
+      }
+    }
   }
   return -1;
 }
@@ -10459,6 +10568,7 @@ function bBuildingMeshes(ci, cj, x0, z0) {
   for (let k = m.bChunkStart[c]; k < m.bChunkStart[c + 1]; k++) {
     const i = m.bChunkList[k];
     if (bSkipBuilding.has(i)) continue;
+    bSetBack(i);
     const kind = m.bKind[i];
     const floors = m.bFloors[i];
     const a = m.bo[i];
@@ -10821,6 +10931,7 @@ function bPushOut(x, z, r, out) {
         const i = m.bCellList[k];
         if (m.bKind[i] === 7) continue;
         if (out.x + r < m.bBox[i * 4] || out.x - r > m.bBox[i * 4 + 2] || out.z + r < m.bBox[i * 4 + 1] || out.z - r > m.bBox[i * 4 + 3]) continue;
+        bSetBack(i);
         // nearest point of the outline, and whether the centre is inside it
         let inside = false;
         let best = 1e18;
@@ -13020,7 +13131,7 @@ function bUpdate(dt, realDt, shown) {
 }
 
 // ---------- a driver for the checks: follows the route, on the left ----------
-const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1 };
+const bAuto = { still: 0, back: 0, turn: 0, steer: 0, off: 0, e: 0, x: 0, z: 0, dx: 0, dz: 1, shift: 0, cap: Infinity, round: null, wait: 0, squeezed: false };
 const B_DRIVER = { side: 3.5, brake: 5 };          // m/s2 the driver of the checks asks of the real car
 // the point `dist` metres further along the found way than piece `i`, position `u` on it
 function bAlongRoute(i, u, dist, out) {
@@ -13078,6 +13189,85 @@ function bDriverSees(car, range) {
   }
   return false;
 }
+// What stands in the driver's way with nobody to drive it on (a wreck, a bike without its rider): the driver of the
+// checks goes round it as the traffic does (part 3j), on the side that needs less, through the other half only when
+// nobody comes or stands there within B_AUTO_ROUND.clear m. Before run 20 it stood behind it for good: one trip in
+// eight ended after 20 minutes behind a fallen motorbike on Jalan Trans Barelang, with the queue behind it.
+const B_AUTO_ROUND = { from: 30, pass: 0.9, clear: 45, held: 8, pace: 5, slide: 2.5, ease: 3, pull: 5, back: 2.2, verge: 1.2, patience: 8, tight: 0.3, far: 2.2 };
+function bAutoRound(car, near, off, half, dt) {
+  const R = B_AUTO_ROUND;
+  const myLat = (car.x - near.x) * near.dz - (car.z - near.z) * near.dx;       // m left of the middle of the road
+  let stood = null;
+  let stoodAt = Infinity;
+  let stoodLat = 0;
+  let stoodWid = 0;
+  let stoodLen = 0;
+  let oncoming = Infinity;
+  const from = R.from + Math.abs(car.vf);
+  for (const o of vehicles) {
+    if (o === car) continue;
+    const dx = o.x - near.x;
+    const dz = o.z - near.z;
+    const ahead = dx * near.dx + dz * near.dz + 1;                             // `near` is a metre ahead of the car
+    const lat = dx * near.dz - dz * near.dx;
+    if (ahead > from + R.clear || Math.abs(lat) > half + 2.5) continue;
+    if (o.dead || !o.driver) {
+      // what it takes of the road as it lies there: a bike on its side across the lane is 2 m wide, not 0.8
+      const cross = Math.abs(Math.sin(o.h) * near.dz - Math.cos(o.h) * near.dx);
+      const along = Math.abs(Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz);
+      const wid = cross * o.t.len + along * o.t.wid;
+      const len = along * o.t.len + cross * o.t.wid;
+      if (Math.hypot(o.vx, o.vz) > 0.5 || ahead >= stoodAt || ahead > from || ahead < -((car.t.len + len) / 2 + 1)) continue;
+      if (Math.abs(lat - off) > (car.t.wid + wid) / 2 + R.pass) continue;
+      stood = o;
+      stoodAt = ahead;
+      stoodLat = lat;
+      stoodWid = wid;
+      stoodLen = len;
+    } else if (ahead > 0 && Math.sin(o.h) * near.dx + Math.cos(o.h) * near.dz < -0.5) {
+      oncoming = Math.min(oncoming, ahead);                                    // it comes, or stands, facing this way
+    }
+  }
+  let want = 0;
+  bAuto.cap = Infinity;
+  if (stood) {
+    // after R.patience s behind it with no way round, it takes the verge and less air, as people do
+    const squeeze = bAuto.wait > R.patience || (bAuto.round === stood && bAuto.squeezed);
+    const apart = (car.t.wid + stoodWid) / 2 + (squeeze ? R.tight : R.pass);
+    const edge = half - car.t.wid / 2 + (squeeze ? R.far : R.verge);
+    const left = stoodLat + apart;
+    const right = stoodLat - apart;
+    const oneway = BM.ef[near.e] & 8;
+    const leftOk = left <= edge;
+    const rightOk = right >= -edge && (oneway || right - car.t.wid / 2 >= 0 || oncoming > Math.max(0, stoodAt) + (bAuto.round === stood ? R.held : R.clear));
+    if (leftOk && (!rightOk || Math.abs(left - off) <= Math.abs(right - off))) want = left - off;
+    else if (rightOk) want = right - off;
+    const room = stoodAt - (car.t.len + stoodLen) / 2;
+    const inLine = Math.abs(stoodLat - myLat) < (car.t.wid + stoodWid) / 2 + (squeeze ? 0.1 : 0.3);
+    if (want !== 0) {
+      bAuto.cap = R.pace;
+      // not beside it yet: no faster than it can still stop behind it, and too close to pull out it backs up first
+      if (inLine && stoodAt > 0.5) {
+        bAuto.cap = Math.min(R.pace, Math.sqrt(2 * R.ease * Math.max(0, room - 1)));
+        // squeezing by on the verge it has further to go sideways, so it starts from further back
+        if (room < (squeeze ? R.pull * 2.4 : R.pull) && Math.abs(car.vf) < 0.4 && bAuto.back <= 0) bAuto.back = R.back;
+      }
+    } else if (inLine) {
+      bAuto.cap = Math.sqrt(2 * R.ease * Math.max(0, room - 3));               // no room, or somebody comes: it waits behind it
+      if (Math.abs(car.vf) < 0.5 && oncoming > Math.max(0, stoodAt) + R.clear) bAuto.wait += dt;
+    }
+    if (want !== 0) {
+      bAuto.squeezed = squeeze;
+      bAuto.wait = 0;
+    }
+  } else {
+    bAuto.wait = 0;
+    bAuto.squeezed = false;
+  }
+  bAuto.round = want !== 0 ? stood : null;                                     // the box ahead of its nose does not hold it for this one
+  bAuto.shift += clamp(want - bAuto.shift, -R.slide * dt, R.slide * dt);
+  return bAuto.shift;
+}
 function bAutopilot(car, dt) {
   const pts = bNav.pts;
   keys.KeyW = keys.KeyS = keys.Space = false;
@@ -13108,7 +13298,8 @@ function bAutopilot(car, dt) {
   const aim = bAlongRoute(i, u, 6 + speed * 0.45, Object.assign({}, start));
   // keep left: the left half of a two-way road, the left lane of a wide one-way road
   const half = BM.eHalf[aim.e];
-  const off = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  const keep = BM.ef[aim.e] & 8 ? (half >= 3.4 ? half * 0.45 : 0) : half * 0.5;
+  const off = keep + bAutoRound(car, near, keep, half, dt);
   const ax = aim.x + aim.dz * off - car.x;
   const az = aim.z - aim.dx * off - car.z;
   const turn = wrapPi(Math.atan2(ax, az) - car.h);
@@ -13138,6 +13329,7 @@ function bAutopilot(car, dt) {
     if (route.length < 45) want = Math.min(want, 5);
     if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
     if (bDriverSees(car, 8 + speed * 0.5 + (speed * speed) / (2 * 7))) want = 0;
+    want = Math.min(want, bAuto.cap);
   } else {
     for (let d = 6; d <= 14 + speed * 2.2; d += 6) {
       bAlongRoute(i, u, d, far);
@@ -13147,6 +13339,7 @@ function bAutopilot(car, dt) {
     if (route.length < 45) want = Math.min(want, 5);
     if (Math.abs(turn) > 0.5) want = Math.min(want, 5);
     if (blockedAhead(car, 7 + speed * 0.9)) want = 0;
+    want = Math.min(want, bAuto.cap);
   }
   if (speed < 0.5 && want > 0) bAuto.still += dt;
   else bAuto.still = Math.max(0, bAuto.still - dt);
@@ -13160,7 +13353,10 @@ function bAutopilot(car, dt) {
     touch.sx = -touch.sx;
     return;
   }
-  if (car.vf < want) keys.KeyW = true;
+  // to stand is to stand: the car creeps at 1.4 m/s with no pedal down, and crept into what it was waiting behind
+  if (want < 0.3 && car.vf > 0.3) keys.KeyS = true;
+  else if (want < 0.3 && car.vf > -0.3) keys.Space = true;
+  else if (car.vf < want) keys.KeyW = true;
   else if (car.vf > want + 1.5) keys.KeyS = true;
 }
 
@@ -13169,6 +13365,12 @@ const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
+  // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot
+  setBacks: bSetBacks, setBackCfg: B_SETBACK,
+  wallAt(x, z, r) {
+    const i = bWallNear(x, z, r);
+    return i < 0 ? null : { i, kind: BM.bKind[i], state: bSetBackDone ? bSetBackDone[i] : 0 };
+  },
   // n points on the drawn roads, by length: [x, z, edge]
   sample(n, seed) {
     const m = BM;
@@ -14750,13 +14952,19 @@ function bFollow(v) {
       }
       pace = Math.max(0, o.vx * hx + o.vz * hz);
       // it stands and nobody will drive it on: v goes round it
-      if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5 && ahead > -((v.t.len + o.t.len) / 2 + 1) && ahead < F.from + Math.abs(v.vf) && ahead < stoodAt
-          && Math.abs(lat - lane) < Math.max(need + F.pass, F.least)) {
-        stoodAt = ahead;
-        stood = o;
-        stoodLat = lat;
-        stoodWid = o.t.wid;
-        stoodLen = o.t.len;
+      if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5 && ahead < F.from + Math.abs(v.vf) && ahead < stoodAt) {
+        // what it takes of the road as it lies there: a bike on its side across the lane is 2 m wide, not 0.8
+        const cross = Math.abs(Math.sin(o.h) * bEdgeAt.dz - Math.cos(o.h) * bEdgeAt.dx);
+        const along = Math.abs(Math.sin(o.h) * bEdgeAt.dx + Math.cos(o.h) * bEdgeAt.dz);
+        const wide = cross * o.t.len + along * o.t.wid;
+        const long = along * o.t.len + cross * o.t.wid;
+        if (ahead > -((v.t.len + long) / 2 + 1) && Math.abs(lat - lane) < Math.max((v.t.wid + wide) / 2 + F.pass, F.least)) {
+          stoodAt = ahead;
+          stood = o;
+          stoodLat = lat;
+          stoodWid = wide;
+          stoodLen = long;
+        }
       }
       if (pace < 0.5 && Math.hypot(o.vx, o.vz) < 0.5) continue;     // what stands is gone round below, or left to the city's rule (wait, then push past)
     }
@@ -14979,7 +15187,7 @@ if (BATAM) {
   // the driver stood 7 s behind a wreck it had the room to pass, and then pushed into it
   const bBlockedCity = blockedAhead;
   blockedAhead = function (v, range) {
-    const skip = v.ai && v.ai.round;
+    const skip = v.ai ? v.ai.round : v === player.car ? bAuto.round : null;
     if (!skip) return bBlockedCity(v, range);
     const x = skip.x;
     skip.x += 1e6;                                                                   // out of the box for this look
