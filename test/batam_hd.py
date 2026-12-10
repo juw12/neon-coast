@@ -2,7 +2,8 @@
 real Chrome: python test/batam_hd.py
 
 NeonCoast.html stays the one small file; build.py writes the bigger one beside it when src/hd/00-batam-aerial.js
-is there (tools/batam_aerial.py makes that from EOxCloudless 2016, CC BY 4.0). Gates H1 to H7:
+is there (tools/batam_aerial.py makes that from EOxCloudless 2016, CC BY 4.0) with src/hd/01-batam-houses.js
+(tools/batam_houses.py: the buildings OpenStreetMap does not have, from Overture Maps, ODbL). Gates H1 to H10:
 
 H1  the two files: the small one carries no picture, the bigger one does; both sizes are printed
 H2  the bigger build opens with the network off, asks for nothing outside the page, logs no error, and has
@@ -18,12 +19,21 @@ H5  the credit of the picture is in the bigger build's credits, with the OpenStr
 H6  an emulated phone opens the bigger build too: no error, the picture unpacked, a smaller far sheet
 H7  frame rate of the bigger build against the small one on the emulated phone, in turn, frame cap off:
     median of BATAM_HD_ROUNDS (default 3) rounds, no lower than BATAM_HD_FPS_SHARE (default 0.9) of the small
+H8  the further buildings are in the bigger build and only there: as many as the tool kept
+    (test/batam-houses-ref.json.gz), after the map's own, which keep their numbers
+H9  they stand where the download has them: 200 footprints drawn by lot from the reference, the middle of
+    each as downloaded; every one within BATAM_HD_NEAR metres (default 4) of a further building of the game,
+    and 190 of the 200 inside one
+H10 they do not stand in the roads more than the map's own buildings do: the share with a corner on a drawn
+    road, after the game has drawn the walls back, is no higher than that share of OpenStreetMap's buildings
 
 Settings (environment): NEON_WINDOW, NEON_CHROME_ARGS, NEON_PATIENCE as in the other Batam suites.
 Pictures go to test/shots/batam/hd-*.png, the figures to test/batam-hd-result.json.
 """
+import gzip
 import json
 import os
+import random
 import statistics
 import sys
 from pathlib import Path
@@ -36,6 +46,7 @@ PATIENCE = float(os.environ.get("NEON_PATIENCE", "1"))
 SHIFT = float(os.environ.get("BATAM_HD_SHIFT", "150"))
 ROUNDS = int(os.environ.get("BATAM_HD_ROUNDS", "3"))
 SHARE = float(os.environ.get("BATAM_HD_FPS_SHARE", "0.9"))
+NEAR = float(os.environ.get("BATAM_HD_NEAR", "4"))
 BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 UNCAPPED = ["--disable-gpu-vsync", "--disable-frame-rate-limit"]
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +55,8 @@ BIG = ROOT / "NeonCoastHD.html"
 SHOTS = ROOT / "test" / "shots" / "batam"
 WAIT = int(150_000 * PATIENCE)
 MARK = "const BATAM_AERIAL = {"
+HOUSES_MARK = "const BATAM_HOUSES = {"
+HOUSES_REF = ROOT / "test" / "batam-houses-ref.json.gz"
 
 rows = {}
 facts = {}
@@ -156,6 +169,37 @@ FOLLOWS = """([centres, seed]) => {
   return { points: n, r: cov / Math.sqrt((saa / n - (sa / n) ** 2) * (sbb / n - (sb / n) ** 2)) };
 }"""
 
+# the further buildings: how many, whether a sample stands where the download has it, and corners left in a road
+HOUSES = """([sample, reach]) => {
+  const B = NEON.batam, m = B.map;
+  const [lat0, lon0] = m.head.origin, [mLat, mLon] = m.head.metres;
+  const own = m.nbOwn === undefined ? m.nb : m.nbOwn;
+  const out = { nb: m.nb, own, inside: 0, near: 0, none: 0 };
+  for (let i = 0; i < m.nb; i++) B.wallAt(m.bx[m.bo[i]], m.bz[m.bo[i]], 0.01);       // every wall drawn back off its road
+  out.setBacks = Object.assign({}, B.setBacks);
+  for (const s of sample) {
+    const x = (s.lon - lon0) * mLon, z = -(s.lat - lat0) * mLat;
+    let hit = B.wallAt(x, z, 0.01);
+    if (hit && hit.i >= own) { out.inside++; continue; }
+    hit = B.wallAt(x, z, reach);
+    if (hit && hit.i >= own) out.near++;
+    else out.none++;
+  }
+  const inRoad = (from, to) => {
+    let count = 0;
+    for (let i = from; i < to; i++) {
+      if (m.bKind[i] === 7) continue;
+      let on = false;
+      for (let k = m.bo[i]; k < m.bo[i + 1] && !on; k++) on = B.onRoad(m.bx[k], m.bz[k], 0);
+      if (on) count++;
+    }
+    return count;
+  };
+  out.ownInRoad = inRoad(0, own);
+  out.moreInRoad = inRoad(own, m.nb);
+  return out;
+}"""
+
 MEASURE = """() => new Promise(done => {
     let frames = 0; const t0 = performance.now();
     const tick = () => { frames++; performance.now() - t0 < 3000 ? requestAnimationFrame(tick) : done(frames / 3); };
@@ -212,6 +256,9 @@ def main():
         hd_colours = page.evaluate(COLOURS)
         follows = page.evaluate(FOLLOWS, [400, 20261211])
         credits_big = page.evaluate(FINE)
+        reference = json.loads(gzip.decompress(HOUSES_REF.read_bytes()))
+        drawn = random.Random(20261210).sample(reference["sample"], 200)
+        houses_big = page.evaluate(HOUSES, [drawn, NEAR])
         page.close()
         context.close()
 
@@ -220,6 +267,7 @@ def main():
         plain = page.evaluate(AERIAL)
         plain_colours = page.evaluate(COLOURS)
         credits_small = page.evaluate(FINE)
+        houses_small = page.evaluate(HOUSES, [drawn, NEAR])
         page.close()
         context.close()
         facts["colours"] = {"big": hd_colours, "small": plain_colours, "follows": follows}
@@ -229,12 +277,14 @@ def main():
              f"{hd_colours['colours']} different colours on {hd_colours['size'][0]} x {hd_colours['size'][1]} in the bigger build, "
              f"{plain_colours['colours']} on {plain_colours['size'][0]} x {plain_colours['size'][1]} in the small one")
 
-        want = ["EOxCloudless", "EOX IT Services GmbH", "Copernicus Sentinel data 2016", "CC BY 4.0"]
+        want = ["EOxCloudless", "EOX IT Services GmbH", "Copernicus Sentinel data 2016", "CC BY 4.0",
+                "Overture Maps Foundation", "ODbL", "Google Open Buildings", "Microsoft ML Buildings"]
         missing = [w for w in want if w not in credits_big]
         osm = "OpenStreetMap contributors"
-        gate(5, "credits", not missing and osm in credits_big and osm in credits_small and "EOxCloudless" not in credits_small,
-             ("the picture's credit and licence and the OpenStreetMap credit are in the bigger build; the small build names only what it carries"
-              if not missing else f"missing in the bigger build: {missing}"))
+        gate(5, "credits", not missing and osm in credits_big and osm in credits_small and "EOxCloudless" not in credits_small
+             and "Overture" not in credits_small,
+             ("the credits and licences of the picture and of the further buildings and the OpenStreetMap credit are in the bigger build; "
+              "the small build names only what it carries" if not missing else f"missing in the bigger build: {missing}"))
 
         context = browser.new_context(**PHONE)
         context.set_offline(True)
@@ -270,10 +320,28 @@ def main():
              f"bigger build {mid['big']:.0f} fps (" + ", ".join(f"{v:.0f}" for v in rates["big"]) + f"), small build {mid['small']:.0f} fps ("
              + ", ".join(f"{v:.0f}" for v in rates["small"]) + f"); the limit is {SHARE:.2f} of the small build")
 
+        facts["houses"] = {"big": houses_big, "small": houses_small, "reference": {k: v for k, v in reference.items() if k != "sample"}}
+        more = houses_big["nb"] - houses_big["own"]
+        gate(8, "the further buildings are in the bigger build only",
+             more == reference["kept"] and houses_small["nb"] == houses_big["own"] and HOUSES_MARK in big and HOUSES_MARK not in small,
+             f"{houses_big['own']:,} buildings of OpenStreetMap in both builds; {more:,} further ones in the bigger build "
+             f"(the tool kept {reference['kept']:,} of {reference['traced']:,} traced footprints of Overture {reference['release']}), "
+             f"{houses_small['nb'] - houses_big['own']} in the small one")
+        gate(9, "they stand where the download has them", houses_big["none"] == 0 and houses_big["inside"] >= 190,
+             f"200 by lot: {houses_big['inside']} inside a further building, {houses_big['near']} within {NEAR:.0f} m of one, "
+             f"{houses_big['none']} with none; in the small build {houses_small['inside'] + houses_small['near']} of the same 200")
+        left_all, left_own = houses_big["setBacks"]["left"], houses_small["setBacks"]["left"]
+        share_more = houses_big["moreInRoad"] / max(more, 1)
+        share_own = houses_big["ownInRoad"] / houses_big["own"]
+        gate(10, "not in the roads more than the map's own", share_more <= share_own,
+             f"a corner on a drawn road after the walls are drawn back: {houses_big['moreInRoad']:,} of {more:,} further buildings "
+             f"({share_more:.2%}) against {houses_big['ownInRoad']:,} of {houses_big['own']:,} of OpenStreetMap's ({share_own:.2%}); "
+             f"walls the game could not draw back: {left_all - left_own} further, {left_own} own")
+
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-hd-result.json").write_text(json.dumps({"rows": rows, "facts": facts}, indent=1), encoding="utf-8")
     print(f"BATAM HD {passed}/{len(rows)}", flush=True)
-    return 0 if passed == len(rows) == 7 else 1
+    return 0 if passed == len(rows) == 10 else 1
 
 
 if __name__ == "__main__":
