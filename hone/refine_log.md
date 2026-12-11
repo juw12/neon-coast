@@ -2401,6 +2401,59 @@ plain boxes, how a speed becomes a crowd is an assumption, and nobody has played
 
 Needs Juwen: play both builds by hand and on the phone, and say whether Jalan Hang Tuah is closed.
 
+# Run 25 (2026-12-11, "continue till 10/10")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23).
+
+## Run queue
+
+- [x] Is TomTom measuring Batam, or repeating the free speed? Read more than one morning: the server reads by itself every half hour and keeps a log.
+- [x] A table of the measured day that can be read (`GET /v1/traffic/day`).
+- [x] Two of twelve questions without an answer at 14:55: asked once more.
+- [x] Why Jalan Hang Tuah is called closed: partly. Closed at 08:57 and 10:52, open at 14:55 and 15:30; the log records it from now on. The reason itself is not known.
+- [ ] The game uses the measured day for *Batam time now*. Left: the log holds two rounds; a table needs a week.
+- [ ] Take the dead rule for a closed road out of `src/03g-batam-play.js` (line 1378). Left: needs a build of the game and every suite.
+- [ ] Real fronts for the buildings; B5 firm; an outside judge for check 5; the four failing jobs of the old release. Left, not started in this run.
+
+## Assumptions
+
+- Assumed: "10/10" cannot be reached in a run and is not claimed. The run takes the open points of run 24 in the order of what can be measured.
+- Assumed: one round every half hour, day and night, is worth the whole free allowance (17,856 of 20,000 a month), since nothing else uses the key.
+- Assumed: Saturday and Sunday are one kind of day and Monday to Friday another; public holidays are not told apart in the log's table.
+
+## Rounds (run 25)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| 1 | a Cron Trigger every half hour, a log of every round, `GET /v1/traffic/day` | `server/test_server.mjs` 41 of 41 here; the deploy took the code and refused the trigger: "This account has reached the Workers Free limit of 5 cron triggers" (code 10072) | not judged | - | no | the trigger was taken out again |
+| 2 | the same by the store's own alarm (set for the next half hour by any request, set again each time it rings) | 41 of 41 here; deployed; live at 14:55: 200, `rounds: 1`, `/cron/traffic` from outside 404 | not judged | - | yes | the round of 14:55 came back with Gajah Mada and Soeprapto "unreachable" |
+| 3 | `ed79d84`: a question without an answer is asked once more and counted | 42 of 42 here; deployed (version `e1aaf779`); GitHub run 48740556583: success, every job of this build green, the four of the old release failed as before | not judged | - | yes | - |
+| 4 | nothing changed: waited for the alarm | live at 15:31: `rounds: 2`, the second read at 15:30:00 in Batam with nobody asking, 12 of 12 points with a speed | not judged | - | yes | Sudirman 51 of 60, Ahmad Yani 42 of 48, Raja Haji Fisabilillah 33 of 40, Yos Sudarso 35 of 41; Hang Tuah 57 of 57, not closed |
+
+stop: session limit. The context of this session was already written short once and the rest of the queue does not fit.
+
+## The judgement again (the builder's own)
+
+Still about 5 to 6 % of what GTA 6 is, by the builder's own count; no judge was asked. Nothing a player sees
+changed in this run. What changed is what can be known: the town's roads read below their free speed in the
+afternoon and at it in the morning, so the measurement is real there.
+
+## Honest limits (run 25)
+
+- One alarm round seen. That it rings every half hour for days is expected and not yet seen.
+- Five of twelve points have read exactly their free speed in all four readings.
+- The log's table is not in the game. Nothing a player sees is different from run 24.
+- An alarm that fails five times in a row is dropped by Cloudflare; the next request of any player sets it again.
+- Everything that was a limit after run 24 and is not named above still is.
+
+## Handoff (run 25)
+
+Done: the half-hourly log, the day's table, the second question, 42 of 42, deployed, pushed (`ed79d84`).
+In progress: nothing.
+Left: the three open boxes of the run queue above.
+Next command, in a week: `curl https://neon-coast-sync.juwenmondial.workers.dev/v1/traffic/day` and count the
+rounds (48 a day are due); then build the table of *Batam time now* from it.
+
 ---
 
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"

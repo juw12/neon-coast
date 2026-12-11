@@ -393,3 +393,10 @@
   km piece and two of the twelve points share a piece; why Jalan Hang Tuah is called closed is not known; the
   far guard was seen against the stand-in only; speed to crowd is an assumption. GitHub run 48695343744:
   success, with `havoc` on the slowed-down computer at its old 46 of 47. Not played by hand.
+- Batam map, the server keeps the day (run 25, same branch, not released): the sync server reads the twelve
+  points by itself at every half hour (a Durable Object alarm) and logs each round for 92 days; `GET
+  /v1/traffic/day` gives, for working days and for the weekend, the mean share of the free speed at each point
+  for every half hour that was read. A question that gets no answer is asked once more. Seen live: the alarm's
+  own round of 11 December 2026 15:30:00 in Batam, 12 of 12 points. Four readings that day show the town's
+  roads moving (Sudirman 51 of 60 at 15:30); five points always read their free speed. `server/test_server.mjs`
+  42 of 42 here; GitHub run 48740556583 success. The game is unchanged: it does not use the day's table yet.

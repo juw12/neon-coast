@@ -847,6 +847,63 @@ Tuah the game says "no measured road within 2.5 km" and runs by the clock. No pa
 - The free plan gives 20,000 questions a month and then refuses (it cannot bill, there is no card). The
   server stops at 18,000.
 
+### The server reads Batam's roads every half hour and keeps the day (run 25)
+
+Juwen: "continue till 10/10".
+
+**It is not 10 of 10, and this run does not make it so.** By the builder's own count the game is still about
+5 to 6 % of what GTA 6 is. What this run took on is the limit run 24 ended with: two readings on one morning
+cannot tell whether TomTom measures Batam or mostly repeats the free speed.
+
+**The server now asks by itself.** The store wakes at every half hour of the clock (a Durable Object alarm;
+a Cron Trigger was tried first and refused, the account's five are taken), reads the twelve points and writes
+the round into a log (92 days are kept). A player's question in between is answered from the kept round and
+costs nothing, so the month stays at 12 x 48 x 31 = 17,856 questions of TomTom's free 20,000, and the stop
+at 18,000 stands. `GET /v1/traffic/day` gives what the log holds: for working days and for Saturday and
+Sunday, for each half hour of Batam's clock, how many rounds were read and the mean share of the free speed
+at each point. A half hour nobody has read is not listed; nothing is filled in.
+
+**Seen working.** The first round the alarm read by itself is Friday 11 December 2026, 15:30:00 in Batam,
+with nobody asking: `rounds: 2` in the log, twelve of twelve points with a speed.
+
+**What four readings of one day say** (now of free, km/h):
+
+| road | 08:57 | 10:52 | 14:55 | 15:30 |
+|---|---|---|---|---|
+| Jalan Jenderal Sudirman | 60 of 60 | 60 of 60 | 60 of 60 | 51 of 60 |
+| Jalan Jenderal Ahmad Yani | 38 of 48 | 47 of 47 | 43 of 49 | 42 of 48 |
+| Jalan Raja Haji Fisabilillah | 39 of 39 | 39 of 39 | 33 of 40 | 33 of 40 |
+| Jalan Yos Sudarso | 41 of 41 | 38 of 41 | 34 of 42 | 35 of 41 |
+| Jalan Duyung | 40 of 40 | 40 of 40 | 34 of 41 | 40 of 40 |
+| Jalan Laksamana Bintan | 34 of 34 | 30 of 36 | 33 of 35 | 34 of 34 |
+| Jalan Gajah Mada | 49 of 49 | 49 of 49 | no answer | 49 of 49 |
+| Jalan Soeprapto | 51 of 51 | 51 of 51 | no answer | 51 of 51 |
+| Jalan Brigjen Katamso | wrong road | 42 of 42 | 42 of 42 | 42 of 42 |
+| Jalan Pangeran Diponegoro | 51 of 51 | 51 of 51 | 51 of 51 | 51 of 51 |
+| Jalan Hang Tuah | closed | closed | 57 of 57 | 57 of 57 |
+| Jalan Trans Barelang | 52 of 52 | 52 of 52 | 52 of 52 | 52 of 52 |
+
+The numbers move through the day on the town's roads (five points under their free speed at 14:55, four at
+15:30), so TomTom does measure there. Five points (Gajah Mada, Soeprapto, Katamso, Diponegoro, Trans Barelang)
+have read exactly their free speed every time: on those it is still open whether anything is measured.
+Jalan Hang Tuah was called closed in the morning and open in the afternoon; the log now writes that down each
+time, the reason is still not known.
+
+**A second fault found by running it.** At 14:55 two of the twelve questions got no answer at all. Such a
+question is now asked once more and counted; the round of 15:30 came back whole.
+
+`server/test_server.mjs`: 42 of 42 on this computer (four new checks: the alarm asks nothing under 25 minutes,
+asks once older, cannot be set off from outside and sets itself for the next half hour; the day's table; no
+key, nothing asked or written; a question without an answer asked again). GitHub run 48740556583 on
+`ed79d84`: success, every job of this build green, `havoc` on the slowed-down computer included this time; the
+four jobs of the old release v2.1.0 failed as before.
+
+**What this does not do.** The game does not use the day's table yet: *Batam time now* still runs on the
+assumed table, and only *Live* shows measured speeds. A table worth using needs at least a week in the log.
+The game was not changed in this run, so the rule for a closed road that the server can no longer set off is
+still in `src/03g-batam-play.js`. Buildings are still plain boxes, B5 is not firm, check 5 has no outside
+judge, and nobody has played it by hand.
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a
