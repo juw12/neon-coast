@@ -400,3 +400,8 @@
   own round of 11 December 2026 15:30:00 in Batam, 12 of 12 points. Four readings that day show the town's
   roads moving (Sudirman 51 of 60 at 15:30); five points always read their free speed. `server/test_server.mjs`
   42 of 42 here; GitHub run 48740556583 success. The game is unchanged: it does not use the day's table yet.
+- Batam map, the measured day (run 26, same branch, not released): `tools/batam_traffic_day.py` writes the
+  half hours of the server's log that were read at least three times into the game; with *Batam time now*
+  traffic near a measured road drives at that half hour's mean share of its speed (the number of vehicles
+  stays the assumed table). The block is empty today: the log is four rounds old. Gate B10 of
+  `test/batam_busy.py`. The closed-road rule that nothing could set off is out.

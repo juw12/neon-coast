@@ -904,6 +904,40 @@ The game was not changed in this run, so the rule for a closed road that the ser
 still in `src/03g-batam-play.js`. Buildings are still plain boxes, B5 is not firm, check 5 has no outside
 judge, and nobody has played it by hand.
 
+### The measured day in *Batam time now* (run 26)
+
+The server's alarm has now rung three times in a row with nobody asking (15:30:00, 16:00:00 and 16:30:00 in
+Batam on 11 December, twelve of twelve points each time).
+
+`tools/batam_traffic_day.py` reads the server's day (`GET /v1/traffic/day`) and writes every half hour that
+was read at least three times into a block of `src/03g-batam-play.js`. With *Batam time now*, traffic within
+2.5 km of a measured point then drives at that half hour's mean share of its speed, and the pause menu names
+the road, the share and the number of readings. The number of vehicles still follows the assumed table: a
+share of a speed is not a count.
+
+**Today the block is empty** (four rounds in the log, no half hour read three times), so the game behaves
+as before. Run the tool again in about a week, then `python build.py`.
+
+`test/batam_busy.py` has a tenth gate, B10: given a made-up table (one road at half speed at 17:30 on working
+days) every driver near that road wants no more than half its road's speed, the number of vehicles is the
+clock's alone, and on a Sunday noon and on *Steady* nothing changes. On this computer the suite ran three
+times: 8 of 10, 7 of 10 and 10 of 10. The two short runs were while the computer was busy and its proxy hung
+(B8 and B9 could not reach the suite's own server; one page error was not captured). B10 passed each time.
+GitHub run 48757105728 on `3d98fe3`: success, the busy suite 10 of 10 at its first try there, 28 jobs green; the four of
+the old release failed as they do, and `havoc` on the slowed-down computer failed (allowed to: a bin hit left
+the car 0.95 of its speed where more than 0.96 is asked; at full speed the same suite passed).
+
+The rule for a closed road that the server could no longer set off is out of the game.
+
+**The four failing jobs of the old release, explained.** `touch`, `gates`, `chase` and `smoke (v2.1.0)` run
+today's suites against the release v2.1.0 to compare. They fail on checks for things added since (the courier
+shift on the title, the police holding fire after a burning car, buttons the old build lacks), and the
+workflow says they do not fail the pull request. They are not a fault of this build.
+
+**What this does not do.** No measured half hour is in the game yet. Buildings are still plain boxes, B5 is
+not firm (its rounds here ran from 0 to 270 frames a second), check 5 has no outside judge, and nobody has
+played it by hand.
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a

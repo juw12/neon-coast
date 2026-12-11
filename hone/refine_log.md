@@ -2454,6 +2454,53 @@ Left: the three open boxes of the run queue above.
 Next command, in a week: `curl https://neon-coast-sync.juwenmondial.workers.dev/v1/traffic/day` and count the
 rounds (48 a day are due); then build the table of *Batam time now* from it.
 
+# Run 26 (2026-12-11, "continue till no more left items")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23).
+
+## Run queue
+
+- [x] Does the alarm keep ringing? Yes, three times in a row with nobody asking: 15:30:00, 16:00:00 and 16:30:00 in Batam, twelve of twelve points each time.
+- [x] The four failing jobs of the old release: read. They run today's suites against v2.1.0 to compare, and fail on checks for things added after it. Not a fault of this build.
+- [x] The dead rule for a closed road is out of `src/03g-batam-play.js`.
+- [x] *Batam time now* uses the measured day where the log has one: the game, the tool that writes the table, gate B10.
+- [ ] The table that ships is empty: no half hour has been read three times yet. Left: the log needs days, not hours.
+- [ ] Real fronts for the buildings. Left, not started.
+- [ ] B5 firm. Left: its rounds on this computer ran from 0 to 270 frames a second today.
+- [ ] An outside judge for check 5. Left: no judging service can be reached from here.
+- [ ] Played by hand. Left: that is Juwen's.
+
+## Assumptions
+
+- Assumed: "no more left items" means the items left open by run 25, taken in the order of what can be finished and checked today. Those that need days of log, an outside judge or a player stay open and are named.
+- Assumed: a half hour counts as measured once it was read at least 3 times. One reading is a moment, not a usual day.
+- Assumed: the measured day changes how fast the traffic drives and not how many vehicles there are. A share of a speed is not a count, and the count's table is still the assumed one.
+
+## Rounds (run 26)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| 1 | nothing changed: read the workflow and the logs of the four failing jobs | - | not judged | - | yes | `suites.yml` says of them "they do not fail the pull request"; smoke and gates fail on "a new player is not offered the courier shift on the title (2.2)", chase passes 21 of 25, touch 5 of 10 (buttons the old build does not have) |
+| 2 | `3d98fe3`: the closed-road rule out; the block "measured day" and `bDayRow` in `src/03g-batam-play.js`; `tools/batam_traffic_day.py`; gate B10 in `test/batam_busy.py`; the suite prints the text of a page error | `test/batam_busy.py` three times on this computer: 8 of 10 (B8 and B9 NOT RUN: the suite's question to its own server went to this computer's proxy, which has hung since the morning), 7 of 10 (B1 and B6 one page error whose text the suite did not print then, B9 "no connection"; in that run one round of B5 read 0 frames a second), 10 of 10 (with `NO_PROXY=127.0.0.1`). B10 passed all three times | not judged | - | yes | the two bad runs were while the computer was busy with other work; alone, the step of B9 that failed answered in 0.4 s with 12 shares and no error |
+| 3 | nothing changed: GitHub ran every suite on `3d98fe3` | GitHub run 48757105728: success. 28 jobs green, the busy suite 10 of 10 at its first try there. Five failed and are allowed to: the four of the old release (as explained above) and `havoc` on the slowed-down computer (a bin hit at 15 m/s left the car 0.95 of its speed where more than 0.96 is asked, three tries; the same suite on the computer at full speed passed; that code was not touched) | not judged | - | yes | - |
+
+stop: session limit. The items still open need days of log, a judge from outside or a player; none can be closed in this session.
+
+## Honest limits (run 26)
+
+- The table that ships is empty, so today the game behaves as it did. B10 shows what the game does with a table by giving it a made-up one; it says nothing about Batam.
+- The log holds four rounds of one Friday afternoon. Whether a week of it shows a usual day is not known.
+- A measured half hour slows the traffic and leaves the number of vehicles alone. That is a choice, not a finding.
+- Two of three runs of the busy suite on this computer were not whole. I take the cause to be the load and the hung proxy; the page error of the second run was not captured, so that is not proven.
+- Still about 5 to 6 % of what GTA 6 is, by the builder's own count. No judge was asked. Not 10 of 10.
+
+## Handoff (run 26)
+
+Done: the alarm seen three times, the four jobs explained, the dead rule out, the measured day in the game with its tool and gate B10, pushed (`3d98fe3`).
+In progress: nothing.
+Left: the five open boxes of the run queue above.
+Next command, in a week: `python tools/batam_traffic_day.py`, then `python build.py`, then `python test/batam_busy.py`.
+
 ---
 
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
