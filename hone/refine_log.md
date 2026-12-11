@@ -2443,7 +2443,7 @@ afternoon and at it in the morning, so the measurement is real there.
 - One alarm round seen. That it rings every half hour for days is expected and not yet seen.
 - Five of twelve points have read exactly their free speed in all four readings.
 - The log's table is not in the game. Nothing a player sees is different from run 24.
-- An alarm that fails five times in a row is dropped by Cloudflare; the next request of any player sets it again.
+- Should the alarm ever be lost (Cloudflare gives up on one that keeps failing; how many tries was not looked up), the next request of any player sets it again. Not seen, not tried.
 - Everything that was a limit after run 24 and is not named above still is.
 
 ## Handoff (run 25)
