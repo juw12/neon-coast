@@ -20,7 +20,10 @@ const sql = {
 // What Cloudflare would hand the worker as secrets. Empty at the start, as the real one is until somebody
 // stores a TomTom key: GET /v1/traffic then answers 503 "no_key".
 const secrets = {};
-const store = new NeonCoastStore({ storage: { sql } }, secrets);
+// the store's alarm, as Cloudflare keeps it: one time, or none
+const alarm = { at: null };
+const storage = { sql, getAlarm: async () => alarm.at, setAlarm: async (at) => { alarm.at = at; } };
+const store = new NeonCoastStore({ storage }, secrets);
 const env = { STORE: { idFromName: () => "main", get: () => store } };
 
 // ---- only on this computer, for the checks: a STAND-IN for TomTom. Not TomTom, not measured traffic. ----
@@ -29,8 +32,10 @@ const env = { STORE: { idFromName: () => "main", get: () => store } };
 // from the coordinates. POST /local/traffic {key: true|false, used: n, forget: true} switches the worker's key
 // to this stand-in or off, sets the month's counter, and forgets the kept answer. The piece of road it answers
 // for runs through the point asked about, except for the point named in {far: "lat,lon"}, where it lies about
-// 2.2 km north; the point named in {closed: "lat,lon"} is called closed.
-const standIn = { asked: 0, fail: false, far: "", closed: "" };
+// 2.2 km north; the point named in {closed: "lat,lon"} is called closed. {age: ms} makes the kept answer and
+// the log that much older, {clearLog: true} empties the log, and POST /local/cron is the half-hourly clock.
+// {flaky: "lat,lon"}: the next question about that point is hung up on, once.
+const standIn = { asked: 0, fail: false, far: "", closed: "", flaky: "" };
 function standInShare(lat, lon) {
   const mix = Math.abs(Math.sin(lat * 9173.3 + lon * 271.7));
   return Math.round((0.35 + 0.65 * mix) * 100) / 100;
@@ -39,6 +44,10 @@ function localOnly(incoming, body) {
   const url = new URL(incoming.url, "http://127.0.0.1:" + port);
   if (incoming.method === "GET" && url.pathname === "/stand-in/flow") {
     standIn.asked++;
+    if (standIn.flaky && url.searchParams.get("point") === standIn.flaky) {
+      standIn.flaky = "";                          // the first question about this point is hung up on, once
+      return { hangUp: true };
+    }
     if (standIn.fail || url.searchParams.get("key") !== "stand-in") {
       return { status: 403, body: { error: "stand-in: no such key" } };
     }
@@ -70,6 +79,9 @@ function localOnly(incoming, body) {
     if (typeof wish.closed === "string") {
       standIn.closed = wish.closed;
     }
+    if (typeof wish.flaky === "string") {
+      standIn.flaky = wish.flaky;
+    }
     if (typeof wish.used === "number") {
       const month = new Date().toISOString().slice(0, 7);
       database.prepare("INSERT INTO traffic_use (month, count) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET count = excluded.count").run(month, wish.used);
@@ -77,8 +89,21 @@ function localOnly(incoming, body) {
     if (wish.forget) {
       database.exec("DELETE FROM traffic");
     }
+    if (wish.clearLog) {
+      database.exec("DELETE FROM traffic_log");
+    }
+    if (typeof wish.age === "number") {
+      // makes everything read so far that many milliseconds older: the kept answer and the rounds of the log
+      database.prepare("UPDATE traffic SET at = at - ?").run(wish.age);
+      database.prepare("UPDATE traffic_log SET at = at - ?").run(wish.age);
+    }
     const used = database.prepare("SELECT count FROM traffic_use").all();
-    return { status: 200, body: { key: Boolean(secrets.TOMTOM_KEY), asked: standIn.asked, used: used.length ? used[0].count : 0 } };
+    return { status: 200, body: { key: Boolean(secrets.TOMTOM_KEY), asked: standIn.asked, used: used.length ? used[0].count : 0, alarm: alarm.at } };
+  }
+  if (incoming.method === "POST" && url.pathname === "/local/cron") {
+    // what Cloudflare does when the store's alarm rings
+    alarm.at = null;                               // Cloudflare clears the alarm as it rings
+    return store.alarm().then(() => ({ status: 200, body: { ran: true, asked: standIn.asked, alarm: alarm.at } }));
   }
   return null;
 }
@@ -92,7 +117,11 @@ const server = http.createServer(async (incoming, outgoing) => {
   for (const [name, value] of Object.entries(incoming.headers)) {
     headers.set(name, Array.isArray(value) ? value.join(", ") : value);
   }
-  const own = localOnly(incoming, Buffer.concat(chunks));
+  const own = await localOnly(incoming, Buffer.concat(chunks));
+  if (own && own.hangUp) {
+    incoming.socket.destroy();
+    return;
+  }
   if (own) {
     outgoing.writeHead(own.status, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
     outgoing.end(JSON.stringify(own.body));

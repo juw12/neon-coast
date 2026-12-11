@@ -91,6 +91,10 @@ const SCHEMA = `
     month TEXT PRIMARY KEY,
     count INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS traffic_log (
+    at INTEGER PRIMARY KEY,
+    body TEXT NOT NULL
+  );
 `;
 
 // Thin wrapper over the Durable Object's SQLite: first row, all changed rows, or nothing.
@@ -531,6 +535,13 @@ const TRAFFIC_FRESH_MS = 30 * 60 * 1000;
 const TRAFFIC_MONTH_CAP = 18000;
 const TRAFFIC_PATIENCE_MS = 8000;
 const TRAFFIC_FAR_M = 150;
+// Run 25: the server asks by itself every half hour (the store's own alarm, see NeonCoastStore) and writes every round
+// down, so that a day in Batam can be read from what was measured and not only from one morning. The clock's
+// round takes a kept answer of 25 minutes for old, so that it is never a moment too early for the half hour;
+// a player's question in between is answered from the kept round and costs nothing.
+const TRAFFIC_TICK_MS = 25 * 60 * 1000;
+const TRAFFIC_LOG_DAYS = 92;
+const BATAM_OFFSET_MS = 7 * 60 * 60 * 1000;      // Batam keeps UTC+7 all year
 
 // metres from a point to the nearest stretch of a line of {latitude, longitude} corners; null without a line
 function metresToLine(point, corners) {
@@ -584,13 +595,83 @@ async function askTrafficPoint(base, key, point) {
   }
 }
 
-async function readTraffic(db, env, now) {
+// One round as a line of the log: who answered, and for each point [id, now, free, sure] or [id, the fault].
+function logTraffic(db, now, body) {
+  const line = {
+    s: body.source,
+    p: body.points.map((point) => (point.error === undefined
+      ? [point.id, point.now, point.free, Math.round(point.sure * 100) / 100]
+      : [point.id, String(point.error)])),
+  };
+  db.run("INSERT OR REPLACE INTO traffic_log (at, body) VALUES (?, ?)", now, JSON.stringify(line));
+  db.run("DELETE FROM traffic_log WHERE at < ?", now - TRAFFIC_LOG_DAYS * 24 * 60 * 60 * 1000);
+}
+
+// GET /v1/traffic/day: what the log says about a day in Batam. For working days (Monday to Friday) and for
+// days of rest (Saturday, Sunday; public holidays are not told apart) and for each half hour of Batam's clock:
+// how many rounds were read, and the mean share of the free speed at each point and over all points. A point
+// that was far or closed in a round is left out of that round. A half hour nobody has read yet is not listed:
+// nothing is filled in.
+function trafficDay(db) {
+  const rows = db.run("SELECT at, body FROM traffic_log ORDER BY at");
+  const kinds = { work: new Map(), rest: new Map() };
+  const sources = new Set();
+  for (const row of rows) {
+    const line = JSON.parse(row.body);
+    sources.add(line.s);
+    const local = new Date(row.at + BATAM_OFFSET_MS);
+    const weekday = local.getUTCDay();
+    const slot = local.getUTCHours() * 2 + (local.getUTCMinutes() >= 30 ? 1 : 0);
+    const table = kinds[weekday === 0 || weekday === 6 ? "rest" : "work"];
+    if (!table.has(slot)) {
+      table.set(slot, { rounds: 0, sums: new Map() });
+    }
+    const cell = table.get(slot);
+    cell.rounds++;
+    for (const entry of line.p) {
+      if (entry.length < 4 || !(entry[2] > 0)) {
+        continue;
+      }
+      const sum = cell.sums.get(entry[0]) || { total: 0, n: 0 };
+      sum.total += Math.min(1, entry[1] / entry[2]);
+      sum.n++;
+      cell.sums.set(entry[0], sum);
+    }
+  }
+  const round3 = (value) => Math.round(value * 1000) / 1000;
+  const list = (table) => [...table.entries()].sort((a, b) => a[0] - b[0]).map(([slot, cell]) => {
+    const share = {};
+    let total = 0;
+    let n = 0;
+    for (const [id, sum] of cell.sums) {
+      share[id] = round3(sum.total / sum.n);
+      total += sum.total;
+      n += sum.n;
+    }
+    const hour = String(Math.floor(slot / 2)).padStart(2, "0") + ":" + (slot % 2 ? "30" : "00");
+    return { time: hour, rounds: cell.rounds, all: n ? round3(total / n) : null, share };
+  });
+  return {
+    status: 200,
+    body: {
+      source: sources.size === 1 ? [...sources][0] : (sources.size ? "mixed" : "none"),
+      zone: "UTC+7",
+      rounds: rows.length,
+      from: rows.length ? rows[0].at : null,
+      to: rows.length ? rows[rows.length - 1].at : null,
+      work: list(kinds.work),
+      rest: list(kinds.rest),
+    },
+  };
+}
+
+async function readTraffic(db, env, now, freshMs = TRAFFIC_FRESH_MS) {
   const key = env && env.TOMTOM_KEY;
   if (!key) {
     throw new HttpError(503, "no_key");
   }
   const kept = db.first("SELECT at, body FROM traffic WHERE id = 1");
-  if (kept && now - kept.at < TRAFFIC_FRESH_MS) {
+  if (kept && now - kept.at < freshMs) {
     return { status: 200, body: { ...JSON.parse(kept.body), cached: true } };
   }
   if (!trafficAsking) {
@@ -603,12 +684,21 @@ async function readTraffic(db, env, now) {
         }
         throw new HttpError(503, "month_cap");
       }
-      db.run(
+      const count = (questions) => db.run(
         "INSERT INTO traffic_use (month, count) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET count = count + ?",
-        month, TRAFFIC_POINTS.length, TRAFFIC_POINTS.length,
+        month, questions, questions,
       );
+      count(TRAFFIC_POINTS.length);
       const base = env.TRAFFIC_UPSTREAM || TRAFFIC_SOURCE;
       const points = await Promise.all(TRAFFIC_POINTS.map((point) => askTrafficPoint(base, key, point)));
+      // A point whose question got no answer at all is asked once more, and counted (run 25: the round of
+      // 11 December 2026, 14:55 in Batam, came back with two of twelve "unreachable").
+      const lost = points.map((point, index) => (point.error === "unreachable" ? index : -1)).filter((index) => index >= 0);
+      if (lost.length && lost.length < points.length) {
+        count(lost.length);
+        const again = await Promise.all(lost.map((index) => askTrafficPoint(base, key, TRAFFIC_POINTS[index])));
+        lost.forEach((index, i) => { points[index] = again[i]; });
+      }
       if (!points.some((point) => point.error === undefined)) {
         // nothing came back (a wrong key answers 403 for every point): nothing is kept, the next player asks again
         return { status: 502, body: { error: "source_failed", first: points[0].error } };
@@ -618,6 +708,7 @@ async function readTraffic(db, env, now) {
         "INSERT INTO traffic (id, at, body) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, body = excluded.body",
         now, JSON.stringify(body),
       );
+      logTraffic(db, now, body);
       return { status: 200, body: { ...body, cached: false } };
     })();
     trafficAsking.then(() => { trafficAsking = null; }, () => { trafficAsking = null; });
@@ -635,6 +726,9 @@ async function handle(request, db, env) {
   }
   if (route === "GET /v1/traffic") {
     return readTraffic(db, env, now);
+  }
+  if (route === "GET /v1/traffic/day") {
+    return trafficDay(db);
   }
   if (route === "POST /v1/signup") {
     return signup(db, request, now);
@@ -695,6 +789,7 @@ function jsonResponse(result, extraHeaders = {}) {
 export class NeonCoastStore {
   constructor(ctx, env) {
     this.env = env || {};
+    this.storage = ctx.storage;
     this.db = new Database(ctx.storage.sql);
     ctx.storage.sql.exec(SCHEMA);
     // A store from before run 16 gets the two columns of the wrapped key; one that has them is left alone.
@@ -706,8 +801,26 @@ export class NeonCoastStore {
     }
   }
 
+  // The clock of the traffic log: the store wakes itself at every half hour of the clock (a Durable Object
+  // alarm; the account's five Cron Triggers were taken). The first request after a deploy sets it going.
+  async arm() {
+    if (this.storage.setAlarm && (await this.storage.getAlarm()) == null) {
+      await this.storage.setAlarm(Math.floor(Date.now() / TRAFFIC_FRESH_MS) * TRAFFIC_FRESH_MS + TRAFFIC_FRESH_MS);
+    }
+  }
+
+  async alarm() {
+    try {
+      await readTraffic(this.db, this.env, Date.now(), TRAFFIC_TICK_MS);
+    } catch (error) {
+      // no key: nothing is asked and nothing is written; the clock goes on and asks again in half an hour
+    }
+    await this.arm();
+  }
+
   async fetch(request) {
     try {
+      await this.arm();
       return jsonResponse(await handle(request, this.db, this.env));
     } catch (error) {
       if (error instanceof HttpError) {

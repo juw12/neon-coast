@@ -316,7 +316,64 @@ check("the sixth sign-up from one address within an hour is refused", extra.join
       farOne.error === "far" && farOne.away > 2000 && farOne.away < 2400 && closedOne.error === "closed" && closedOne.closed === true
       && plain.length === 10 && plain.every((p) => p.away === 0 && p.closed === false),
       `far: ${farOne.error} ${farOne.away} m, closed: ${closedOne.error}, plain ${plain.length}`);
-    await control({ key: false, forget: true, used: 0, far: "", closed: "" });
+    // Run 25: on 11 December 2026 at 14:55 two of the twelve questions got no answer. Such a point is asked again.
+    await control({ forget: true, used: 0, far: "", closed: "", flaky: place("gajah-mada") });
+    const beforeFlaky = (await control({})).asked;
+    const flaky = (await call("GET", "/v1/traffic")).data.points || [];
+    const afterFlaky = await control({});
+    check("traffic: a question that gets no answer is asked once more and counted; the round is whole",
+      flaky.length === 12 && flaky.every((p) => p.error === undefined && p.now > 0) && afterFlaky.asked - beforeFlaky === 13 && afterFlaky.used === 13,
+      `${flaky.filter((p) => p.error === undefined).length} of 12 with a speed, asked ${afterFlaky.asked - beforeFlaky}, counter ${afterFlaky.used}`);
+    // Run 25: the server's own clock and the log of a day. Three rounds: one asked by a player, one by the
+    // clock 26 minutes later, one by a player 35 minutes after that with Jalan Hang Tuah called closed.
+    await control({ key: true, forget: true, clearLog: true, used: 0, far: "", closed: "" });
+    const roundA = await call("GET", "/v1/traffic");
+    const dayA = await call("GET", "/v1/traffic/day", { origin: "https://juw12.github.io" });
+    const askedA = (await control({})).asked;
+    const cron = async () => (await fetch(BASE + "/local/cron", { method: "POST" })).json();
+    await cron();
+    const askedEarly = (await control({})).asked;
+    await control({ age: 26 * 60 * 1000 });
+    const stillKept = await call("GET", "/v1/traffic");
+    const askedKept = (await control({})).asked;
+    const outside = await call("GET", "/cron/traffic");
+    const askedOutside = (await control({})).asked;
+    const rung = await cron();
+    const askedTick = (await control({})).asked;
+    const half = 30 * 60 * 1000;
+    const nextHalf = Math.floor(Date.now() / half) * half + half;
+    const dayB = await call("GET", "/v1/traffic/day");
+    check("traffic clock: the half-hourly round asks nothing while the kept answer is under 25 minutes old, asks once it is older, cannot be set off from outside, and sets itself for the next half hour",
+      roundA.status === 200 && roundA.data.cached === false && dayA.status === 200 && dayA.data.rounds === 1
+      && dayA.headers.get("access-control-allow-origin") === "https://juw12.github.io"
+      && askedEarly === askedA && stillKept.data.cached === true && askedKept === askedA
+      && outside.status === 404 && askedOutside === askedA && askedTick - askedA === 12 && dayB.data.rounds === 2
+      && (rung.alarm === nextHalf || rung.alarm === nextHalf - half),
+      `rounds ${dayA.data.rounds} then ${dayB.data.rounds}; asked early ${askedEarly - askedA}, by a player at 26 min ${askedKept - askedA}, from outside ${askedOutside - askedA} (${outside.status}), by the clock at 26 min ${askedTick - askedA}`);
+    await control({ age: 35 * 60 * 1000, closed: place("hang-tuah") });
+    const roundC = await call("GET", "/v1/traffic");
+    const day = (await call("GET", "/v1/traffic/day")).data;
+    const slots = [...(day.work || []), ...(day.rest || [])];
+    const want = Object.fromEntries((roundA.data.points || []).map((p) => [p.id, Math.round(Math.min(1, p.now / p.free) * 1000) / 1000]));
+    const without = slots.filter((slot) => slot.share["hang-tuah"] === undefined);
+    const mean = (slot) => Object.values(slot.share).reduce((sum, value) => sum + value, 0) / Object.keys(slot.share).length;
+    check("traffic day: every round is in the log under its half hour of Batam's clock, a share is the mean of now over free, and a closed road is left out of its round",
+      roundC.data.cached === false && day.source === "stand-in" && day.zone === "UTC+7" && day.rounds === 3
+      && slots.reduce((sum, slot) => sum + slot.rounds, 0) === 3 && slots.length >= 2 && slots.every((slot) => /^\d\d:[03]0$/.test(slot.time))
+      && slots.every((slot) => Object.entries(slot.share).every(([id, share]) => share === want[id]) && Math.abs(slot.all - mean(slot)) < 0.002)
+      && without.length === 1 && without[0].rounds === 1 && Object.keys(without[0].share).length === 11
+      && slots.filter((slot) => slot !== without[0]).every((slot) => Object.keys(slot.share).length === 12)
+      && day.to === roundC.data.at && day.to - day.from >= 61 * 60 * 1000 && day.to - day.from < 61.5 * 60 * 1000,
+      `${day.rounds} rounds in ${slots.length} half hours (${slots.map((slot) => slot.time + " x" + slot.rounds).join(", ")}), ${without.length} without Hang Tuah, from first to last ${(day.to - day.from) / 60000} min`);
+    await control({ key: false });
+    const dayNoKey = await call("GET", "/v1/traffic/day");
+    await (async () => (await fetch(BASE + "/local/cron", { method: "POST" })).json())();
+    const askedNoKey = (await control({})).asked;
+    const askedBefore = askedTick + 12;
+    check("traffic day: the log can be read without a key, and without a key the clock asks nothing and writes nothing",
+      dayNoKey.status === 200 && dayNoKey.data.rounds === 3 && askedNoKey === askedBefore && (await call("GET", "/v1/traffic/day")).data.rounds === 3,
+      `${dayNoKey.status}, rounds ${dayNoKey.data.rounds}, asked ${askedNoKey - askedBefore}`);
+    await control({ key: false, forget: true, clearLog: true, used: 0, far: "", closed: "" });
   }
 }
 

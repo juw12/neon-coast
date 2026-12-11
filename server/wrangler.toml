@@ -4,6 +4,9 @@ main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
 
+# No Cron Trigger: the store wakes itself every half hour for the traffic log (an alarm, worker.js).
+# 12 points x 48 x 31 days = 17,856 questions a month of the 20,000 TomTom gives free; it stops at 18,000.
+
 [[durable_objects.bindings]]
 name = "STORE"
 class_name = "NeonCoastStore"
