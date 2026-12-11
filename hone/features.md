@@ -379,3 +379,17 @@
   `test/batam_busy.py` 9 of 9 at the second attempt (B7 to B9 new; the first failed B5, 90 against 112 frames
   a second, as in the two runs before: that gate passes by its retry, not firmly); `server/test_server.mjs`
   37 of 37 here. Not played by hand.
+- Batam map, the traffic key and the first measured traffic (run 24, same branch, not released): a TomTom
+  developer account was opened for Juwen with his own second Gmail (free plan, no card; run 23 had said no
+  mailbox of his was on this computer, which was wrong). The key is the Worker's secret `TOMTOM_KEY`, the
+  password is in the Windows Credential Manager of that computer; neither is in the repository. Live,
+  `GET /v1/traffic` answers 200, `source: "tomtom"`, twelve points. The first run showed TomTom answering Jalan
+  Brigjen Katamso with a road 3,987 m away at zoom 10; the server now asks at zoom 15 (all twelve within 8 m),
+  reports the distance as `away`, gives more than 150 m as `error: "far"` and a road TomTom calls closed as
+  `error: "closed"`, and the game leaves such a point to the clock's table (`20eadf4`). `server/test_server.mjs`
+  38 of 38 here. The built game against the real server: Live, 11 points, "Jalan Laksamana Bintan 30 of 36
+  km/h (TomTom), 1.05 x steady", its shares equal to the server's, no driver beside the slow point faster than
+  the share allows. Limits: two readings on one morning, mostly the free speed; a number stands for a 5 to 17
+  km piece and two of the twelve points share a piece; why Jalan Hang Tuah is called closed is not known; the
+  far guard was seen against the stand-in only; speed to crowd is an assumption. GitHub run 48695343744:
+  success, with `havoc` on the slowed-down computer at its old 46 of 47. Not played by hand.

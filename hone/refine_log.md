@@ -2352,6 +2352,55 @@ traffic is still an assumed table until that key exists, and nobody has played i
 Needs Juwen: (1) a free key from developer.tomtom.com, then in `server/`: `npx wrangler secret put TOMTOM_KEY`;
 (2) play both builds by hand and on the phone.
 
+# Run 24 (2026-12-11, "u do signup use [his second Gmail] u can do it bfr")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23). The artifact of this run is the live
+traffic of run 23, now with a key.
+
+## Assumptions
+
+- Assumed: the sentence is leave to open the account in Juwen's name with his own second Gmail, which is
+  signed in in Chrome on this computer. Run 23 said there was no mailbox of his here. That was wrong: his
+  notes (Cairn) say the Gmail is signed in, and they were not read before the claim was made.
+- Assumed: the free plan, no payment card, TomTom's terms accepted for him, its newsletter left off, the
+  company field left empty.
+- Assumed: a generated password kept in the Windows Credential Manager of that computer is where he would
+  want it. It is in no note, log, message or file of this repository, and neither is the key.
+
+## Rounds (run 24)
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| 1 | the account and the key: sign-up through TomTom's Microsoft sign-in, the e-mail code read from the Gmail and typed into the page, the key piped from TomTom's page into `wrangler secret put TOMTOM_KEY` | live `GET /v1/traffic`: 200, `source: "tomtom"`, 12 points; the second call `cached: true` | not judged | - | yes | no human check appeared; the browser profiles made for it were deleted |
+| 2 | the first reading (Friday 11 December 2026, 08:57 in Batam) checked against TomTom directly, 24 questions (`tomtom_points_check.json` of the working folder, not in the repository) | at zoom 10: 11 points 0.4 to 7.8 m from TomTom's road, Jalan Brigjen Katamso answered with a road 3,987 m away; at zoom 15 all 12 within 8 m | not judged | - | yes | TomTom's pieces are 5 to 17 km long; Jalan Soeprapto and Jalan Pangeran Diponegoro are one piece of 13,754 m |
+| 3 | `20eadf4` `server/worker.js`, `server/local.mjs`, `server/test_server.mjs`: zoom 15; `away` in metres on every point; more than 150 m is `error: "far"`; a road called closed is `error: "closed"` | `server/test_server.mjs` 38 of 38 here (one new check: far 2,211 m, closed, 10 plain). Worker deployed again. GitHub run 48695343744: success; every job of this build green except `havoc` on the slowed-down computer (46 of 47, the old bin check, failing in 7 of the last 8 runs); four jobs of the old release v2.1.0 failed (touch, gates, chase, smoke), not looked into | not judged | - | yes | the game was not changed: it already leaves out a point that carries `error` |
+| 4 | the live answer after the fix (10:52) and the built game against the real server (10:58, headless Chrome) | every `away` 0 to 8 m; Katamso 42 of 42 on its own road; Hang Tuah `error: "closed"`. Game: Live, 11 points, 1 request, "Traffic live: Fri 10:58, Jalan Laksamana Bintan 30 of 36 km/h 6 min ago (TomTom), 1.05 x steady"; shares equal to the server's for 11; beside the slowest point (0.833) 10 drivers within 600 m, 0 faster than the share allows; at Hang Tuah "no measured road within 2.5 km"; no page errors | not judged | - | yes | Cloudflare refuses a question that names Python's own client (403, code 1010); the check now names itself |
+
+## The judgement again (the builder's own)
+
+Still about 5 to 6 % of what GTA 6 is, by the builder's own count, and that count is no judge's. What moved:
+the Live setting now shows speeds TomTom measured in Batam instead of a stand-in. What did not: buildings are
+plain boxes, how a speed becomes a crowd is an assumption, and nobody has played it by hand.
+
+## Honest limits (run 24)
+
+- Two readings on one morning, most points at the free speed. That does not tell whether TomTom measures much
+  in Batam or often falls back on the free speed. Readings at 07:00 and 17:00 on a working day would. Three
+  points were below the free speed with a sureness under 1 (Yos Sudarso 38 of 41, Laksamana Bintan 30 of 36,
+  Hang Tuah 52 of 54), and Ahmad Yani went from 38 of 48 to 47 of 47 in two hours.
+- One number stands for a 5 to 17 km piece; 11 distinct pieces, not 12.
+- Jalan Hang Tuah is called closed by TomTom in both readings. Why is not known.
+- The far guard was seen working against the stand-in only.
+- The game still holds a rule for a closed road (the least share) that the server can no longer trigger
+  (`src/03g-batam-play.js`). It is dead code until the next build of the game takes it out.
+- The local proxy of this computer hung from about 10:45; later questions went through a second one.
+- B5 of `test/batam_busy.py` is still not firm, and everything that was a limit after run 23 and is not named
+  above still is.
+
+## Handoff (run 24)
+
+Needs Juwen: play both builds by hand and on the phone, and say whether Jalan Hang Tuah is closed.
+
 ---
 
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"

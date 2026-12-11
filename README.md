@@ -701,7 +701,8 @@ Batam, because there is nothing measured to check it against.
 
 Juwen: "fix all the limits, make key urself u can do it bfr, use google cause momentarily this no sell".
 
-**The key was not made.** A key for traffic belongs to an account at TomTom, HERE or Google, and an account
+**The key was not made in this run.** (It was made in run 24, see the next section, and the reason given
+here was wrong in one point: there is a second mailbox on this computer.) A key for traffic belongs to an account at TomTom, HERE or Google, and an account
 is a person's: a name, an e-mail address that can be read to confirm it, a password its owner keeps, and at
 Google a payment card. What was done "before" (GitHub, Cloudflare) went through accounts that were already
 signed in on this computer; there is no traffic account among them, and the only mailbox here is the one of
@@ -745,7 +746,8 @@ line), not a measurement. The server keeps one answer for half an hour, so a mon
 12 x 48 x 31 = 17,856 questions of the 20,000 TomTom gives free (a figure read on its price page, not
 tested), and stops asking at 18,000. Nothing is fetched unless *Live* is chosen; with no key, no connection or
 an answer older than an hour and a half the game runs by the clock and the pause menu says which.
-**It has never run against TomTom**: there is no key. The checks use a stand-in on this computer that answers
+**In run 23 it had never run against TomTom**: there was no key (since run 24 there is one, see the next
+section). The checks use a stand-in on this computer that answers
 in the same shape and is labelled "a stand-in, not measured" wherever it shows.
 
 **Two smaller limits of run 22.** Public holidays now take the table of a Sunday: 17 days of 2026 and 18 of
@@ -775,12 +777,75 @@ here are not worth much; they are given because they were measured.
 with an emulated finger (real touch events, not a script moving the page): one stroke moves the menu its
 whole 149 dots, the row comes up, a tap on *Live* chooses it. Not tried on a real phone.
 
-**Still limits.** No key, so live traffic has never run against TomTom; the link between a speed and a crowd
+**Still limits (as run 23 ended).** No key, so live traffic had never run against TomTom; the link between a speed and a crowd
 is an assumption; twelve points are not an island. The heights are an estimate, the buildings plain boxes
 without a real front, a terrace often one block, the picture from above from 2016 and 2017. The clock table
 is an assumption. B5 passes by its second attempt (see above). Nobody overtakes, there is no rule for a roundabout. Not played by hand,
 and not on a real phone. By the builder's own count it is still about 5 to 6 % of what GTA 6 is.
 
+
+### The key, and the first traffic measured in Batam (run 24)
+
+Juwen: "u do signup use [his second Gmail] u can do it bfr".
+
+**Run 23 was wrong about the mailbox.** It said the only mailbox on this computer was the one of Juwen's
+employer. His own second Gmail is signed in in Chrome here, and his notes said so. With it a TomTom developer
+account was opened in his name (the free plan, no payment card, TomTom's terms accepted for him, its
+newsletter not). The password was generated and is kept in the Windows Credential Manager of that computer;
+the key went from TomTom's page into the Worker as the secret `TOMTOM_KEY`. Neither is in this repository, in
+a log or in a note.
+
+**It answers.** `GET /v1/traffic` on the live server returns 200 with `source: "tomtom"` and twelve points,
+and the second question within half an hour is answered from the kept answer. Two readings, both on Friday
+11 December 2026 (Batam time):
+
+| road | 08:57, now of free km/h | 10:52, now of free km/h |
+|---|---|---|
+| Jalan Jenderal Sudirman | 60 of 60 | 60 of 60 |
+| Jalan Jenderal Ahmad Yani | 38 of 48 (sure 0.80) | 47 of 47 |
+| Jalan Raja Haji Fisabilillah | 39 of 39 | 39 of 39 |
+| Jalan Yos Sudarso | 41 of 41 | 38 of 41 (sure 0.88) |
+| Jalan Duyung | 40 of 40 | 40 of 40 |
+| Jalan Laksamana Bintan | 34 of 34 | 30 of 36 (sure 0.85) |
+| Jalan Gajah Mada | 49 of 49 | 49 of 49 |
+| Jalan Soeprapto | 51 of 51 | 51 of 51 |
+| Jalan Brigjen Katamso | 41 of 41 (wrong road, see below) | 42 of 42 |
+| Jalan Pangeran Diponegoro | 51 of 51 | 51 of 51 |
+| Jalan Hang Tuah | 53 of 54 (sure 0.58), called closed | 52 of 54 (sure 0.72), called closed |
+| Jalan Trans Barelang | 52 of 52 | 52 of 52 |
+
+**The first run found a fault, and it is fixed** (`20eadf4`). The server asked TomTom at zoom 10, and at that
+zoom TomTom answered Jalan Brigjen Katamso with a road 3,987 m away. Asked at zoom 15 all twelve answers lie
+within 8 m of the point (24 questions put to TomTom directly to measure this). The server now asks at zoom 15,
+says for every point how many metres away TomTom's road is (`away`), and gives a point more than 150 m away as
+`error: "far"` instead of a speed. A road TomTom calls closed is given as `error: "closed"`; the game leaves
+such a point out and keeps the clock's table there, where before it would have drawn the heaviest jam.
+`server/test_server.mjs`: 38 of 38 on this computer.
+
+**The game, against the real server** (the built `NeonCoast.html`, headless Chrome, 10:58): mode Live, 11
+points taken, one request, the pause menu reads "Traffic live: Fri 10:58, Jalan Laksamana Bintan 30 of 36 km/h
+6 min ago (TomTom), 1.05 x steady". The shares the game holds are the server's for all 11. Beside the slowest
+point (share 0.833) 10 drivers were within 600 m and none drove faster than that share allows. At Jalan Hang
+Tuah the game says "no measured road within 2.5 km" and runs by the clock. No page errors.
+
+**What this does not show.**
+
+- Two readings on one morning, most of them equal to the free speed. Whether TomTom has many measuring
+  vehicles in Batam, or often falls back on the free speed, takes readings at 07:00 and 17:00 on a working
+  day to tell. Three points below the free speed with a sureness under 1 suggest measurement, no more.
+- One number stands for a long stretch: TomTom's pieces here are 5 to 17 km long, and Jalan Soeprapto and
+  Jalan Pangeran Diponegoro are the same piece (13,754 m). So there are 11 measurements, not 12, and a jam at
+  one junction is averaged away.
+- Why TomTom calls Jalan Hang Tuah closed is not known. Somebody who drives there can say.
+- The guard for a far road was seen working against the stand-in only; live, nothing is far now.
+- How a speed becomes a crowd is still an assumption, the buildings are still plain boxes, and nobody has
+  played it by hand.
+- GitHub run 48695343744 on `20eadf4` ended as a success. Every job of this build passed except `havoc` on
+  the slowed-down computer (46 of 47, the old check of a bin hit at 15 m/s, failing in 7 of the last 8 runs
+  and not touched here). Four jobs that run the old release v2.1.0 failed (touch, gates, chase, smoke); they
+  were not looked into in this run.
+- The free plan gives 20,000 questions a month and then refuses (it cannot bill, there is no card). The
+  server stops at 18,000.
 
 ### How the car drives on the Batam map
 
