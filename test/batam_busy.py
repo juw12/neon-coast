@@ -5,7 +5,7 @@ now" or "Live" (B8 and B9, at the end). With the second the hour of the game is 
 vehicles and people kept near the player follows the hour and the kind of day, by a table in the game
 (part 3k of src/03g-batam-play.js). That table is an assumption about the shape of a day. It is NOT measured
 traffic, and this suite does not check it against any: it checks that the game does what the table says.
-Gates B1 to B9:
+Gates B1 to B10:
 
 B1  steady is where the game starts and is as it was: 26 vehicles and 22 people kept near the player on a
     computer (15 and 12 on the lightest graphics), the day starts at 09:30 whatever the hour outside, no line
@@ -38,6 +38,14 @@ B9  "Live" with numbers: the server of server/local.mjs with its STAND-IN source
     and "a stand-in, not measured"; with no measured point within reach the level is the clock's and the
     drivers want what they always did; an answer older than 90 minutes is dropped for the clock.
     Without node 24 or newer B8 and B9 say NOT RUN and the suite fails.
+B10 the measured day (run 26). tools/batam_traffic_day.py turns an answer of GET /v1/traffic/day into the
+    game's block; here it is given a MADE-UP answer (one road at half its free speed at 17:30 of working days,
+    read 5 times; another half hour read twice): the half hour read twice is left out. With that table in the
+    game and "Batam time now" on a working day at 17:30 every driver within reach of the road wants no more
+    than its road's speed times the share, the level and the numbers kept near the player are the clock's
+    alone, and the pause menu names the road, the share and the number of readings next to "assumed"; on a
+    Sunday noon (no row) and on Steady the drivers want what they always did and the menu says nothing of
+    it. The table that ships is reported, not judged: it is empty until the server's log is some days old.
 
 Since run 23 a touch screen keeps the level at 1.15 at most (30 vehicles): B5 measures that, not 1.35.
 
@@ -355,6 +363,69 @@ def live_gates(pw, table):
         server.kill()
 
 
+def day_gate(pw, table):
+    """B10: the measured day, from the tool to the drivers"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import batam_traffic_day as tool
+    browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+    try:
+        context = browser.new_context(**DESK)
+        page = open_game(context)
+        start(page)
+        page.evaluate(PAUSE)
+        shipped = page.evaluate("() => { const t = NEON.batam.day.table; return { read: t.read, rounds: t.rounds, least: t.least, work: Object.keys(t.work).length, rest: Object.keys(t.rest).length }; }")
+        points = page.evaluate("() => NEON.batam.live.points.map(p => ({ id: p[0], road: p[1], x: p[2], z: p[3] }))")
+        rules = page.evaluate("() => NEON.batam.live.rules")
+        slow = points[0]
+        share = 0.5
+        answer = {"source": "tomtom", "zone": "UTC+7", "rounds": 7, "from": 1796975723357, "to": 1797580523357,
+                  "work": [{"time": "17:30", "rounds": 5, "all": 0.9, "share": {p["id"]: (share if p is slow else 1) for p in points}},
+                           {"time": "18:00", "rounds": 2, "all": 0.5, "share": {slow["id"]: 0.2}}],
+                  "rest": []}
+        made, (seen, kept) = tool.table(answer, 3)
+        block = tool.js(made)
+        page.evaluate("(block) => { NEON.batam.day.table = new Function(block + 'return B_DAY;')(); }", block)
+        want = expected(EVENING, table)
+        page.evaluate(SET, [EVENING, 1])
+        beside = page.evaluate(BESIDE, [slow["x"], slow["z"], 240])
+        day = page.evaluate("() => { const d = NEON.batam.day; return { near: d.near, share: d.share, time: d.time, kind: d.kind, n: d.row && d.row.n }; }")
+        near = [d for d in beside["drivers"] if d["d"] < 600]
+        too_fast = [d for d in near if d["want"] > max(3.5, CRUISE[d["cls"]] * d["pace"] * share) + 0.01]
+        said = f"speed on {slow['road']} 0.50 of free (TomTom, the mean of 5 readings at 17:30 on working days)"
+        # a Sunday noon: no row of rest days, so nothing of it
+        sunday = INSTANTS[3]
+        page.evaluate(SET, [sunday, 1])
+        rest = page.evaluate(BESIDE, [slow["x"], slow["z"], 240])
+        rest_day = page.evaluate("() => ({ near: NEON.batam.day.near, row: NEON.batam.day.row })")
+        rest_near = [d for d in rest["drivers"] if d["d"] < 600]
+        rest_full = [d for d in rest_near if d["want"] > max(3.5, CRUISE[d["cls"]] * d["pace"] * 0.99)]
+        # steady, with the table still in the game
+        page.evaluate(SET, [EVENING, 0])
+        steady = page.evaluate(BESIDE, [slow["x"], slow["z"], 240])
+        steady_near = [d for d in steady["drivers"] if d["d"] < 600]
+        steady_full = [d for d in steady_near if d["want"] > max(3.5, CRUISE[d["cls"]] * d["pace"] * 0.99)]
+        errors = [p for p in page.problems if p.startswith("pageerror")]
+        facts["day"] = {"shipped": shipped, "tool": {"seen": seen, "kept": kept, "block": block}, "beside": beside, "day": day,
+                        "rest": rest, "steady": steady, "rules": rules}
+        page.close()
+        context.close()
+        gate(10, "the measured day slows the drivers by the clock, and only them",
+             seen == 2 and kept == 1 and "18:00" not in block and made["work"]["17:30"]["n"] == 5
+             and beside["mode"] == "clock" and day["near"] == slow["id"] and abs(day["share"] - share) < 1e-9 and day["time"] == "17:30" and day["kind"] == "work"
+             and abs(beside["level"] - want["level"]) < 0.001 and beside["traffic"] == [max(2, int(n * want["level"] + 0.5)) for n in (26, 15)]
+             and len(near) >= 3 and not too_fast and said in beside["line"] and "assumed" in beside["line"]
+             and rest["mode"] == "clock" and rest_day["row"] is None and rest_day["near"] == "" and "of free" not in rest["line"] and len(rest_full) >= 1
+             and steady["mode"] == "steady" and "Traffic" not in steady["line"] and len(steady_full) >= 1 and not errors,
+             f"the tool, given a made-up answer: {seen} half hours seen, {kept} kept (the one read twice left out); beside {slow['road']} on a working day at 17:30 "
+             f"(share {share:.2f}): level {beside['level']:.3f} (the clock alone {want['level']:.3f}), {beside['traffic'][0]} vehicles, {len(near)} drivers within 600 m of whom "
+             f"{len(too_fast)} want more than their road's speed times the share; the menu says \"{beside['line'].split('     ')[-1]}\"; a Sunday noon: "
+             f"{len(rest_full)} of {len(rest_near)} drivers want their full speed, \"{rest['line'].split('     ')[-1]}\"; steady: {len(steady_full)} of {len(steady_near)} at full speed; "
+             f"the table that ships: {shipped['work']} half hours of working days and {shipped['rest']} of rest days from {shipped['rounds']} rounds read by {shipped['read'] or 'nobody yet'}; "
+             f"{len(errors)} errors of the page")
+    finally:
+        browser.close()
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
@@ -381,7 +452,7 @@ def main():
              and city_crowd["traffic"] == [20, 11] and not page.problems,
              f"mode {fresh['mode']}, kept near the player {fresh['traffic']} vehicles and {fresh['walkers']} people, the game's hour "
              f"{fresh['tod']:.2f} a few seconds after the start; the Batam pause menu has {labels} with {traffic_row}, the city has {sorted(set(city_rows))} "
-             f"and keeps {city_crowd['traffic']}; {len(page.problems)} errors")
+             f"and keeps {city_crowd['traffic']}; {len(page.problems)} errors" + "".join(f" [{p}]" for p in page.problems[:3]))
 
         # B2: fixed instants
         told = []
@@ -481,7 +552,7 @@ def main():
              and back["walkers"] == [22, 12] and "Traffic" not in back["line"] and not page.problems,
              f"pressed in the pause menu: stored {chosen['stored']}, the menu says \"{chosen['line'].split('     ')[-1]}\"; after a reload still "
              f"{again['mode']} with {again['traffic']}; \"Steady\" pressed: {back['mode']}, {back['traffic']} and {back['walkers']}, no line; "
-             f"{len(page.problems)} errors")
+             f"{len(page.problems)} errors" + "".join(f" [{p}]" for p in page.problems[:3]))
         page.close()
         context.close()
         browser.close()
@@ -515,12 +586,13 @@ def main():
              + ", ".join(f"{v:.0f}" for v in rates["steady"]) + f") with {kept['steady']['moving']} and {kept['steady']['people']}; "
              f"the limit is {SHARE:.2f} of steady")
 
+        day_gate(pw, table)
         live_gates(pw, table)
 
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-busy-result.json").write_text(json.dumps({"rows": {k: rows[k] for k in sorted(rows)}, "facts": facts}, indent=1), encoding="utf-8")
     print(f"BATAM BUSY {passed}/{len(rows)}", flush=True)
-    return 0 if passed == len(rows) == 9 else 1
+    return 0 if passed == len(rows) == 10 else 1
 
 
 if __name__ == "__main__":

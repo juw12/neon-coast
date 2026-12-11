@@ -1375,7 +1375,7 @@ function bLiveTake(data) {
     const now = Number(point.now);
     const free = Number(point.free);
     if (point.error !== undefined || !(free > 0) || !(now >= 0) || !B_LIVE_POINTS.some((own) => own[0] === point.id)) continue;
-    bLive.share[point.id] = point.closed ? B_LIVE.least : clamp(now / free, B_LIVE.least, 1);
+    bLive.share[point.id] = clamp(now / free, B_LIVE.least, 1);   // a closed road comes with error 'closed' and was skipped above
     bLive.speeds[point.id] = [now, free];
     bLive.n++;
   }
@@ -1406,23 +1406,46 @@ function bLiveAsk() {
       bLive.got = performance.now() / 1000;
     });
 }
+// ---- the measured day (run 26): what "Batam time now" knows of speeds without a connection ----
+// The server reads the twelve points every half hour and keeps a log (GET /v1/traffic/day: the mean share of
+// the free speed per point, per half hour of a working day and of a rest day). tools/batam_traffic_day.py
+// writes the half hours that were read at least B_DAY.least times into the block below. By the clock (not on
+// Live, which has this moment's speeds) the traffic within B_LIVE.reach metres of a measured point then drives
+// at that half hour's mean share of its speed. The NUMBER of vehicles stays the assumed table above: a share
+// of a speed is not a count. A half hour that is not in the block changes nothing.
+// BEGIN measured day (written by tools/batam_traffic_day.py, not by hand)
+const B_DAY = { read: '2026-12-11', from: '2026-12-11', to: '2026-12-11', rounds: 3, least: 3,
+  work: {},
+  rest: {},
+};
+// END measured day
+const bDay = { table: B_DAY, row: null, time: '', kind: 'work', near: '', share: 1 };
+// the row of the measured day for the hour and the kind of day in bBusy; null where none was written
+function bDayRow() {
+  const half = Math.floor(bBusy.hour * 2 + 1e-9) % 48;
+  bDay.kind = bBusy.day === 0 || bBusy.day === 6 || bBusy.holiday ? 'rest' : 'work';
+  bDay.time = String(half >> 1).padStart(2, '0') + (half & 1 ? ':30' : ':00');
+  const row = (bDay.table[bDay.kind] || {})[bDay.time];
+  return row && row.share ? row : null;
+}
 // are there speeds in hand that are not too old?
 function bLiveOn() {
   return save.busy === 2 && bLive.n > 0 && (Date.now() - bLive.at) / 1000 < B_LIVE.old;
 }
 // the measured share of the free speed at a place: that of the nearest measured point within reach, else 1
 function bLiveShare(x, z) {
-  if (bBusy.mode !== 'live') return 1;
+  const shares = bBusy.mode === 'live' ? bLive.share : bBusy.mode === 'clock' && bDay.row ? bDay.row.share : null;
+  if (!shares) return 1;
   let best = B_LIVE.reach * B_LIVE.reach;
   let share = 1;
   bLive.near = '';
   for (const point of B_LIVE_POINTS) {
-    const known = bLive.share[point[0]];
-    if (known === undefined) continue;
+    const known = shares[point[0]];
+    if (!(known >= 0)) continue;
     const d = dist2(x, z, point[2], point[3]);
     if (d < best) {
       best = d;
-      share = known;
+      share = clamp(known, B_LIVE.least, 1);
       bLive.near = point[0];
     }
   }
@@ -1456,6 +1479,14 @@ function bBusyApply() {
     }
     level = Math.min(level, touch.on ? B_BUSY_MOST.touch : B_BUSY_MOST.desk);
   }
+  bDay.row = bBusy.mode === 'clock' ? bDayRow() : null;   // the measured day: the speeds of this half hour, the level left as it is
+  bDay.near = '';
+  bDay.share = 1;
+  if (bDay.row) {
+    const [fx, fz] = focus();
+    bDay.share = bLiveShare(fx, fz);
+    bDay.near = bLive.near;
+  }
   bBusy.level = level;
   CROWD.traffic = B_BUSY_BASE.traffic.map((n) => Math.max(2, Math.round(n * level)));
   CROWD.walkers = B_BUSY_BASE.walkers.map((n) => Math.max(2, Math.round(n * level)));
@@ -1483,7 +1514,10 @@ function bBusyText() {
     return '     Traffic live: ' + when + ', ' + (point ? point[1] + ' ' + speeds[0] + ' of ' + speeds[1] + ' km/h' : 'no measured road within ' + (B_LIVE.reach / 1000) + ' km')
       + ' ' + age + ' min ago (' + bLive.source + '), ' + bBusy.level.toFixed(2) + ' \u00d7 steady';
   }
+  const road = bDay.row && B_LIVE_POINTS.find((own) => own[0] === bDay.near);
   return '     Traffic by the clock in Batam: ' + when + ', ' + bBusy.level.toFixed(2) + ' \u00d7 steady (an assumed day, not measured)'
+    + (road ? '; speed on ' + road[1] + ' ' + bDay.share.toFixed(2) + ' of free (TomTom, the mean of ' + bDay.row.n + ' readings at ' + bDay.time
+      + ' on ' + (bDay.kind === 'rest' ? 'rest' : 'working') + ' days)' : '')
     + (save.busy === 2 ? '; live speeds: ' + (bLive.asking && !bLive.why ? 'asking' : bLive.why || 'too old') : '');
 }
 function bRespawn() {
@@ -1893,7 +1927,7 @@ const BT = BATAM ? {
   map: BM, view: bView, cam: bCam, traffic: bTraffic, nav: bNav, far: bFar, home: bHome, chunks: bChunks, decks: bDecks,
   aerial: bAerial,                           // the picture from above (only the bigger build has one)
   heightOf: bBuildingHeight,                 // how high building i is drawn and stands, in metres
-  busy: bBusy, busyAt: bBusyAt, live: bLive, // how busy the roads are (part 3k); busy.at: an instant in place of now, for the checks
+  busy: bBusy, busyAt: bBusyAt, live: bLive, day: bDay, // how busy the roads are (part 3k); busy.at: an instant in place of now, for the checks
   groundAt: bGroundAt, terrain: bTerrain, maskAt: bMaskAt, nearRoad: bNearRoad, onRoad: bOnRoad, findRoute: bFindRoute, settle: bSettle,
   big: bBig, places: bPlaces, placeSearch: bPlaceSearch, goTo: bGoTo, kerb: bKerb, kerbLoop: bKerbLoop,
   // buildings drawn back off the road (part 3d): what was looked at, and whether a wall pushes a circle at this spot
