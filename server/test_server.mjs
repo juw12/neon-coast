@@ -276,7 +276,7 @@ check("the sixth sign-up from one address within an hour is refused", extra.join
     const points = first.data.points || [];
     check("traffic: twelve points, each with the speed now and the free speed, marked as the stand-in",
       first.status === 200 && first.data.source === "stand-in" && first.data.cached === false && points.length === 12
-      && points.every((p) => p.id && p.road.startsWith("Jalan ") && p.free === 60 && p.now >= 21 && p.now <= 60 && p.error === undefined)
+      && points.every((p) => p.id && p.road.startsWith("Jalan ") && p.free === 60 && p.now >= 21 && p.now <= 60 && p.error === undefined && p.away === 0)
       && new Set(points.map((p) => p.id)).size === 12,
       `${first.status}, ${points.length} points, ${points.slice(0, 3).map((p) => p.id + " " + p.now + "/" + p.free).join(", ")}`);
     check("traffic: the answer is kept: a second question costs nothing at the source and the month's counter stands at 12",
@@ -304,7 +304,19 @@ check("the sixth sign-up from one address within an hour is refused", extra.join
     check("traffic: a source that refuses the key gives 502 and is not kept; the next question asks again",
       refused.status === 502 && refused.data.error === "source_failed" && afterRefusal.status === 200 && afterRefusal.data.cached === false,
       `${refused.status} ${refused.data.error}, then ${afterRefusal.status}`);
-    await control({ key: false, forget: true, used: 0 });
+    // what the first run against TomTom itself showed (11 December 2026): a piece of road far from the point,
+    // and a road called closed. Neither may reach the game as a speed.
+    const place = (id) => points.filter((p) => p.id === id).map((p) => p.lat + "," + p.lon)[0];
+    await control({ forget: true, far: place("brigjen-katamso"), closed: place("hang-tuah") });
+    const odd = (await call("GET", "/v1/traffic")).data.points || [];
+    const farOne = odd.find((p) => p.id === "brigjen-katamso") || {};
+    const closedOne = odd.find((p) => p.id === "hang-tuah") || {};
+    const plain = odd.filter((p) => p.error === undefined);
+    check("traffic: a piece of road more than 150 m from its point is not a measurement, nor is a road called closed",
+      farOne.error === "far" && farOne.away > 2000 && farOne.away < 2400 && closedOne.error === "closed" && closedOne.closed === true
+      && plain.length === 10 && plain.every((p) => p.away === 0 && p.closed === false),
+      `far: ${farOne.error} ${farOne.away} m, closed: ${closedOne.error}, plain ${plain.length}`);
+    await control({ key: false, forget: true, used: 0, far: "", closed: "" });
   }
 }
 

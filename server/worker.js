@@ -503,8 +503,15 @@ function describeAccount(db, session) {
 // with the secret TOMTOM_KEY: without it the answer is 503 "no_key" and the game keeps to its own clock table.
 // One answer is kept for half an hour, so a month needs at most 12 x 48 x 31 = 17,856 requests of TomTom's
 // free 20,000 (a figure read on TomTom's price page in December 2026, not tested); a counter stops at 18,000.
-// Written against TomTom's documentation. No key was at hand when this was written: it has not run against
-// TomTom itself, only against the stand-in of server/local.mjs, which answers in the same shape.
+// Written against TomTom's documentation and the stand-in of server/local.mjs; run against TomTom itself
+// for the first time on 11 December 2026. That run showed two things the stand-in could not. At zoom 10 TomTom
+// answered for a road 3,987 m from the point on Jalan Brigjen Katamso (it only looks at big roads there); at
+// zoom 15 all twelve points sit within 8 m of the piece of road it answers for, so the question is asked at 15
+// and every answer carries "away", the metres from the point to that piece: more than TRAFFIC_FAR_M and the
+// point counts as not measured ("far"). And TomTom called Jalan Hang Tuah closed while giving 53 of 54 km/h:
+// a road it calls closed is passed on as not measured ("closed"), so the game keeps to its clock table there
+// and makes no traffic jam out of it. A piece is 5 to 17 km of road; Soeprapto and Pangeran Diponegoro are
+// one and the same piece.
 const TRAFFIC_POINTS = [
   { id: "jenderal-sudirman", road: "Jalan Jenderal Sudirman", lat: 1.0992068, lon: 104.0468886 },
   { id: "jenderal-ahmad-yani", road: "Jalan Jenderal Ahmad Yani", lat: 1.0835586, lon: 104.0315205 },
@@ -519,10 +526,30 @@ const TRAFFIC_POINTS = [
   { id: "hang-tuah", road: "Jalan Hang Tuah", lat: 1.1440573, lon: 104.1261552 },
   { id: "trans-barelang", road: "Jalan Trans Barelang", lat: 0.9974833, lon: 104.031672 },
 ];
-const TRAFFIC_SOURCE = "https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json";
+const TRAFFIC_SOURCE = "https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/15/json";
 const TRAFFIC_FRESH_MS = 30 * 60 * 1000;
 const TRAFFIC_MONTH_CAP = 18000;
 const TRAFFIC_PATIENCE_MS = 8000;
+const TRAFFIC_FAR_M = 150;
+
+// metres from a point to the nearest stretch of a line of {latitude, longitude} corners; null without a line
+function metresToLine(point, corners) {
+  if (!Array.isArray(corners) || corners.length < 2) {
+    return null;
+  }
+  const east = 111320 * Math.cos(point.lat * Math.PI / 180);
+  const flat = corners.map((corner) => [(corner.longitude - point.lon) * east, (corner.latitude - point.lat) * 110540]);
+  let best = Infinity;
+  for (let i = 1; i < flat.length; i++) {
+    const [ax, ay] = flat[i - 1];
+    const dx = flat[i][0] - ax;
+    const dy = flat[i][1] - ay;
+    const length = dx * dx + dy * dy;
+    const along = length ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length)) : 0;
+    best = Math.min(best, Math.hypot(ax + along * dx, ay + along * dy));
+  }
+  return Number.isFinite(best) ? Math.round(best) : null;
+}
 let trafficAsking = null;                        // one round of questions at a time, however many players ask
 
 async function askTrafficPoint(base, key, point) {
@@ -541,7 +568,15 @@ async function askTrafficPoint(base, key, point) {
     if (!(now >= 0) || !(free > 0)) {
       return { ...answer, error: "no_speed" };
     }
-    return { ...answer, now, free, sure: Number(flow.confidence) || 0, closed: flow.roadClosure === true };
+    const away = metresToLine(point, flow.coordinates && flow.coordinates.coordinate);
+    const read = { ...answer, now, free, sure: Number(flow.confidence) || 0, closed: flow.roadClosure === true };
+    if (away !== null) {
+      read.away = away;
+    }
+    if (away !== null && away > TRAFFIC_FAR_M) {
+      return { ...read, error: "far" };
+    }
+    return read.closed ? { ...read, error: "closed" } : read;
   } catch (error) {
     return { ...answer, error: "unreachable" };
   } finally {

@@ -27,8 +27,10 @@ const env = { STORE: { idFromName: () => "main", get: () => store } };
 // GET /stand-in/flow?point=lat,lon&key=... answers in the shape of TomTom's Flow Segment Data with made-up
 // speeds that depend only on the place: free 60 km/h everywhere, now 60 x a share between 0.35 and 1 worked out
 // from the coordinates. POST /local/traffic {key: true|false, used: n, forget: true} switches the worker's key
-// to this stand-in or off, sets the month's counter, and forgets the kept answer.
-const standIn = { asked: 0, fail: false };
+// to this stand-in or off, sets the month's counter, and forgets the kept answer. The piece of road it answers
+// for runs through the point asked about, except for the point named in {far: "lat,lon"}, where it lies about
+// 2.2 km north; the point named in {closed: "lat,lon"} is called closed.
+const standIn = { asked: 0, fail: false, far: "", closed: "" };
 function standInShare(lat, lon) {
   const mix = Math.abs(Math.sin(lat * 9173.3 + lon * 271.7));
   return Math.round((0.35 + 0.65 * mix) * 100) / 100;
@@ -42,9 +44,12 @@ function localOnly(incoming, body) {
     }
     const [lat, lon] = (url.searchParams.get("point") || "").split(",").map(Number);
     const free = 60;
+    const asked = url.searchParams.get("point");
+    const north = asked === standIn.far ? 0.02 : 0;
+    const coordinate = [-0.001, 0.001].map((step) => ({ latitude: lat + north, longitude: lon + step }));
     return {
       status: 200,
-      body: { flowSegmentData: { frc: "FRC2", currentSpeed: Math.round(free * standInShare(lat, lon)), freeFlowSpeed: free, confidence: 0.9, roadClosure: false } },
+      body: { flowSegmentData: { frc: "FRC2", currentSpeed: Math.round(free * standInShare(lat, lon)), freeFlowSpeed: free, confidence: 0.9, roadClosure: asked === standIn.closed, coordinates: { coordinate } } },
     };
   }
   if (incoming.method === "POST" && url.pathname === "/local/traffic") {
@@ -58,6 +63,12 @@ function localOnly(incoming, body) {
     }
     if (typeof wish.fail === "boolean") {
       standIn.fail = wish.fail;
+    }
+    if (typeof wish.far === "string") {
+      standIn.far = wish.far;
+    }
+    if (typeof wish.closed === "string") {
+      standIn.closed = wish.closed;
     }
     if (typeof wish.used === "number") {
       const month = new Date().toISOString().slice(0, 7);
