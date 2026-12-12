@@ -1229,6 +1229,8 @@ function bLift() {
   }
 }
 const bCam = { on: false, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 };
+// Retain the common race frame before Batam wraps free roam with traffic, paid jobs and saves.
+const updateTrialFrame = update;
 const bUpdateCameraCity = updateCamera;
 function bUpdateCamera(dt) {
   if (bCam.on) {

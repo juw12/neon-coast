@@ -33,6 +33,7 @@ SOFTWARE.
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Neon Coast">
 <title>Neon Coast</title>
+<meta name="description" content="Drive an open island city, play story jobs and race your ghost in three Afterglow time trials. Play offline on desktop and phone.">
 <link rel="icon" href="data:,">
 <style>
   :root { --pink: #ff3fa4; --cyan: #3fe0ff; --gold: #ffe14f; --ink: #080a18; }
@@ -386,7 +387,7 @@ SOFTWARE.
   /* menus on a small screen */
   body.touch .panel { max-height: 100%; padding: calc(10px + var(--st)) calc(8px + var(--sr)) calc(12px + var(--sb)) calc(8px + var(--sl));
     -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
-  body.touch .seg { padding: 10px 15px; }
+  body.touch .seg { min-height:44px; min-width:44px; padding: 10px 15px; }
   body.touch .row { flex-wrap: wrap; }
   body.touch .row span { width: 78px; }
   body.touch .card { padding: 14px 14px; }
@@ -403,6 +404,64 @@ SOFTWARE.
     body.touch .buttons { margin-bottom: 12px; }
     body.touch h3 { margin-bottom: 8px; font-size: 34px; }
     body.touch #progress { margin-bottom: 10px; font-size: 13px; }
+  }
+
+  #btn-race, #btn-again { background: linear-gradient(110deg,#ac1457,#6535c5); border-color:#ff97c2; }
+  .ag-panel { width:min(580px,92vw); padding:clamp(14px,4vw,32px); background:#080b1bef;
+    border:1px solid #73ecff60; border-radius:20px; box-shadow:0 16px 50px #0007; }
+  .ag-panel h3 { margin:8px 0; font-size:clamp(32px,6vw,54px); font-style:italic; }
+  .ag-panel p { margin:10px 0 18px; color:#d4d9ed; font-size:15px; }
+  .ag-panel .buttons { margin:0; }
+  .ag-panel .big { font-size:16px; padding:12px 18px; }
+  .ag-kicker { font-size:12px; letter-spacing:2px; font-weight:800; color:#67ffed; text-transform:uppercase; }
+  #courses { display:grid; gap:10px; margin:12px 0; }
+  #courses canvas { position:absolute; right:4%; top:16%; height:68%; width:22%; object-fit:contain; }
+  #courses button { position:relative; text-align:left; padding:14px; font-weight:800; font-size:20px;
+    background:linear-gradient(110deg,#1c2343,#232340); border-left:4px solid #54ffe7; }
+  #courses button:nth-child(2) { border-left-color:#ffa343; }
+  #courses button:last-child { border-left-color:#ff57a8; }
+  #courses button:hover, #courses button:focus-visible { background:#343459; }
+  #courses small, #courses span { display:block; font-size:14px; margin-top:4px; }
+  #courses small { color:#c8c9de; font-weight:500; }
+  #courses span { color:#7fffe9; font-variant-numeric:tabular-nums; }
+  #raceStrip, #btn-retry, body.racing #hud > :not(#raceStrip), body.racing #tb-carfire,
+  body.racing #pad [data-tap="KeyF"], body.racing #btn-shift, body.racing #btn-end-shift,
+  body.racing #btn-oddjob, body.racing #btn-restart, body.racing #pause .cols,
+  body.racing #progress, body.racing .pausenote { display:none !important; }
+  body.racing #btn-retry { display:block !important; }
+  body.racing #hud #raceStrip { display:grid !important; grid-template-columns:auto auto; column-gap:16px;
+    position:absolute; left:50%; transform:translateX(-50%); top:calc(12px + env(safe-area-inset-top));
+    background:linear-gradient(110deg,#0b112af5,#170c29df); font-size:14px; font-weight:750;
+    font-variant-numeric:tabular-nums; padding:9px 18px; border-radius:12px;
+    box-shadow:0 5px 20px #03071a50; white-space:nowrap; align-items:center; }
+  #raceClock { font-size:26px; font-weight:900; font-style:italic; }
+  #raceStrip strong { color:#64ffe6; font-size:16px; }
+  #raceStrip.brake strong { color:#ff91bd; }
+  #raceTip { text-align:right; color:#e9e1fa; }
+  #bearing { display:inline-block; margin-right:8px; font-size:20px; }
+  #charge { position:absolute; bottom:0; left:0; height:3px; background:#ffac4b; border-radius:3px; }
+  #split { position:absolute; left:50%; top:110%; transform:translateX(-50%); background:#0a0d23e0;
+    border-radius:18px; padding:5px 14px; font-size:16px; }
+  @media(max-width:540px), (max-height:480px) {
+    body.racing #hud #raceStrip { font-size:12px; padding:5px 10px; column-gap:10px; }
+    #raceClock { font-size:20px; }
+    #raceStrip strong { font-size:13px; }
+    #bearing { font-size:16px; margin-right:4px; }
+    #courses button { padding:9px; font-size:17px; }
+    #courses { gap:6px; }
+    .ag-panel { padding:12px; }
+    .ag-panel h3 { font-size:27px; }
+    .ag-panel p { font-size:13px; margin:6px 0; }
+  }
+  @media(max-width:380px) {
+    #courses canvas { width:15%; right:2%; }
+    body.racing #hud #raceStrip { left:calc(50% - 20px); }
+  }
+  @media(max-height:480px) and (min-width:640px) {
+    .ag-panel { width:min(760px,94vw); }
+    #courses { grid-template-columns:repeat(3,1fr); }
+    #courses small { font-size:12px; }
+    #courses canvas { display:none; }
   }
 </style>
 </head>
@@ -433,6 +492,12 @@ SOFTWARE.
 
 <div id="rush"></div>
 <div id="hud" class="hidden">
+  <div id="raceStrip">
+    <b id="raceClock"></b>
+    <strong><span id="bearing">↑</span><span id="raceSector"></span></strong>
+    <span id="raceSpeed"></span><span id="raceTip"></span>
+    <i id="charge"></i><b id="split" hidden></b>
+  </div>
   <div id="tr">
     <div id="stars"><i>&#9733;</i><i>&#9733;</i><i>&#9733;</i><i>&#9733;</i><i>&#9733;</i></div>
     <div id="evade"><small>LOSING THEM</small><div class="bar"><i id="evade-bar"></i></div></div>
@@ -496,6 +561,7 @@ SOFTWARE.
     <div class="buttons">
       <button id="btn-continue" class="big primary">Continue</button>
       <button id="btn-new" class="big">New Game</button>
+      <button id="btn-race" class="big">Afterglow · Race your ghost</button>
       <button id="btn-ferry" class="big">Harbor courier shift ↗</button>
       <button id="btn-map" class="big">Batam map ↗</button>
       <button id="btn-install" class="big hidden">Install the app</button>
@@ -544,8 +610,9 @@ SOFTWARE.
       </div>
     </div>
     <details class="news">
-      <summary><strong>Version 2.0 · Havoc</strong> — the street breaks: cones, bins, hydrants, barrels and lamp posts fly and pay, twelve stunt ramps, a nitro tank that tricks fill, and a hard hit spins a car round. What changed, release by release</summary>
+      <summary><strong>Version 2.3 · Afterglow</strong> — race the ghost of your best drive on three closed courses. What changed, release by release</summary>
       <ul>
+        <li><strong>2.3 · Afterglow</strong> — Choose a course on the title screen. The first press of gas starts the clock. Gates refill nitro, and a best run leaves a ghost for next time. B retries, or use Pause → Retry race. Times are separate from story saves.</li>
         <li><strong>2.2 · Second Car</strong> — Jump out of a burning car with the police on you and for 8 seconds they hold their fire and their cars do not run you down: time to reach another car. A police car now pulls up short of you on foot instead of driving through you. On a phone the NITRO button is there only with nitro in the tank and RADIO only while nobody is after you. The courier shift is offered on the title once the first job is done.</li>
         <li><strong>2.1 · Way Out</strong> — A chase you can read. At one star a cruiser now slows down behind you, as it does at two stars; it used to ram at full speed. From three stars the police still ram, but one at a time: after a police car has hit you the others hold off for 10 seconds at three stars, 7 at four and 4 at five, and up to three stars one such crash takes at most 25% of your car on Normal, not 40%. An officer in a cruiser on the move shoots half as often and gets nothing for being close; one who has stopped shoots as before. A car at zero health now says so: “Your car is on fire! Get out”, and with you in it the fuse is 5.5 seconds, not 3.6. You can leave a burning car at any speed: a jump from a fast one costs up to 30 health, and you then have at least 2.6 seconds to run. On a phone the corner under the map shows one name at a time: the district, then the car, then the radio station.</li>
         <li><strong>2.0.1</strong> — On a slow computer or phone the game no longer runs in slow motion. A slow frame is now cut into steps of a sixtieth of a second, so the game keeps real time down to 10 frames a second; at 12 frames a second 2.0 ran at half to six tenths of its speed. The radio keeps its beat when a frame comes late. One rule changed: a barrel that went up now stands again after ten minutes of play, not as soon as you are 150 m away. One shot at the six barrels on the Rustport dock paid $1,505 every time you came back. Nothing else in the game changed.</li>
@@ -567,6 +634,27 @@ SOFTWARE.
   </div>
 </div>
 
+<div id="grid" class="screen hidden">
+  <div class="panel ag-panel">
+    <div class="ag-kicker">Neon Coast &nbsp; / &nbsp; Time trials</div>
+    <h3>AFTERGLOW</h3>
+    <p>Race your best ghost on closed streets. Gates refill nitro. Drive to start. Use WASD to drive, Shift for nitro, B to retry.</p>
+    <div id="courses"></div>
+    <button class="big" id="btn-back">Back</button>
+  </div>
+</div>
+<div id="results" class="screen hidden">
+  <div class="panel ag-panel">
+    <div class="ag-kicker" id="finishName"></div>
+    <h3 id="finishTime"></h3>
+    <p id="finishStats"></p>
+    <div class="buttons">
+      <button class="big" id="btn-again">Race again</button>
+      <button class="big" id="btn-pick">Courses</button>
+      <button class="big" id="btn-home">Main Menu</button>
+    </div>
+  </div>
+</div>
 <div id="pause" class="screen hidden">
   <div class="panel">
     <h3>PAUSED</h3>
@@ -574,6 +662,7 @@ SOFTWARE.
     <div class="buttons">
       <button id="btn-end-shift" class="big" hidden>End ferry shift</button>
       <button id="btn-resume" class="big primary">Resume</button>
+      <button id="btn-retry" class="big">Retry race</button>
       <button id="btn-restart" class="big">Restart at Sol Beach</button>
       <button id="btn-quit" class="big">Main Menu</button>
       <button id="btn-shift" class="big for-touch">Harbor courier shift</button>
@@ -4995,7 +5084,7 @@ function impact(v, speed, police) {
       wanted.took.ram += amount;      // read by the checks: what the police took by ramming
     }
   }
-  damageVehicle(v, amount);
+  if (!trial.active) damageVehicle(v, amount);
   const [px, pz] = focus();
   const d = Math.hypot(v.x - px, v.z - pz);
   if (d < 60) sfx.crash(clamp((speed / 30) * (1 - d / 60), 0.03, 0.6));
@@ -5063,7 +5152,7 @@ function updateVehicle(v, dt) {
   let vl = v.vx * rx + v.vz * rz;
 
   const power = v.hp < 30 ? 0.6 : 1;
-  const tuned = v === player.car && save.tune > 0;
+  const tuned = !trial.active && v === player.car && save.tune > 0;
   const accel = t.acc * (tuned ? 1 + 0.14 * save.tune : 1) * (boost ? NITRO.acc : 1);
   const topSpeed = t.max * (tuned ? 1 + 0.07 * save.tune : 1) * (boost ? NITRO.top : 1);
   if (v.air) {
@@ -8782,6 +8871,7 @@ function landCar(v, speed) {
 }
 
 function stuntJump(id, metres) {
+  if (trial.active) return;
   const far = Math.round(metres);
   save.jumpBest = Math.max(save.jumpBest || 0, far);
   styleTrick('STUNT JUMP  ' + far + ' m', 40 + Math.round((metres * 4) / 5) * 5);
@@ -8856,7 +8946,7 @@ function updateHavoc(dt, realDt) {
     }
   }
   // said once, the first time a ramp is close and the hint line is free
-  if (car && state === 'play' && !(save.havocTold & 2) && !intro.on && lineFree()) {
+  if (!trial.active && car && state === 'play' && !(save.havocTold & 2) && !intro.on && lineFree()) {
     for (const r of ramps) {
       if (dist2(r.x, r.z, car.x, car.z) > 45 * 45) continue;
       save.havocTold |= 2;
@@ -13079,6 +13169,8 @@ function bLift() {
   }
 }
 const bCam = { on: false, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 };
+// Retain the common race frame before Batam wraps free roam with traffic, paid jobs and saves.
+const updateTrialFrame = update;
 const bUpdateCameraCity = updateCamera;
 function bUpdateCamera(dt) {
   if (bCam.on) {
@@ -14437,6 +14529,10 @@ function bUpdateVehicle(v, dt) {
   }
   B_PHYS.wall = true;
   if (p.wet > 3.2) {
+    if (trial.active) {
+      player.car = null; // raceStep restarts instead of writing a free-roam respawn
+      return;
+    }
     bSunk(v);
     return;
   }
@@ -15863,6 +15959,374 @@ if (BATAM) {
   };
 }
 
+// Afterglow: closed streets, one stock car. The rival is a visual, never a physics body.
+// Centre lines from the HD map's ferry, mosque and port routes. Kept in world metres
+// so an update to route planning cannot silently change an existing best time.
+const circuits = BATAM ? [
+  { id: 'batam-putri', name: 'Engku Putri Sprint', tag: 'Sprint', hour: 18.15, gold: 14, width: 7.4,
+    path: [[3331.3,-4527.2],[3320.3,-4468.7],[3307.8,-4389.2],[3294.8,-4296.7],[3272.8,-4181.7],[3265.8,-4157.7]] },
+  { id: 'batam-ferry', name: 'Ferry Lights', tag: 'Street', hour: 19.1, gold: 39, width: 3.5,
+    path: [[3648,-4979.6],[3764.8,-4995.2],[3814.8,-5005.2],[3839.8,-4905.7],[3874.3,-4767.2],
+           [3889.3,-4708.2],[3809.8,-4689.2],[3684.8,-4672.7],[3571.8,-4669.2]] },
+  { id: 'batam-arc', name: 'Batam Centre Arc', tag: 'Curves', hour: 17.8, gold: 38, width: 7.4,
+    path: [[3265.8,-4157.7],[3249.3,-4109.7],[3217.3,-4056.2],[3190.3,-4023.2],[3141.8,-3983.7],
+           [3100.3,-3959.7],[2948.8,-3901.2],[2852.3,-3865.2],[2784.3,-3824.7],[2730.8,-3772.7],
+           [2660.8,-3669.7],[2622.8,-3615.2]] },
+] : [
+  { id: 'sol', name: 'Sol Express', tag: 'Sprint', hour: 18.6, gold: 16,
+    path: [[9,9],[9,8],[9,6],[9,4],[9,2],[9,1]] },
+  { id: 'loop', name: 'Midnight Loop', tag: 'Circuit', hour: 22, gold: 39,
+    path: [[7,7],[7,5],[7,4],[4,4],[4,7],[7,7]] },
+  { id: 'switch', name: 'Violet Switch', tag: 'Technical', hour: 19.3, gold: 55,
+    path: [[1,2],[3,2],[3,5],[6,5],[6,3],[8,3],[8,6],[8,9]] },
+];
+for (const c of circuits) {
+  c.points = BATAM ? c.path : c.path.map(([x,z]) => [roadC(x), roadC(z)]);
+  c.length = Math.round(c.points.slice(1).reduce((total, [x,z], i) =>
+    total + Math.hypot(x - c.points[i][0], z - c.points[i][1]), 0));
+}
+const trial = { active: false, course: null, models: null, records: new Map() };
+const recordKey = c => 'neon-coast-afterglow-v1-' + c.id;
+function raceTime(t) {
+  const cs = Math.round(t * 100);
+  return Math.floor(cs / 6000) + ':' + ((cs % 6000) / 100).toFixed(2).padStart(5, '0');
+}
+const medal = (c,t) => t <= c.gold ? 'Gold' : t <= c.gold * 1.3 ? 'Silver' : t <= c.gold * 1.65 ? 'Bronze' : 'Finish';
+function bestRun(c) {
+  if (trial.records.has(c)) return trial.records.get(c);
+  try {
+    const r = JSON.parse(localStorage.getItem(recordKey(c)));
+    const ordered = (a, time) => a.every((s,i) => Number.isFinite(time(s)) && time(s) >= 0 &&
+      (!i || time(s) > time(a[i-1])));
+    if (r && r.time > 0 && r.time <= 300 && Array.isArray(r.splits) && r.splits.length === c.points.length - 1 &&
+        ordered(r.splits, s => s) && r.splits.at(-1) === r.time && Array.isArray(r.frames) &&
+        r.frames.length >= 2 && r.frames.length <= 3100 && r.frames.every(f => Array.isArray(f) &&
+          f.length === 5 && f.every(n => Number.isFinite(n) && Math.abs(n) < 10000)) &&
+        ordered(r.frames, f => f[0]) && r.frames[0][0] === 0 && r.frames.at(-1)[0] === r.time) {
+      trial.records.set(c, r);
+      return r;
+    }
+  } catch (err) { /* private browsing or an incomplete replay */ }
+  return null;
+}
+
+// One arch, a lit strip across the asphalt, and reflected pools at each foot.
+function makeRaceModels() {
+  const gate = new T.Group();
+  const glow = new T.MeshBasicMaterial({ color: 0x53fff2 });
+  const white = new T.MeshBasicMaterial({ color: 0xf8ffff });
+  const pool = document.createElement('canvas');
+  pool.width = pool.height = 128;
+  const ctx = pool.getContext('2d');
+  const grad = ctx.createRadialGradient(64,64,0,64,64,64);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.35, '#ffffff66');
+  grad.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,128,128);
+  const light = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pool), transparent: true,
+    depthWrite: false, blending: T.AdditiveBlending });
+  const beam = (x,y,w,h,material) => {
+    const m = new T.Mesh(boxGeo,material);
+    m.scale.set(w,h,0.24);
+    m.position.set(x,y,0);
+    gate.add(m);
+  };
+  for (const side of [-1,1]) {
+    beam(9 * side,3.6,0.23,7.2,glow);
+    beam(8.8 * side,3.6,0.07,7.2,white);
+    const reflection = new T.Mesh(new T.PlaneGeometry(9,19),light);
+    reflection.rotation.x = -Math.PI / 2;
+    reflection.position.set(8 * side,0.082,0);
+    gate.add(reflection);
+  }
+  beam(0,7.2,18.2,0.23,glow);
+  beam(0,0.075,18,0.03,glow);
+  const label = document.createElement('canvas');
+  label.width = 512;
+  label.height = 128;
+  const face = new T.CanvasTexture(label);
+  const sign = new T.Sprite(new T.SpriteMaterial({ map: face, depthWrite: false }));
+  sign.scale.set(10,2.5,1);
+  sign.position.y = 7.4;
+  gate.add(sign);
+  const ghost = buildCar('sports','#31ebff');
+  const glass = new T.MeshBasicMaterial({ color: 0x53ecff, transparent: true, opacity: 0.24, depthWrite: false });
+  ghost.traverse(o => {
+    if (o.isMesh) {
+      o.material = glass;
+      o.castShadow = false;
+    }
+  });
+  // Paired edge lights lead all the way to the active arch in a single draw call.
+  const rail = new T.InstancedMesh(boxGeo,glow,64);
+  rail.frustumCulled = false;
+  gate.add(rail);
+  const ground = new T.Mesh(new T.PlaneGeometry(5.5,7.8),light.clone());
+  ground.material.color.set('#ff197e');
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(0,0.09,-0.4);
+  const trim = new T.Group();
+  trim.add(ground);
+  const rim = new T.Mesh(boxGeo,new T.MeshBasicMaterial({color: '#ff688e'}));
+  rim.scale.set(1.82,0.043,0.05);
+  rim.position.set(0,0.7,-2.22);
+  trim.add(rim);
+  const glowLight = new T.SpriteMaterial({ map: light.map, color: '#ff164c', transparent: true,
+    depthWrite: false, blending: T.AdditiveBlending });
+  for (const side of [-1,1]) {
+    const flares = new T.Sprite(glowLight);
+    flares.scale.set(1.2,0.62,1);
+    flares.position.set(0.66*side,0.64,-2.28);
+    trim.add(flares);
+  }
+  (BATAM ? bWorld : scene).add(gate,ghost);
+  ghost.visible = false;
+  return { gate, ghost, face, glow, light, rail, trim, ground };
+}
+function placeGate() {
+  const {course, next, models} = trial;
+  const [x,z] = course.points[next];
+  const [px,pz] = course.points[next-1];
+  const following = course.points[next+1];
+  const heading = Math.atan2(x-px,z-pz);
+  const turn = following ? wrapPi(Math.atan2(following[0]-x, following[1]-z) - heading) : 0;
+  trial.turn = !following ? 'FINISH' : turn > 0.21 ? '← LEFT' : turn < -0.21 ? 'RIGHT →' : 'STRAIGHT';
+  const color = !following ? '#ffdb62' : Math.abs(turn) > 0.21 ? '#ff55ad' : '#43ffec';
+  models.gate.visible = true;
+  const ground = BATAM ? bGroundAt(x,z) + 0.26 : 0;
+  const width = course.width || 9;
+  models.gate.position.set(x,ground,z);
+  models.gate.scale.x = width / 9;
+  models.gate.children.find(child => child.isSprite).scale.x = 10 * Math.min(1.55,9 / width);
+  models.gate.rotation.y = heading;
+  const length = Math.hypot(x-px,z-pz);
+  const post = new T.Object3D();
+  post.scale.set(0.19,0.035,3.7);
+  models.rail.count = 0;
+  for (let d = 5; d < length-2; d += 8) {
+    for (const side of [-1,1]) {
+      const offset = side * width * 0.745;
+      const wx = x - Math.sin(heading)*d + Math.cos(heading)*offset;
+      const wz = z - Math.cos(heading)*d - Math.sin(heading)*offset;
+      const height = BATAM ? bGroundAt(wx,wz) + 0.29 - ground : 0.09;
+      post.position.set(side*6.7,height,-d);
+      post.updateMatrix();
+      models.rail.setMatrixAt(models.rail.count++,post.matrix);
+    }
+  }
+  models.rail.instanceMatrix.needsUpdate = true;
+  models.glow.color.set(color);
+  models.light.color.set(color);
+  const g = models.face.image.getContext('2d');
+  g.fillStyle = '#0c1028';
+  g.fillRect(0,0,512,128);
+  g.fillStyle = color;
+  g.fillRect(0,119,512,9);
+  g.font = 'italic 900 74px sans-serif';
+  g.textAlign = 'center';
+  g.fillText(trial.turn,256,89,484);
+  models.face.needsUpdate = true;
+}
+function racePicker() {
+  $('courses').replaceChildren();
+  for (const c of circuits) {
+    const best = bestRun(c);
+    const b = document.createElement('button');
+    const line = document.createElement('small');
+    b.textContent = c.name;
+    line.textContent = `${c.tag}  ·  ${c.length} m  ·  Gold ${c.gold}s`;
+    b.append(line);
+    const record = document.createElement('span');
+    record.textContent = best ? medal(c,best.time) + '  ' + raceTime(best.time) : 'Set a time  →';
+    b.append(record);
+    const chart = document.createElement('canvas');
+    chart.width = 168;
+    chart.height = 144;
+    const g = chart.getContext('2d');
+    const xs = c.path.map(p => p[0]);
+    const zs = c.path.map(p => p[1]);
+    const midX = (Math.min(...xs)+Math.max(...xs))/2;
+    const midZ = (Math.min(...zs)+Math.max(...zs))/2;
+    const scale = 120 / Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs));
+    g.translate(84,72);
+    g.lineWidth = 7;
+    g.lineJoin = 'round';
+    g.strokeStyle = '#63fee2';
+    for (const [x,z] of c.path) g.lineTo((x-midX)*scale,(z-midZ)*scale);
+    g.stroke();
+    for (let i=0; i<c.path.length; i++) {
+      const [x,z] = c.path[i];
+      g.fillStyle = i === c.path.length-1 ? '#ffcf62' : i === 0 ? '#ff55a4' : '#fff';
+      g.beginPath();
+      g.arc((x-midX)*scale,(z-midZ)*scale,i && i < c.path.length-1 ? 5 : 9,0,Math.PI*2);
+      g.fill();
+    }
+    b.append(chart);
+    b.onclick = () => startRace(c);
+    $('courses').append(b);
+  }
+  $('title').classList.add('hidden');
+  $('grid').classList.remove('hidden');
+}
+function startRace(course) {
+  $('grid').classList.add('hidden');
+  $('results').classList.add('hidden');
+  document.body.classList.add('racing');
+  if (!trial.models) trial.models = makeRaceModels();
+  if (!trial.active) {
+    if (state !== 'title') return;
+    if (BATAM || ride.t > 0 || mission.active || wanted.stars > 0 || player.car) resetSession();
+    hideHeli();
+  }
+  firing = false;
+  for (const code in keys) keys[code] = false;
+  Object.assign(trial, { active: true, finished: false, course, next: 1, time: 0, running: false,
+    best: bestRun(course), cursor: 0, frames: [], splits: [], splitUntil: 0 });
+  trial.models.ghost.visible = false;
+  placeGate();
+  for (const v of vehicles.slice()) removeVehicle(v);
+  for (const ped of peds) scene.remove(ped.mesh);
+  peds.length = 0;
+  for (const item of pickups) item.mesh.visible = false;
+  for (const marker of markers) marker.group.visible = false;
+  routeMesh.visible = false;
+  resetHavoc();
+  nitro.tank = 1;
+  const [[x,z],[tx,tz]] = course.points;
+  const h = Math.atan2(tx-x,tz-z);
+  Object.assign(cam, { yaw: h, pitch: -0.2, dist: 7, shake: 0, lastMouse: -2000 });
+  tod = course.hour;
+  initAudio();
+  if (audio.ctx) audio.ctx.resume();
+  enterCar(addVehicle('sports',x,z,h,null,'#ff356f'));
+  player.car.mesh.add(trial.models.trim);
+  if (BATAM) {
+    bCam.on = false;
+    bSettle(x,z);
+    bLift();
+  }
+  state = 'play';
+  showScreen(null);
+  lockPointer();
+  goFullscreen();
+  recordFrame();
+  drawRace();
+}
+function exitRace(picker) {
+  trial.active = trial.finished = false;
+  trial.models.gate.visible = trial.models.ghost.visible = false;
+  for (const m of markers) m.group.visible = true;
+  document.body.classList.remove('racing');
+  $('results').classList.add('hidden');
+  state = 'title';
+  resetSession();
+  renderSettings();
+  showScreen('title');
+  if (picker) racePicker();
+}
+function finishRace(timeout) {
+  const {course, time, best, frames, splits} = trial;
+  const pb = !timeout && (!best || time < best.time);
+  let saved = true;
+  if (pb) {
+    const record = { time, splits, frames };
+    trial.records.set(course,record);
+    try {
+      localStorage.setItem(recordKey(course),JSON.stringify(record));
+    } catch (err) { saved = false; }
+  }
+  state = 'paused';
+  trial.running = false;
+  trial.finished = true;
+  trial.models.ghost.visible = trial.models.gate.visible = false;
+  for (const code in keys) keys[code] = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (audio.ctx) audio.ctx.suspend();
+  showScreen('title');
+  $('title').classList.add('hidden');
+  $('results').classList.remove('hidden');
+  $('finishName').textContent = course.name + '  /  ' + (timeout ? 'Time limit' : medal(course,time));
+  $('finishTime').textContent = timeout ? 'Try again' : raceTime(time);
+  $('finishStats').textContent = timeout ? 'Reach the finish within five minutes.' :
+    (pb ? 'Personal best' + (saved ? ' · Ghost saved' : ' · Ghost in memory only') : 'Best ' + raceTime(best.time)) +
+    (best ? '  /  ' + signedSplit(time-best.time) : '') + '  /  Gold ' + course.gold + 's';
+}
+function signedSplit(t) {
+  return (t > 0 ? '+' : '') + t.toFixed(2) + ' s';
+}
+function recordFrame() {
+  const v = player.car;
+  const height = BATAM ? v.y + bGroundAt(v.x,v.z) + 0.1 : v.y;
+  trial.frames.push([trial.time, ...[v.x, height, v.z, v.h].map(n => +n.toFixed(4))]);
+}
+function advanceGhost() {
+  const {best, time, models} = trial;
+  if (!best || time >= best.time) {
+    models.ghost.visible = false;
+    return;
+  }
+  while (best.frames[trial.cursor+1][0] < time) trial.cursor++;
+  const a = best.frames[trial.cursor];
+  const b = best.frames[trial.cursor+1];
+  const t = (time-a[0]) / (b[0]-a[0]);
+  const p = models.ghost.position;
+  p.set(lerp(a[1],b[1],t),lerp(a[2],b[2],t),lerp(a[3],b[3],t));
+  models.ghost.rotation.y = a[4] + wrapPi(b[4]-a[4]) * t;
+  models.ghost.visible = dist2(p.x,p.z,player.car.x,player.car.z) > 4;
+}
+function raceStep(dt) {
+  const v = player.car;
+  if (!trial.running && !(keys.KeyW || keys.ArrowUp || keys.KeyS || keys.ArrowDown || (touch.on && keys.ShiftLeft))) return;
+  trial.running = true;
+  trial.time += dt;
+  if (trial.time >= 300) return finishRace(true);
+  updateVehicle(v,dt);
+  if (!player.car) return startRace(trial.course);
+  updateHavoc(dt,dt);
+  trial.models.ground.material.color.set(nitro.on ? 0x33bbff : 0xff197e);
+  advanceGhost();
+  const [x,z] = trial.course.points[trial.next];
+  const radius = BATAM ? trial.course.width + 1.8 : 9.5;
+  const crossed = dist2(v.x,v.z,x,z) <= radius ** 2;
+  if (dt > 0 && (crossed || trial.time - trial.frames.at(-1)[0] >= 0.1)) recordFrame();
+  if (!crossed) return;
+  trial.splits.push(trial.time);
+  const delta = trial.best && trial.time - trial.best.splits[trial.next-1];
+  trial.splitUntil = trial.time + 2;
+  $('split').textContent = trial.best ? signedSplit(delta) : 'GATE ' + trial.next + '  ✓';
+  $('split').style.color = delta > 0 ? '#ff87b8' : '#64ffe6';
+  nitroGain(0.22);
+  tone(460 + 55 * trial.next,0.19,0.13,'sine',980);
+  trial.next++;
+  if (trial.next === trial.course.points.length) return finishRace(false);
+  placeGate();
+}
+function drawRace() {
+  const {course, time, next, running, best} = trial;
+  const v = player.car;
+  const [x,z] = course.points[next];
+  const distance = Math.round(Math.hypot(v.x-x,v.z-z));
+  const angle = wrapPi(Math.atan2(x-v.x,z-v.z) - cam.yaw);
+  $('bearing').style.transform = `rotate(${-angle}rad)`;
+  setText('raceClock',raceTime(time));
+  setText('raceSector',`${next}/${course.points.length-1}   ${trial.turn}  ·  ${distance} m`);
+  setText('raceSpeed',Math.round(Math.hypot(v.vx,v.vz)*3.6) + ' km/h');
+  $('charge').style.width = nitro.tank * 100 + '%';
+  $('split').hidden = time >= trial.splitUntil;
+  setText('raceTip',running ? (best ? 'PB ' + raceTime(best.time) : 'GOLD ' + course.gold + 's') :
+    (touch.on ? 'GAS to start' : 'W to start · B retry'));
+  $('raceStrip').classList.toggle('brake',trial.turn !== 'STRAIGHT' && trial.turn !== 'FINISH' && distance < 55);
+}
+$('btn-race').onclick = racePicker;
+$('btn-back').onclick = () => {
+  $('grid').classList.add('hidden');
+  showScreen('title');
+};
+$('btn-again').onclick = $('btn-retry').onclick = () => startRace(trial.course);
+$('btn-pick').onclick = () => exitRace(true);
+$('btn-home').onclick = () => exitRace(false);
+
 // =====================================================================
 // NEON COAST - part 4: population, camera, input, menus, main loop
 // =====================================================================
@@ -16071,9 +16535,7 @@ function updateCamera(dt) {
 // ---------- one simulation step ----------
 // `shown` is false for the steps of a frame that are not drawn (see frame()): they move the game on and
 // leave the panel, the map and the sound alone.
-function update(dt, realDt, shown) {
-  const [fx, fz] = focus();
-  updateSky(dt, fx, fz);
+function updateStreet(dt, realDt, shown) {
   if (state === 'play') {
     player.fireT = Math.max(0, player.fireT - dt);
     player.punchT = Math.max(0, player.punchT - dt);
@@ -16114,6 +16576,21 @@ function update(dt, realDt, shown) {
     deadT -= realDt;
     if (deadT <= 0) respawn();
   }
+}
+
+function update(dt, realDt, shown) {
+  const [fx, fz] = focus();
+  updateSky(dt, fx, fz);
+  if (trial.active) {
+    raceStep(realDt);
+    if (trial.finished) return;
+    if (BATAM) {
+      if (shown) bStream(player.car.x,player.car.z);
+      bLift();
+    }
+  } else {
+    updateStreet(dt, realDt, shown);
+  }
   updateParticles(dt);
   for (const line of tracers) {
     if (!line.visible) continue;
@@ -16131,7 +16608,8 @@ function update(dt, realDt, shown) {
     headlight.target.position.set(car.x + sx * 26, 0, car.z + cz * 26);
   }
   if (!shown) return;
-  if (state !== 'title') {
+  if (trial.active) drawRace();
+  else if (state !== 'title') {
     updateHud();
     if ((frameNo & 1) === 0) drawMap();
   }
@@ -16547,6 +17025,7 @@ $('btn-restart').onclick = () => {
   hint('Back at Sol Beach. Progress and cash are kept.', 5);
 };
 $('btn-quit').onclick = () => {
+  if (trial.active) return exitRace(false);
   state = 'title';
   renderSettings();
   showScreen('title');
@@ -16556,6 +17035,11 @@ $('btn-quit').onclick = () => {
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyF', 'KeyQ', 'KeyR', 'KeyH', 'KeyT', 'KeyE', 'KeyM', 'KeyJ', 'Tab']);
 // what one press of a key does; the touch buttons (part 3b) call this with the same codes
 function keyAction(code) {
+  if (trial.active) {
+    if (code === 'KeyB') return startRace(trial.course);
+    if (trial.finished) return;
+    if (!['KeyP', 'Escape', 'KeyR', 'KeyH'].includes(code)) return;
+  }
   if (state === 'paused' && (code === 'KeyP' || code === 'Escape')) {
     resume();
     return;
@@ -16668,7 +17152,7 @@ function frame(now) {
   const part = realDt / steps;
   const simStart = performance.now();
   for (let k = 1; k <= steps && state !== 'paused'; k++) {
-    update(state === 'dead' ? part * 0.4 : part * timeScale(part), part, k === steps);
+    (trial.active ? updateTrialFrame : update)(state === 'dead' ? part * 0.4 : part * timeScale(part), part, k === steps);
   }
   pace.steps = steps;
   pace.step = part;
@@ -16679,7 +17163,7 @@ requestAnimationFrame(frame);
 
 // small handle for automated checks
 window.NEON = {
-  player, vehicles, peds, pickups, markers, wanted, mission, save, cam, keys, PLACES, MISSIONS, scene, camera,
+  trial, circuits, player, vehicles, peds, pickups, markers, wanted, mission, save, cam, keys, PLACES, MISSIONS, scene, camera,
   get state() {
     return state;
   },
@@ -16717,6 +17201,7 @@ const B_RESUME_NEAR = 12;        // metres past the edge of the road within whic
 const bResume = { t: 0, used: 0 };
 
 function bResumeNote() {
+  if (trial.active) return;
   if ((state !== 'play' && state !== 'paused') || player.hp <= 0) return;
   const car = player.car;
   const x = car ? car.x : player.x;

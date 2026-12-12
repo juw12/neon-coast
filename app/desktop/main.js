@@ -146,6 +146,10 @@ async function until(win, code, what, limit) {
 async function runSelfTest(win, report) {
   const js = (code) => win.webContents.executeJavaScript(code, true);
   await win.loadURL(ORIGIN + '/batam/#batam');
+  if (option('race-test') !== null) {
+    report.page = await js(`({title: document.title, game: !!window.NEON, line: document.body.innerText.slice(0,90)})`);
+    if (!report.page.game) throw new Error('Game not loaded');
+  }
   await until(win, "!!(window.NEON && NEON.state === 'title' && NEON.batam && NEON.batam.phys)", 'the title screen', 240000);
   report.loadSeconds = (Date.now() - report.t0) / 1000;
   report.atStart = await js(`(async () => ({
@@ -157,6 +161,23 @@ async function runSelfTest(win, report) {
     map: NEON.batam ? 'batam' : 'city', bytes: document.documentElement.outerHTML.length,
   }))()`);
   report.chip = await chip(win);
+  if (option('race-test') !== null) {
+    await js("document.getElementById('btn-race').click()");
+    report.races = await js('NEON.circuits.map(c => c.name)');
+    await js("document.querySelector('#courses button').click()");
+    await sleep(2300);
+    const picture = await win.webContents.capturePage();
+    fs.writeFileSync(path.resolve(option('race-test')),picture.toPNG());
+    await js('NEON.keys.KeyW = true');
+    await until(win,'NEON.trial.next > 1', 'the first gate', 40000);
+    await js('NEON.pause()');
+    report.gate = await js('NEON.trial.next');
+    await js("document.getElementById('btn-retry').click()");
+    report.retry = await js('NEON.trial.time === 0 && NEON.trial.next === 1');
+    await js("NEON.pause(); document.getElementById('btn-quit').click()");
+    report.raceExit = await js("NEON.state === 'title' && !NEON.trial.active");
+    if (!report.retry || !report.raceExit || report.races.length !== 3) throw new Error('race check failed');
+  }
   await js("document.getElementById('btn-new').click()");
   await until(win, "NEON.state === 'play'", 'the game to start', 120000);
   await sleep(8000);
@@ -191,14 +212,34 @@ async function runMeasure(win, report) {
 }
 
 app.whenReady().then(async () => {
-  Menu.setApplicationMenu(null);
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { role: 'appMenu' }, { role: 'editMenu' },
+      { label: 'View', submenu: [{ role: 'togglefullscreen' }] }, { role: 'windowMenu' },
+    ]));
+  } else Menu.setApplicationMenu(null);
   protocol.handle('http', serve);
   const win = makeWindow();
+  if (option('race-test') !== null) {
+    win.webContents.on('console-message', e => console.log(e.message));
+    win.webContents.on('did-finish-load', () => console.log('Loaded', win.webContents.getURL()));
+  }
   if (!scripted) {
     app.on('second-instance', () => { if (win.isMinimized()) win.restore(); win.focus(); });
     app.on('window-all-closed', () => app.quit());
     win.maximize();
-    win.loadURL(ORIGIN + '/batam/#batam');
+    await win.loadURL(ORIGIN + '/batam/#batam');
+    if (option('afterglow') !== null) {
+      await win.webContents.executeJavaScript(`
+        document.getElementById('btn-race').click();
+        document.querySelector('#courses button').click();
+      `);
+      if (option('preview') !== null) {
+        await sleep(2700);
+        const view = await win.webContents.capturePage();
+        fs.writeFileSync(path.resolve(option('preview')),view.toPNG());
+      }
+    }
     return;
   }
   const out = path.resolve(selfTest !== null ? selfTest || 'self-test.json' : measure || 'measure.json');

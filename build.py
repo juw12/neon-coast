@@ -15,7 +15,7 @@ THREE_FILE = ROOT / "vendor" / "three.min.js"
 # 01b is the higher level of detail (materials, shaped cars, film grade); the city needs ?look=1 for it.
 # 05 and 06 come after the game has started: 05 puts you back where you stopped on Batam, 06 is the optional account
 PARTS = ["00-batam-data.js", "01-world.js", "01b-look.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js",
-         "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "03h-batam-physics.js", "03i-batam-jobs.js", "03j-batam-police.js", "04-main.js",
+         "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "03h-batam-physics.js", "03i-batam-jobs.js", "03j-batam-police.js", "03d-afterglow.js", "04-main.js",
          "05-batam-resume.js", "06-account.js"]
 # what only the bigger build carries, put in front of the game
 HD_PARTS = ["00-batam-aerial.js", "01-batam-houses.js"]

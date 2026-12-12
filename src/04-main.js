@@ -206,9 +206,7 @@ function updateCamera(dt) {
 // ---------- one simulation step ----------
 // `shown` is false for the steps of a frame that are not drawn (see frame()): they move the game on and
 // leave the panel, the map and the sound alone.
-function update(dt, realDt, shown) {
-  const [fx, fz] = focus();
-  updateSky(dt, fx, fz);
+function updateStreet(dt, realDt, shown) {
   if (state === 'play') {
     player.fireT = Math.max(0, player.fireT - dt);
     player.punchT = Math.max(0, player.punchT - dt);
@@ -249,6 +247,21 @@ function update(dt, realDt, shown) {
     deadT -= realDt;
     if (deadT <= 0) respawn();
   }
+}
+
+function update(dt, realDt, shown) {
+  const [fx, fz] = focus();
+  updateSky(dt, fx, fz);
+  if (trial.active) {
+    raceStep(realDt);
+    if (trial.finished) return;
+    if (BATAM) {
+      if (shown) bStream(player.car.x,player.car.z);
+      bLift();
+    }
+  } else {
+    updateStreet(dt, realDt, shown);
+  }
   updateParticles(dt);
   for (const line of tracers) {
     if (!line.visible) continue;
@@ -266,7 +279,8 @@ function update(dt, realDt, shown) {
     headlight.target.position.set(car.x + sx * 26, 0, car.z + cz * 26);
   }
   if (!shown) return;
-  if (state !== 'title') {
+  if (trial.active) drawRace();
+  else if (state !== 'title') {
     updateHud();
     if ((frameNo & 1) === 0) drawMap();
   }
@@ -682,6 +696,7 @@ $('btn-restart').onclick = () => {
   hint('Back at Sol Beach. Progress and cash are kept.', 5);
 };
 $('btn-quit').onclick = () => {
+  if (trial.active) return exitRace(false);
   state = 'title';
   renderSettings();
   showScreen('title');
@@ -691,6 +706,11 @@ $('btn-quit').onclick = () => {
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyF', 'KeyQ', 'KeyR', 'KeyH', 'KeyT', 'KeyE', 'KeyM', 'KeyJ', 'Tab']);
 // what one press of a key does; the touch buttons (part 3b) call this with the same codes
 function keyAction(code) {
+  if (trial.active) {
+    if (code === 'KeyB') return startRace(trial.course);
+    if (trial.finished) return;
+    if (!['KeyP', 'Escape', 'KeyR', 'KeyH'].includes(code)) return;
+  }
   if (state === 'paused' && (code === 'KeyP' || code === 'Escape')) {
     resume();
     return;
@@ -803,7 +823,7 @@ function frame(now) {
   const part = realDt / steps;
   const simStart = performance.now();
   for (let k = 1; k <= steps && state !== 'paused'; k++) {
-    update(state === 'dead' ? part * 0.4 : part * timeScale(part), part, k === steps);
+    (trial.active ? updateTrialFrame : update)(state === 'dead' ? part * 0.4 : part * timeScale(part), part, k === steps);
   }
   pace.steps = steps;
   pace.step = part;
@@ -814,7 +834,7 @@ requestAnimationFrame(frame);
 
 // small handle for automated checks
 window.NEON = {
-  player, vehicles, peds, pickups, markers, wanted, mission, save, cam, keys, PLACES, MISSIONS, scene, camera,
+  trial, circuits, player, vehicles, peds, pickups, markers, wanted, mission, save, cam, keys, PLACES, MISSIONS, scene, camera,
   get state() {
     return state;
   },

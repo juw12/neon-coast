@@ -439,6 +439,10 @@ function bUpdateVehicle(v, dt) {
   }
   B_PHYS.wall = true;
   if (p.wet > 3.2) {
+    if (trial.active) {
+      player.car = null; // raceStep restarts instead of writing a free-roam respawn
+      return;
+    }
     bSunk(v);
     return;
   }

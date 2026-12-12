@@ -10,6 +10,7 @@ const B_RESUME_NEAR = 12;        // metres past the edge of the road within whic
 const bResume = { t: 0, used: 0 };
 
 function bResumeNote() {
+  if (trial.active) return;
   if ((state !== 'play' && state !== 'paused') || player.hp <= 0) return;
   const car = player.car;
   const x = car ? car.x : player.x;
