@@ -129,7 +129,10 @@ def one_start(out, number, play):
         page.until("!!(window.NEON && NEON.state === 'title' && NEON.batam && NEON.batam.phys)", "the title screen", 420)
         seen["loadSeconds"] = round(time.time() - t0, 1)
         seen["atStart"] = page.js("""(() => {
-            const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+            // the game's own drawing context: a second one, on a canvas of its own (300 x 150), is the likely reason the emulator
+            // then drew the game into a corner of that size only
+            const own = document.querySelector('canvas');
+            const gl = own.getContext('webgl2') || own.getContext('webgl');
             const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
             return { address: location.href, agent: navigator.userAgent, secure: isSecureContext, cryptoForSignIn: !!(window.crypto && crypto.subtle),
               stored: Object.keys(localStorage).sort(), installNoteHidden: document.getElementById('installnote').classList.contains('hidden'),
@@ -155,10 +158,15 @@ def one_start(out, number, play):
             seen["picture"] = page.js(PICTURE)
             if seen["picture"].get("lit", 0) < 0.1:
                 # a dark picture: is it the glow's drawing (a 4-sample target and three passes) or the game? Ask again without it
-                page.js("[...document.querySelectorAll('.settings button')].find((b) => b.textContent.trim() === 'Fast').click()")
-                time.sleep(6)
-                seen["pictureWithoutGlow"] = page.js(PICTURE)
-                (out / "android-play-fast.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+                try:
+                    page.js("[...document.querySelectorAll('.settings button')].find((b) => b.textContent.trim() === 'Fast').click()")
+                    time.sleep(6)
+                    seen["pictureWithoutGlow"] = page.js(PICTURE)
+                except (RuntimeError, OSError, websocket.WebSocketException) as error:
+                    seen["pictureWithoutGlow"] = {"fault": str(error)[:200]}
+                    raise
+                finally:
+                    (out / "android-play-fast.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
             seen["storedWhilePlaying"] = page.js("Object.keys(localStorage).sort()")
             # as a player leaving the app: another screen comes in front and the page is told it is hidden
             # (not the home screen: the emulator's launcher stopped answering under the load of the first try)

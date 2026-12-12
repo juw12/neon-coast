@@ -118,7 +118,8 @@ async function asPhone(win) {
 async function chip(win) {
   const info = await app.getGPUInfo('basic').catch(() => null);
   const drawnBy = await win.webContents.executeJavaScript(`(() => {
-    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    const own = document.querySelector('canvas');            // the game's own context: a second one disturbed the Android emulator's drawing
+    const gl = own && (own.getContext('webgl2') || own.getContext('webgl'));
     if (!gl) return null;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
