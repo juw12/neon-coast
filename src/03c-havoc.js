@@ -640,6 +640,7 @@ function landCar(v, speed) {
 }
 
 function stuntJump(id, metres) {
+  if (trial.active) return;
   const far = Math.round(metres);
   save.jumpBest = Math.max(save.jumpBest || 0, far);
   styleTrick('STUNT JUMP  ' + far + ' m', 40 + Math.round((metres * 4) / 5) * 5);
@@ -714,7 +715,7 @@ function updateHavoc(dt, realDt) {
     }
   }
   // said once, the first time a ramp is close and the hint line is free
-  if (car && state === 'play' && !(save.havocTold & 2) && !intro.on && lineFree()) {
+  if (!trial.active && car && state === 'play' && !(save.havocTold & 2) && !intro.on && lineFree()) {
     for (const r of ramps) {
       if (dist2(r.x, r.z, car.x, car.z) > 45 * 45) continue;
       save.havocTold |= 2;

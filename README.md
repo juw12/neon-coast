@@ -23,6 +23,21 @@ and Shift the nitro.
 Follow the arrows on the road to the yellow J marker for the first of six jobs. Press M for the whole map
 and P to pause. Progress is stored in your browser, so use the same browser and file location to resume.
 
+## Version 2.3 · Afterglow
+
+Choose **Afterglow · Race your ghost** on the title screen. Sol Express is a 672 m sunset sprint,
+Midnight Loop is a 1,008 m circuit, and Violet Switch is a 1,512 m technical run. All three start
+in a stock Vanta GT on closed roads. Gas starts the clock. Follow the light strips, brake before
+the pink turns and cross the yellow finish. Each checkpoint restores a little nitro. Press B to
+retry or choose Retry race in Pause. A run ends after five minutes.
+
+Your best run for each course is saved in this browser separately from story progress. The cyan car
+replays that drive without collisions; a negative split means you are ahead. It fades out when the
+cars overlap. If storage is unavailable, records only last until you close or reload the game.
+
+`python test/afterglow.py` drives the three courses at fixed simulation steps in offline Chrome,
+then checks ghost persistence, retries, and returning to a saved story.
+
 ## Version 2.2 · Second Car
 
 A way to live through leaving a burning car. In 2.1 the car says when it burns and lets you out, but a

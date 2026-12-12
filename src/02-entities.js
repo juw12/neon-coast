@@ -686,7 +686,7 @@ function impact(v, speed, police) {
       wanted.took.ram += amount;      // read by the checks: what the police took by ramming
     }
   }
-  damageVehicle(v, amount);
+  if (!trial.active) damageVehicle(v, amount);
   const [px, pz] = focus();
   const d = Math.hypot(v.x - px, v.z - pz);
   if (d < 60) sfx.crash(clamp((speed / 30) * (1 - d / 60), 0.03, 0.6));
@@ -754,7 +754,7 @@ function updateVehicle(v, dt) {
   let vl = v.vx * rx + v.vz * rz;
 
   const power = v.hp < 30 ? 0.6 : 1;
-  const tuned = v === player.car && save.tune > 0;
+  const tuned = !trial.active && v === player.car && save.tune > 0;
   const accel = t.acc * (tuned ? 1 + 0.14 * save.tune : 1) * (boost ? NITRO.acc : 1);
   const topSpeed = t.max * (tuned ? 1 + 0.07 * save.tune : 1) * (boost ? NITRO.top : 1);
   if (v.air) {
