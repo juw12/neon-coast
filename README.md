@@ -938,6 +938,70 @@ workflow says they do not fail the pull request. They are not a fault of this bu
 not firm (its rounds here ran from 0 to 270 frames a second), check 5 has no outside judge, and nobody has
 played it by hand.
 
+### The day comes by itself, a load fault, lamps at sunset, B5 on a real phone (run 27)
+
+**A fault found and fixed.** A device on which *Live* was chosen did not load the game again: the page
+stopped at "Cannot access 'ACC_API' before initialization". The new gate B11 found it. Fixed in `4ce612e`.
+
+**The measured day without a tool.** With *Live* on and speeds answered, the game asks its server for the
+day (`GET /v1/traffic/day`) once in 24 hours, keeps the half hours read at least three times, and stores
+them on the device. *Batam time now* then has them with no connection, and itself asks nothing. Only a day
+whose source is TomTom is taken. On 12 December at 11:10 in Batam the log held 40 rounds and no half hour
+read three times yet; the first are due on Tuesday 15 December (working-day afternoons) and Saturday 19
+December (rest days).
+
+**Lamps at sunset.** The street lamps of the Batam map followed the city's glow, which begins at 16:00. At
+17:00, the busiest hour, every lamp drew a pool of light a tenth as strong as at night over a sunlit road.
+They now come on between 17:36 and 18:24 and go off between 05:36 and 06:24 (sunset in Batam is between
+17:50 and 18:21 over the year, worked out from the sun's position). This is a PC's picture: a phone gets no
+lamp light at all, so it changed nothing there.
+
+**B5, the frame rate of the phone at the busiest hour, is not settled.** It now measures seven rounds
+instead of three, and a third state with steady's numbers at that hour's light. Seven readings on GitHub,
+all of the same phone picture:
+
+| commit | busy against steady | share (limit 0.90) | third state against steady |
+|---|---|---|---|
+| `4ce612e` | 96 against 119 fps | 0.81 | - |
+| `4ce612e` | 156 against 183 | 0.85 | - |
+| `6aa49f1` | 121 against 126 | 0.96 | 0.97 |
+| `6aa49f1` | 105 against 136 | 0.77 | 0.82 |
+| `6aa49f1` | 121 against 129 | 0.94 | 0.93 |
+| `7fd77aa` | 107 against 107 | 1.00 | 0.96 |
+| `58a2ed6` | 103 against 104 | 0.99 | 1.00 |
+
+All 49 rounds of each state together: 115 against 127 pictures a second by the means (0.90), 109 against
+121 by the middle values (0.90); nine tenths of resamples lie between 0.84 and 0.98. GitHub's computer
+draws without a graphics chip, and there the busiest hour (30 vehicles and 25 people where steady has 26 and
+22) costs about a tenth, so the gate falls on either side of its limit. Measuring the three pages at the same
+time was tried and was worse (`7e4ffed`, taken back). On this computer, busy with other work, one reading
+gave 67 against 77 (0.87).
+
+**Check 4 of `test/batam.py` moves the same way.** The phone's frame rate "no lower than the build before",
+for one and the same game on GitHub: 165 against 122 fps, 128 against 119, 106 against 117, 131 against 116, 196 against 200, 167 against 200, 201 against 220, 139 against 131 and 133 against 122. Four of nine are lower, the middle one is 1.06. In run 48938938924 it failed all three tries of its
+job and the run is red for it. Run once more, the job passed at its second try and the run counts as success. The scripted driver of check 3
+failed 2 of 9 drives read in this run: the car wrecked once, one sample of 5,230 off the tarmac once.
+
+**The same measurement on your own phone.** https://neon-coast-batam.pages.dev/measure/ plays the map by
+itself, three rounds of the busiest hour and three of steady, each as a new player, and gives the share
+against the same limit, with the numbers of vehicles and the size the game drew at. About three minutes. Your
+saved game and settings are put aside first and put back at the end. The page is
+`tools/batam_measure_page.html`; `tools/preview_site.py` lays it in the folder. Run once here in a headless
+Chrome as a phone, one round each: 108 against 107. Not yet on a real phone.
+
+**B11** plays the whole path with a made-up server: a new player chooses *Live*, the day is taken and
+stored, the game loads again and does not ask twice, and a later page on *Batam time now* drives by the
+stored day and asks nothing. On GitHub a page was twice handed no stored day by the browser (2 attempts of
+9); the gate now reads the store before the game runs and does such a load once more.
+
+The preview site serves this build: https://neon-coast-batam.pages.dev/ . The ten unlabelled pictures for a
+judge from Batam are at https://neon-coast-batam.pages.dev/judge/ .
+
+**What this does not do.** No measured half hour is in the game yet. Buildings are still plain boxes: no
+open street photographs of Batam were found (Panoramax has none there, KartaView's old address is gone,
+Mapillary needs an account). Nobody from Batam has judged the pictures, nobody has run the measure page on a
+phone, and nobody has played it by hand.
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a

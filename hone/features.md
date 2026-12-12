@@ -405,3 +405,9 @@
   traffic near a measured road drives at that half hour's mean share of its speed (the number of vehicles
   stays the assumed table). The block is empty today: the log is four rounds old. Gate B10 of
   `test/batam_busy.py`. The closed-road rule that nothing could set off is out.
+- Batam map, the day by itself (run 27, same branch, not released): a device with *Live* stored loads again
+  (it stopped at a page error; gate B11 found it); with *Live* on the game fetches the server's measured day
+  once in 24 hours and keeps it on the device, so *Batam time now* has it offline; on a PC the street lamps
+  come on at sunset instead of 16:00. B5 (phone frame rate at the busiest hour) is not settled: seven readings
+  on GitHub from 0.77 to 1.00 of steady, 0.90 over all rounds, limit 0.90. A page on the preview address
+  (`measure/`, from `tools/batam_measure_page.html`) takes the same measurement on a real phone.
