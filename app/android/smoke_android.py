@@ -137,9 +137,10 @@ def one_start(out, number, play):
             return { address: location.href, agent: navigator.userAgent, secure: isSecureContext, cryptoForSignIn: !!(window.crypto && crypto.subtle),
               stored: Object.keys(localStorage).sort(), installNoteHidden: document.getElementById('installnote').classList.contains('hidden'),
               buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent).map((b) => b.id || b.textContent.trim()).slice(0, 30),
-              map: NEON.batam ? 'batam' : 'city', drawnBy: gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null,
+              map: NEON.batam ? 'batam' : 'city', says: (document.querySelector('#title .tag') || {}).textContent || '', drawnBy: gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null,
               window: [innerWidth, innerHeight, devicePixelRatio], finger: matchMedia('(pointer: coarse)').matches };
         })()""")
+        time.sleep(8)          # the emulator paints a picture or two a second: let the screen catch up with the page
         (out / f"android-title-{number}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
         if play:
             page.js("document.getElementById('btn-new').click()")
@@ -219,6 +220,9 @@ def main():
             faults.append("signing in cannot work here")
         if at["map"] != "batam":
             faults.append("the app did not open on the Batam map")
+    for seen in (first, second):
+        if seen.get("atStart") and "Batam" not in seen["atStart"].get("says", ""):
+            faults.append(f"start {seen['start']}: the title screen does not speak of Batam: {seen['atStart'].get('says', '')[:80]!r}")
         if at["stored"]:
             faults.append("the first start was not a new player")
     play = first.get("play") or {}
