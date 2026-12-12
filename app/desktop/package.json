@@ -10,7 +10,7 @@
     "start": "electron ."
   },
   "devDependencies": {
-    "electron": "latest",
+    "electron": "45.7.0",
     "@electron/packager": "latest"
   }
 }

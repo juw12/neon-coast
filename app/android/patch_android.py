@@ -5,6 +5,7 @@
   - the game's icon replaces the generated launcher icon at every density,
   - the first picture while the app starts is the game's dark blue, not the framework's logo,
   - the version is the one of package.json, the version code the number given (a newer build installs over an older),
+  - the game is shown lying down (either way round), as it is laid out and tested for a phone,
   - a release build is not stopped by the framework's own lint findings.
 Each step says what it changed and stops the build if the generated project no longer looks as expected.
 """
@@ -56,6 +57,9 @@ def main():
     (MAIN / "res" / "values" / "neon_coast.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="neon_coast_night">#080a18</color>\n</resources>\n', encoding="utf-8")
     swap(MAIN / "res" / "values" / "styles.xml", r"@drawable/splash", "@color/neon_coast_night", "the first picture is the game's dark blue")
+
+    swap(MAIN / "AndroidManifest.xml", r'android:name="[\w.]*MainActivity"',
+         'android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"', "the game lies down, either way round")
 
     gradle = PROJECT / "build.gradle"
     swap(gradle, r"versionCode \d+", f"versionCode {code}", f"version code {code}")

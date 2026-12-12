@@ -4,7 +4,7 @@
 The debug build is installed and started twice. The first start must reach the Batam map from the app's own files
 (no network is needed for that), start a game and draw it; the second must find what the first one saved. The
 script reads the page as the desktop app's self-test does (address, user agent, whether signing in can work,
-pictures a second) and writes android-smoke.json and two screenshots. If a release build is given it is then
+pictures a second, and how much of the game's own picture is lit) and writes android-smoke.json and screenshots. If a release build is given it is then
 installed in the debug build's place and must come to the front as well (a release build has no debugging
 door, so that start is judged by the system's word and a screenshot).
 An emulator on a GitHub computer draws without a graphics chip: the rate it reports says the game runs, not how fast
@@ -22,6 +22,33 @@ import websocket          # pip install websocket-client
 
 PACKAGE = "io.github.juw12.neoncoast.batam"
 PORT = 9222
+
+# How much of the game's own picture is lit, read in the page right after the game drew a frame (the screen's
+# picture can have the system's windows over it). 48 x 48 samples; "lit" is the share brighter than a night sky.
+PICTURE = """new Promise((done) => {
+    const canvas = document.querySelector('canvas');
+    const small = document.createElement('canvas'); small.width = small.height = 48;
+    const g = small.getContext('2d', { willReadFrequently: true });
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    let tries = 0;
+    const read = () => {
+      g.drawImage(canvas, 0, 0, 48, 48);
+      const data = g.getImageData(0, 0, 48, 48).data;
+      let sum = 0, lit = 0, corner = 0, cornerCount = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const light = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        sum += light; if (light > 28) lit++;
+      }
+      const share = lit / (data.length / 4);
+      if (share < 0.02 && ++tries < 4) return requestAnimationFrame(read);
+      done({ mean: Math.round(sum / (data.length / 4)), lit: Math.round(share * 1000) / 1000,
+        webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+        maxSamples: gl && gl.MAX_SAMPLES ? gl.getParameter(gl.MAX_SAMPLES) : null, glError: gl ? gl.getError() : null,
+        glow: NEON.gfx.glow, ratio: NEON.gfx.ratio });
+    };
+    requestAnimationFrame(read);
+    setTimeout(() => done({ fault: 'no frame in 40 s' }), 40000);
+})"""
 
 
 def adb(*args, binary=False, timeout=180):
@@ -125,6 +152,13 @@ def one_start(out, number, play):
                 setTimeout(say, 30000);
             })""")
             (out / "android-play.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            seen["picture"] = page.js(PICTURE)
+            if seen["picture"].get("lit", 0) < 0.1:
+                # a dark picture: is it the glow's drawing (a 4-sample target and three passes) or the game? Ask again without it
+                page.js("[...document.querySelectorAll('.settings button')].find((b) => b.textContent.trim() === 'Fast').click()")
+                time.sleep(6)
+                seen["pictureWithoutGlow"] = page.js(PICTURE)
+                (out / "android-play-fast.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
             seen["storedWhilePlaying"] = page.js("Object.keys(localStorage).sort()")
             # as a player leaving the app: another screen comes in front and the page is told it is hidden
             # (not the home screen: the emulator's launcher stopped answering under the load of the first try)
@@ -182,6 +216,9 @@ def main():
     play = first.get("play") or {}
     if not (play.get("state") == "play" and play.get("rate", 0) >= 1 and play.get("vehicles", 0) > 0):
         faults.append(f"no game was drawn: {play}")
+    picture = first.get("picture") or {}
+    if picture.get("lit", 0) < 0.1:
+        faults.append(f"the game's picture is dark: {picture}, without the glow: {first.get('pictureWithoutGlow')}")
     kept = sorted(set((first.get("atEnd") or {}).get("stored", [])) & set((second.get("atStart") or {}).get("stored", [])))
     report["kept"] = kept
     if not kept:
