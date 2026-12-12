@@ -411,3 +411,10 @@
   come on at sunset instead of 16:00. B5 (phone frame rate at the busiest hour) is not settled: seven readings
   on GitHub from 0.77 to 1.00 of steady, 0.90 over all rounds, limit 0.90. A page on the preview address
   (`measure/`, from `tools/batam_measure_page.html`) takes the same measurement on a real phone.
+- Batam map, as an app (run 28, same branch, not released): `app/desktop/` (Electron, Windows) and
+  `app/android/` (Capacitor) wrap the one HTML file; `.github/workflows/apps.yml` builds both for every commit,
+  starts the Windows app twice and plays the signed APK's debug twin on an emulator
+  (`app/android/smoke_android.py`): a game starts, its picture is lit, the second start finds the save. The
+  game knows it is inside the app (no install note, no service worker). The APK (4,824,449 bytes) is at
+  https://neon-coast-batam.pages.dev/app/ . The sync server lets the Android app's address in. Not on a real
+  phone yet; no iPhone app; nothing signed for Windows.

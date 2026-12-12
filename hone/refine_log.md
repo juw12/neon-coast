@@ -2562,6 +2562,66 @@ Next step, on a phone: open https://neon-coast-batam.pages.dev/measure/ , press 
 
 ---
 
+# Run 28 (2026-12-12, "then make this an app, not offline html, continue 100% GTA, think solution don't rely on me always")
+
+The same artifact and branch (`agent/batam-map`, draft pull request 23).
+
+Assumed: the rule "one offline HTML file" is lifted for the app only. The HTML file stays the game and the one source; an app is a window around it. "An app" means something he installs: a Windows program and an Android APK. Left items are to be closed without him where a computer can close them.
+
+## Run queue
+
+- [x] The game knows it is inside the app: no line about adding the page to the home screen, no service worker. `1b09321`
+- [x] A Windows app: `app/desktop/` (Electron 45.7.0), `tools/desktop_app.py`. `18e4d7a`, `af30ab8`, `86758f3`
+- [x] An Android app: `app/android/` (Capacitor 7), signed with a key of the repository. `c7b435c`
+- [x] GitHub builds and tries both for every commit: `.github/workflows/apps.yml`. Green since run 48947153539; last run 48951284573 on `e7abedb`.
+- [x] The sync server lets the Android app's address (`https://localhost`) in. Deployed; a preflight from that address is answered with it.
+- [x] The APK can be fetched by a phone: https://neon-coast-batam.pages.dev/app/ (the same bytes as GitHub built). The preview site serves this commit's build.
+- [x] B5 read on a graphics chip, through the app (`--measure --phone`).
+- [ ] The APK on a real phone. Left: nobody has installed it. The emulator has no graphics chip and no finger.
+- [ ] B5 on a phone. Left: the graphics chip here gives 0.90, at the limit; a phone has to say.
+- [ ] An iPhone app. Left: it needs a Mac and an Apple developer account. The web page added to the home screen is the app there.
+- [ ] The Windows file signed. Left: it needs a bought certificate; Windows warns before the first start.
+- [ ] The measured day in the game. Left as in run 27: the first half hours with three readings come on Tue 15, Wed 16 and Sat 19 December.
+- [ ] Real building fronts. Left as in run 27: no open street photographs of Batam were found.
+- [ ] A person from Batam as judge of the ten pictures; the game played by hand.
+
+## What was measured
+
+| What | Where | Result |
+| --- | --- | --- |
+| Windows app, packed | GitHub, run 48951284573 | 73 files, 380,818,289 bytes (165,316,176 as a zip); the game inside 5,832,371 bytes |
+| Windows app, started twice | GitHub (no graphics chip) | the map after 8.0 and 6.6 s; 9 and 8 pictures a second; the second start found `neon-coast-batam-v1` and `neon-coast-sync-v1` |
+| Windows app, started twice | here, Intel Arc 140V | the map after 6.6 and 4.6 s; 97 and 92 pictures a second at 1280 x 720 with shadows and glow; the save found again. Put together here from the same Electron and the same files, because the 165 MB from GitHub did not come through this network in 25 minutes |
+| APK | GitHub | 4,824,449 bytes, Android 6 and newer (minSdk 23), lying down, version code 5 |
+| APK on an emulator, Android 14 | GitHub (SwiftShader) | the map after 27.1 and 27.6 s from the app's own files; a game with 29 vehicles at 1.2 pictures a second; 97.5 % of the game's own picture lit; the second start said "Continue"; the signed file installed and came to the front |
+| B5 through the app as the tests' phone, 1688 x 780 drawn | here, Arc 140V, five rounds each | busiest hour 86, 84, 82, 78, 68; steady 95, 87, 91, 107, 78; middle values 82 against 91: 0.90, a hair under the limit. Two earlier tries with the computer in use: 1.00 and 0.90, with rounds of 1 and 2 pictures a second while the window was covered (fixed: a covered window keeps drawing during a measurement) |
+| Every test suite | GitHub, run 48951284506 on `e7abedb` | green. 28 jobs; the only red ones are the five that are allowed to be: gates, chase, smoke and touch on v2.1.0, and havoc on a slow computer |
+
+## What went wrong on the way
+
+- `--phone` waited for ever: the phone's screen was asked for before the window had a page. `af30ab8`
+- The emulator's second start never came (420 s): the home key left the emulator's launcher not answering. The test leaves through the settings screen now. `86758f3`
+- The emulator showed a dark game with a lit corner of 300 x 150 dots, in two runs. The test was made to read the game's own picture: 2.5 % lit. The cause was the test: it opened a second drawing context on a canvas of its own to read the chip's name, and the emulator then drew the game at that size. Asking the game's own context: 98.6 % and 97.5 % lit. `b98f66a`, `a336fd9`
+- A screenshot of the second start showed the city's first words. The page said Batam; the emulator paints a picture or two a second. The test now waits and holds each start to the words. `e7abedb`
+
+## Limits
+
+- No real phone has run the APK. Every Android number is an emulator's.
+- 0.90 on a laptop's graphics chip is not a phone's reading, and it sits on the limit.
+- The emulator reports a mouse, so its screens show the key hints; a phone shows the touch controls (the browser suites test those, not the app).
+- The Windows folder tried here was put together by hand from the same parts; the one GitHub packed has the game's icon on the file and was tried only on GitHub.
+- The APK's key exists once outside GitHub, on the builder's computer. If both copies are lost, an update cannot install over the app.
+- 100 % of GTA 6 is not reached by putting the game in an app. Still about 5 to 6 % by the builder's own count. No judge was asked. Not 10 of 10.
+
+## Handoff (run 28)
+
+Done: both apps, built and tried by GitHub on every commit; the APK on the preview site; the sync server deployed; B5 on a graphics chip.
+In progress: nothing.
+Left: the open boxes of the run queue above.
+Next step, on an Android phone: open https://neon-coast-batam.pages.dev/app/ , install, play, and say what the screen does.
+
+---
+
 # Run 16 of the look (2026-12-09, branch `agent/batam-look`): "continue now la sia make it 10/10 n why cannot like the one i said in mac, mengko ya"
 
 One artifact: the picture of the Batam map. New branch `agent/batam-look`, stacked on `agent/batam-map` at

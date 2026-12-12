@@ -1002,6 +1002,45 @@ open street photographs of Batam were found (Panoramax has none there, KartaView
 Mapillary needs an account). Nobody from Batam has judged the pictures, nobody has run the measure page on a
 phone, and nobody has played it by hand.
 
+### The Batam map as an app (Windows and Android)
+
+The game is still one HTML file. The apps are a window around that same file, so it can be installed, opens
+on the Batam map with nothing of a browser around it, and keeps its saved game between starts. Signing in
+works as in the browser. Both are built and tried by GitHub for every commit of the pull request
+(`.github/workflows/apps.yml`); neither is released.
+
+| | Windows | Android |
+| --- | --- | --- |
+| Source | `app/desktop/` (Electron 45.7.0) | `app/android/` (Capacitor 7) |
+| What you get | a folder with `NeonCoastBatam.exe`: 73 files, 380,818,289 bytes (165 MB as a zip) | `NeonCoastBatam.apk`, 4,824,449 bytes, Android 6 or newer |
+| The game inside | the bigger build, 5,832,371 bytes | the bigger build |
+| Where | artifact `NeonCoastBatam-windows-x64` of the run | artifact `NeonCoastBatam-android`, and https://neon-coast-batam.pages.dev/app/ |
+| Tried by GitHub | started twice: the map after 8.0 and 6.6 s, the second start found the save | on an emulator (Android 14): the map after 27.1 and 27.6 s, a game started, 97.5 % of its picture lit, the second start offered to carry on, the signed file installed and came to the front |
+
+Those are the numbers of run 48951284573. GitHub's computers have no graphics chip: 8 pictures a second in
+the Windows app and 1.2 on the emulator say that the game runs, not how fast. On a PC with an Intel Arc 140V
+the same app starts in 4.6 to 6.6 s and plays at 92 to 97 pictures a second at 1280 x 720 with shadows and
+glow.
+
+- **Windows.** The window answers the game's files itself under `http://127.0.0.1:8765`; no port is opened.
+  F11 or Alt+Enter for the whole screen. `NeonCoastBatam.exe --self-test=out.json` starts a game by itself and
+  writes what it saw; `--measure=out.json [--phone]` runs gate B5 on the computer's own graphics chip.
+  `python tools/desktop_app.py` builds and tries it (needs Node.js).
+- **Android.** The game lies down, either way round, fills the screen under the camera hole and keeps the
+  screen on. `app/android/smoke_android.py` plays it on an emulator through the web view's debugging door.
+  The file is signed with a key of this repository (two secrets): an update installs over the app only if it
+  is signed with the same key.
+- **B5 on a graphics chip.** The Windows app as the tests' phone (844 x 390 at 2, the frame cap off) on the
+  Arc 140V, five rounds each: the busiest hour 86, 84, 82, 78, 68 against steady 95, 87, 91, 107, 78 pictures a
+  second; the middle values 82 against 91, a share of 0.90, a hair under the limit of 0.90. So the busiest hour
+  costs about a tenth on a graphics chip too, as on GitHub. Both are above the 60 a phone's screen shows. It is
+  a laptop's chip, not a phone's.
+
+**What this does not do.** The APK has not been on a real phone: the emulator has no graphics chip and no
+finger. There is no iPhone app (it needs a Mac and an Apple developer account); on an iPhone the web page
+added to the home screen is the app. The Windows file is not signed, so Windows warns before the first
+start. Neither is in a store.
+
 ### How the car drives on the Batam map
 
 On this map the vehicle you drive moves by a model in real units (`src/03h-batam-physics.js`, 240 steps a
