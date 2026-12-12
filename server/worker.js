@@ -21,7 +21,8 @@ const ALLOWED_ORIGINS = new Set([
   "https://juw12.github.io",
   "https://neon-coast-batam.pages.dev",
   "http://localhost:8765",
-  "http://127.0.0.1:8765",
+  "http://127.0.0.1:8765",        // tests on this computer, and the desktop app (app/desktop answers its own files under this address)
+  "https://localhost",            // the Android app (app/android): its web view serves the app's own files under this address
   "null",
 ]);
 const ALLOWED_PATTERN = /^https:\/\/[a-z0-9-]+\.neon-coast-batam\.pages\.dev$/;

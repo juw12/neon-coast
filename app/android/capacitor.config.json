@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.juw12.neoncoast.batam",
+  "appName": "Neon Coast Batam",
+  "webDir": "www",
+  "appendUserAgent": "NeonCoastApp/0.28.0",
+  "backgroundColor": "#080a18"
+}
