@@ -19,7 +19,8 @@ B3  it shows on the road: vehicles with a driver within 270 m of a player who st
     least BATAM_BUSY_MORE (default 1.15) times the steady number, 03:00 at most BATAM_BUSY_FEW (default 0.3)
     times, and none goes over the number the table allows by more than 2 (the streets filled at the start)
 B4  with nothing set, the hour of the game is the hour in Batam now, within a minute of this computer's clock
-B5  frame rate on the emulated phone at the busiest hour of the table against steady, in turn, frame cap off:
+B5  frame rate on the emulated phone at the busiest hour of the table against steady, frame cap off, the pages
+    of a round drawing at the same time (since run 27; in turn before, which GitHub's computer could not hold still for):
     median of BATAM_BUSY_ROUNDS (default 7, it was 3 until run 27) rounds, no lower than BATAM_BUSY_FPS_SHARE
     (default 0.9) of steady. A round in which the page drew under one frame a second (the browser was not
     drawing: seen once on a loaded computer) is measured once more on the same page and counted; more than
@@ -735,48 +736,79 @@ def main():
         peak_hour = max(range(24), key=lambda h: table["work"][h])
         peak = f"2026-12-10T{peak_hour - 7:02d}:00:00Z"            # a Thursday; the table's busiest hour, in UTC
         browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + UNCAPPED + EXTRA_ARGS)
-        # "light" is the third state since run 27, printed and not judged: the clock of the busiest hour with the
-        # level held at 1, so the light of that hour over steady's numbers. It says how much of a drop is the hour's
-        # light and how much is its traffic. The judged pair, busy against steady, is as it was.
-        rates = {"busy": [], "steady": [], "light": []}
+        # Since run 27 the three states of a round are measured AT THE SAME TIME, each on its own page of the same
+        # browser, instead of one after the other. Measured in turn on GitHub's computer, rounds of one and the same
+        # state ran from 71 to 187 frames a second, and "light" below, which keeps exactly steady's numbers and
+        # lights no lamp, came out at 0.97, 0.82 and 0.93 of steady in three runs: the computer's own ups and downs
+        # were larger than the limit this gate judges by. Pages that draw during the same three seconds share those
+        # ups and downs, so they leave the share. The frame rates printed are therefore those of three pages
+        # drawing at once (each lower than a page alone); the judged share and its limit are as they were.
+        # "light" is the third state, printed and not judged: the clock of the busiest hour with the level held at
+        # 1, so the light of that hour over steady's numbers. It should come out at 1.00 of steady, and how far
+        # it is from that says how far the share of busy can be trusted.
+        LABELS = ("busy", "steady", "light")
+        BEGIN = """() => { window.__rate = null; (%s)().then(rate => { window.__rate = rate; }); }""" % MEASURE
+        rates = {label: [] for label in LABELS}
         kept = {}
         retaken = 0
-        for _ in range(ROUNDS):
-            for label in ("busy", "steady", "light"):
+        not_playing = []
+        for number in range(1, ROUNDS + 1):
+            pages = {}
+            turn = (number - 1) % 3                # the page opened first has run longest when all are measured:
+            for label in LABELS[turn:] + LABELS[:turn]:      # each state takes each place in turn
                 context = browser.new_context(**PHONE)
                 page = open_game(context)
                 page.evaluate("([stamp, setting, flat]) => { const b = NEON.batam.busy; b.at = Date.parse(stamp); if (flat) b.most.touch = 1; NEON.save.busy = setting; }",
                               [peak, 0 if label == "steady" else 1, label == "light"])
                 start(page, tap=True)
-                page.wait_for_timeout(6000)        # the streets fill up to the number of this hour
-                rate = page.evaluate(MEASURE)
-                if rate < 1:                       # the browser drew nothing: once more on the same page, and counted
-                    retaken += 1
-                    page.wait_for_timeout(2000)
-                    rate = page.evaluate(MEASURE)
-                rates[label].append(rate)
-                print(f"     B5 round {len(rates[label])} of {ROUNDS}, {label}: {rate:.0f} fps", flush=True)
+                pages[label] = (context, page)
+            time.sleep(10)                         # the streets fill up to the number of this hour, on all three
+
+            def measure():
+                for _, page in pages.values():
+                    page.evaluate(BEGIN)
+                got = {}
+                for label, (_, page) in pages.items():
+                    page.wait_for_function("window.__rate !== null", timeout=30000)
+                    got[label] = page.evaluate("window.__rate")
+                return got
+
+            got = measure()
+            if min(got.values()) < 1:              # a page drew nothing: all three once more, and counted
+                retaken += 1
+                time.sleep(2)
+                got = measure()
+            for label, (context, page) in pages.items():
+                rates[label].append(got[label])
                 kept[label] = page.evaluate("() => ({ mode: NEON.batam.busy.mode, level: NEON.batam.busy.level, cap: NEON.CROWD.traffic[NEON.gfx.crowd ? 0 : 1], "
                                             "moving: NEON.vehicles.filter(v => v.driver === 'ai').length, people: NEON.peds.length, "
-                                            "lamps: NEON.batam.view.glow, hour: NEON.batam.resume.tod })")
+                                            "lamps: NEON.batam.view.glow, hour: NEON.batam.resume.tod, state: NEON.state, hidden: document.hidden })")
+                if kept[label]["state"] != "play" or kept[label]["hidden"]:
+                    not_playing.append(f"round {number} {label}: {kept[label]['state']}" + (", hidden" if kept[label]["hidden"] else ""))
                 page.close()
                 context.close()
+            print(f"     B5 round {number} of {ROUNDS}, at the same time: " + ", ".join(f"{label} {got[label]:.0f} fps" for label in LABELS), flush=True)
         browser.close()
         pairs = sorted(b / s for b, s in zip(rates["busy"], rates["steady"]) if s > 0)
-        facts["fps"] = {"rates": rates, "kept": kept, "peak": expected(peak, table), "retaken": retaken, "pairs": pairs}
+        control = sorted(l / s for l, s in zip(rates["light"], rates["steady"]) if s > 0)
+        facts["fps"] = {"rates": rates, "kept": kept, "peak": expected(peak, table), "retaken": retaken, "pairs": pairs, "control": control,
+                        "not_playing": not_playing}
         mid = {k: statistics.median(v) for k, v in rates.items()}
         gate(5, "frame rate on the emulated phone at the busiest hour",
              mid["busy"] >= SHARE * mid["steady"] and kept["busy"]["mode"] == "clock" and kept["steady"]["mode"] == "steady"
-             and kept["busy"]["cap"] > kept["steady"]["cap"] and retaken <= 2,
+             and kept["busy"]["cap"] > kept["steady"]["cap"] and retaken <= 2 and not not_playing,
              f"{expected(peak, table)['text']}, level {kept['busy']['level']:.2f}: {mid['busy']:.0f} fps (" + ", ".join(f"{v:.0f}" for v in rates["busy"])
              + f") with {kept['busy']['moving']} vehicles driving and {kept['busy']['people']} people; steady {mid['steady']:.0f} fps ("
              + ", ".join(f"{v:.0f}" for v in rates["steady"]) + f") with {kept['steady']['moving']} and {kept['steady']['people']}; "
              f"the limit is {SHARE:.2f} of steady; by pairs of rounds the share runs from {pairs[0]:.2f} to {pairs[-1]:.2f}, the middle one "
-             f"{statistics.median(pairs):.2f}; {retaken} rounds measured again because the browser drew nothing. Not judged: the light of that hour "
-             f"({kept['light']['hour']:.1f} h, street lamps at {kept['light']['lamps']:.2f}, at steady's hour {kept['steady']['lamps']:.2f}) over steady's numbers "
-             f"(level {kept['light']['level']:.2f}, {kept['light']['moving']} driving and {kept['light']['people']} people) gives {mid['light']:.0f} fps ("
-             + ", ".join(f"{v:.0f}" for v in rates["light"]) + f"), {mid['light'] / max(mid['steady'], 1e-9):.2f} of steady: that share is the light's, "
-             f"and the traffic's is {mid['busy'] / max(mid['light'], 1e-9):.2f} of it")
+             f"{statistics.median(pairs):.2f}; {retaken} rounds measured again because a page drew nothing; "
+             + (f"pages that were not playing while measured: {'; '.join(not_playing[:4])}. " if not_playing else "every page was playing while measured. ")
+             + f"The three states of a round are measured at the same time, so the rates are those of three pages drawing at once. Not judged, the check "
+             f"of the measurement itself: the light of that hour ({kept['light']['hour']:.1f} h, street lamps at {kept['light']['lamps']:.2f}, at steady's "
+             f"hour {kept['steady']['lamps']:.2f}) over steady's numbers (level {kept['light']['level']:.2f}, {kept['light']['moving']} driving and "
+             f"{kept['light']['people']} people) gives {mid['light']:.0f} fps (" + ", ".join(f"{v:.0f}" for v in rates["light"])
+             + f"), {mid['light'] / max(mid['steady'], 1e-9):.2f} of steady where 1.00 is expected (by pairs from {control[0]:.2f} to {control[-1]:.2f}, "
+             f"the middle one {statistics.median(control):.2f})")
 
         day_gate(pw, table)
         day_live_gate(pw, table)
