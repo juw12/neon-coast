@@ -54,6 +54,9 @@ if (scripted) {
   app.commandLine.appendSwitch('disable-background-timer-throttling');
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  // Windows tells the page when another window covers it, and the page then stops drawing: two of ten rounds read 1 and 2
+  // pictures a second while somebody was working on the computer
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 }
 app.userAgentFallback = app.userAgentFallback + ' NeonCoastApp/' + app.getVersion();
 

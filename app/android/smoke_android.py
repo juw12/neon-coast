@@ -11,6 +11,7 @@ An emulator on a GitHub computer draws without a graphics chip: the rate it repo
 a phone is.
 """
 import json
+import re
 import subprocess
 import sys
 import time
@@ -51,7 +52,7 @@ class Page:
                 time.sleep(2)
         if target is None:
             sys.exit("the web view showed no page of the app within two minutes")
-        self.socket = websocket.create_connection(target["webSocketDebuggerUrl"], timeout=300, suppress_origin=True)
+        self.socket = websocket.create_connection(target["webSocketDebuggerUrl"], timeout=120, suppress_origin=True)
         self.count = 0
 
     def js(self, code):
@@ -124,13 +125,24 @@ def one_start(out, number, play):
                 setTimeout(say, 30000);
             })""")
             (out / "android-play.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
-            adb("shell", "input", "keyevent", "KEYCODE_HOME")          # as a player leaving the app: the page is told it is hidden
-            time.sleep(3)
-            start()
-            time.sleep(2)
-            seen["atEnd"] = {"stored": page.js("Object.keys(localStorage).sort()")}
-    except (TimeoutError, RuntimeError, websocket.WebSocketException) as error:
+            seen["storedWhilePlaying"] = page.js("Object.keys(localStorage).sort()")
+            # as a player leaving the app: another screen comes in front and the page is told it is hidden
+            # (not the home screen: the emulator's launcher stopped answering under the load of the first try)
+            adb("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS")
+            time.sleep(4)
+            seen["atEnd"] = {"stored": page.js("Object.keys(localStorage).sort()"), "hidden": page.js("document.hidden")}
+    except (TimeoutError, RuntimeError, OSError, websocket.WebSocketException) as error:
         seen["fault"] = str(error)[:400]
+        # what was there instead: the screen, the page's own word, the last the web view said
+        (out / f"android-fault-{number}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+        try:
+            page.socket.settimeout(20)
+            seen["instead"] = page.js("({ address: location.href, ready: document.readyState, game: window.NEON ? NEON.state : 'no game', "
+                                      "batam: !!(window.NEON && NEON.batam), phys: !!(window.NEON && NEON.batam && NEON.batam.phys), hidden: document.hidden })")
+        except Exception as second:                      # noqa: BLE001 - the page may be gone altogether
+            seen["instead"] = "the page did not answer: " + str(second)[:200]
+        said = [line for line in adb("logcat", "-d", "-v", "brief").splitlines() if re.search(r"chromium|Capacitor|ActivityManager.*neoncoast|ANR|Fatal", line)]
+        seen["log"] = said[-40:]
     finally:
         page.close()
         adb("shell", "am", "force-stop", PACKAGE)
@@ -145,6 +157,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     report = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "android": adb("shell", "getprop", "ro.build.version.release"),
               "webview": adb("shell", "dumpsys", "webviewupdate")[:600], "faults": []}
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")     # no "Viewing full screen" hint over the screenshots
     print(adb("install", "-r", debug))
     first = one_start(out, 1, True)
     second = one_start(out, 2, False)

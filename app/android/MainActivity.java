@@ -1,5 +1,6 @@
 package io.github.juw12.neoncoast.batam;
 
+import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 
@@ -16,6 +17,13 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().getDecorView().setBackgroundColor(0xFF080A18);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // the picture reaches under the camera hole; the page itself keeps its buttons clear of it (safe-area-inset)
+            WindowManager.LayoutParams how = getWindow().getAttributes();
+            how.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(how);
+        }
         hideBars();
     }
 
@@ -28,6 +36,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void hideBars() {
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         bars.hide(WindowInsetsCompat.Type.systemBars());
