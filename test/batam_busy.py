@@ -19,8 +19,7 @@ B3  it shows on the road: vehicles with a driver within 270 m of a player who st
     least BATAM_BUSY_MORE (default 1.15) times the steady number, 03:00 at most BATAM_BUSY_FEW (default 0.3)
     times, and none goes over the number the table allows by more than 2 (the streets filled at the start)
 B4  with nothing set, the hour of the game is the hour in Batam now, within a minute of this computer's clock
-B5  frame rate on the emulated phone at the busiest hour of the table against steady, frame cap off, the pages
-    of a round drawing at the same time (since run 27; in turn before, which GitHub's computer could not hold still for):
+B5  frame rate on the emulated phone at the busiest hour of the table against steady, in turn, frame cap off:
     median of BATAM_BUSY_ROUNDS (default 7, it was 3 until run 27) rounds, no lower than BATAM_BUSY_FPS_SHARE
     (default 0.9) of steady. A round in which the page drew under one frame a second (the browser was not
     drawing: seen once on a loaded computer) is measured once more on the same page and counted; more than
@@ -59,8 +58,9 @@ B11 the day without anybody running the tool (run 27). A new player's server (ev
     until run 27 did not load at all: the gate found that). A new page of the same device on "Batam time now" has
     the stored day (every driver within reach of the road wants no more than its speed times the share, the
     menu names the road and the readings) and asks the server nothing. A day that is not TomTom's is neither
-    taken nor stored. What the browser's store held before the game ran is read on that new page: a page the
-    browser handed no day is closed, counted and replaced, at most twice (pages without a profile on disk).
+    taken nor stored. What the browser's store held before the game ran is read on the reloaded page and on
+    that new page: a load the browser handed no day is counted and done once more, at most twice each (pages
+    without a profile on disk; seen on GitHub in 2 attempts of 5).
 
 Since run 23 a touch screen keeps the level at 1.15 at most (30 vehicles): B5 measures that, not 1.35.
 
@@ -510,21 +510,36 @@ def day_live_gate(pw, table):
 
         # the device loads the game again with Live stored (until run 27 the page stopped here), and asks for speeds
         # again: the day, asked for less than a day ago, is not asked for
-        page.reload()
-        try:
-            page.wait_for_function("window.NEON && NEON.state === 'title' && NEON.batam && NEON.batam.phys", timeout=WAIT)
-        except Exception:
-            errors += [p for p in page.problems if p.startswith("pageerror")]
-            gate(11, "with Live on the measured day comes by itself and stays on the device", False,
-                 f"with Live stored (setting {setting}) the game did not load again: " + "; ".join(errors[:3]))
-            return
+        # On GitHub (run 27, 7e4ffed) this load once held the day "from the server" and had asked for it a second
+        # time: the game had found no stored day although the page before had just read it back from the store.
+        # So here too the store is read before the game runs (__dayAtLoad). A load that was handed no day says
+        # nothing about the game: it is counted, what it asked for is its own, and the page is loaded once more,
+        # at most twice. A load that was handed the day and asks again fails as before.
+        empty_reloads = 0
+        own_day_asks = 0
+        while True:
+            page.reload()
+            try:
+                page.wait_for_function("window.NEON && NEON.state === 'title' && NEON.batam && NEON.batam.phys", timeout=WAIT)
+            except Exception:
+                errors += [p for p in page.problems if p.startswith("pageerror")]
+                gate(11, "with Live on the measured day comes by itself and stays on the device", False,
+                     f"with Live stored (setting {setting}) the game did not load again: " + "; ".join(errors[:3]))
+                return
+            handed_reload = page.evaluate("window.__dayAtLoad")
+            if handed_reload or empty_reloads >= 2:
+                break
+            empty_reloads += 1
+            print(f"     B11: the browser handed the reloaded page no stored day ({empty_reloads}); loaded once more", flush=True)
+            time.sleep(1.5)
+            own_day_asks = sum(1 for url in asked if url.endswith("/day")) - 1
         start(page)
         page.evaluate(PAUSE)
         again = page.evaluate(LIVE, [EVENING])
         page.wait_for_timeout(1000)
         reloaded = page.evaluate(DAY_HELD)
-        day_asks = sum(1 for url in asked if url.endswith("/day"))
-        speed_asks = len(asked) - day_asks
+        day_asks = sum(1 for url in asked if url.endswith("/day")) - own_day_asks
+        speed_asks = len(asked) - day_asks - own_day_asks
         page.locator("#pause .settings button", has_text="Batam time now").click()
         errors += [p for p in page.problems if p.startswith("pageerror")]
         page.close()
@@ -574,7 +589,8 @@ def day_live_gate(pw, table):
         context.close()
 
         facts["day_live"] = {"first": first, "live": live, "held": held, "setting": setting, "again": again, "reloaded": reloaded,
-                             "asked": asked, "beside": beside, "later": later, "other": other, "handed": handed, "empty_stores": empty_stores}
+                             "asked": asked, "beside": beside, "later": later, "other": other, "handed": handed, "empty_stores": empty_stores,
+                             "handed_reload": handed_reload, "empty_reloads": empty_reloads, "own_day_asks": own_day_asks}
         row = (held["work"] or {}).get("17:30") or {}
         kept = ((held["stored"] or {}).get("work") or {}).get("17:30") or {}
         gate(11, "with Live on the measured day comes by itself and stays on the device",
@@ -582,7 +598,8 @@ def day_live_gate(pw, table):
              and live["mode"] == "live" and live["n"] == 12 and live["source"] == "TomTom"
              and held["from"] == "server" and list(held["work"]) == ["17:30"] and held["rest"] == {} and row.get("n") == 5
              and abs(row.get("share", {}).get(slow["id"], -1) - share) < 1e-9 and kept == row
-             and setting == 2 and again["mode"] == "live" and again["n"] == 12 and reloaded["from"] == "stored" and reloaded["work"] == held["work"]
+             and setting == 2 and handed_reload is True and again["mode"] == "live" and again["n"] == 12 and reloaded["from"] == "stored"
+             and reloaded["work"] == held["work"]
              and day_asks == 1 and speed_asks >= 2
              and handed is True and later["setting"] == 1 and later["from"] == "stored" and beside["mode"] == "clock" and later["near"] == slow["id"]
              and abs(later["share"] - share) < 1e-9 and later["time"] == "17:30" and later["n"] == 5 and len(near) >= 3 and not too_fast
@@ -591,8 +608,9 @@ def day_live_gate(pw, table):
              f"a new player: the day from the {first['from']}, nothing stored; Live chosen and answered (made-up numbers in TomTom's shape): mode {live['mode']}, "
              f"{live['n']} speeds; the day then held from the {held['from']}: half hours {list(held['work'])} of working days and {list(held['rest'])} of rest days "
              f"(the one read twice left out), {row.get('n')} readings, {slow['road']} at {row.get('share', {}).get(slow['id'])}; stored on the device: {kept == row and bool(row)}; "
-             f"loaded again with Live stored (setting {setting}): mode {again['mode']}, the day from the {reloaded['from']} one; in all the speeds asked for "
-             f"{speed_asks} times, the day {day_asks}; the same device later on \"Batam time now\" (setting {later['setting']}; before the game ran the "
+             f"loaded again with Live stored (setting {setting}; before the game ran the browser's store held a day: {handed_reload}, after {empty_reloads} "
+             f"loads that were handed none and asked for the day {own_day_asks} times themselves): mode {again['mode']}, the day from the {reloaded['from']} "
+             f"one; in all the speeds asked for {speed_asks} times, the day {day_asks}; the same device later on \"Batam time now\" (setting {later['setting']}; before the game ran the "
              f"browser's store held a day: {handed}, after {empty_stores} pages that were handed none): the day from the {later['from']} one, "
              f"{len(near)} drivers within 600 m of whom {len(too_fast)} want more than their road's speed times {share:.2f}, the menu says "
              f"\"{beside['line'].split('     ')[-1]}\", {asked_later} questions asked; a day that is not TomTom's: held from the {other['from']}, "
@@ -736,79 +754,52 @@ def main():
         peak_hour = max(range(24), key=lambda h: table["work"][h])
         peak = f"2026-12-10T{peak_hour - 7:02d}:00:00Z"            # a Thursday; the table's busiest hour, in UTC
         browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + UNCAPPED + EXTRA_ARGS)
-        # Since run 27 the three states of a round are measured AT THE SAME TIME, each on its own page of the same
-        # browser, instead of one after the other. Measured in turn on GitHub's computer, rounds of one and the same
-        # state ran from 71 to 187 frames a second, and "light" below, which keeps exactly steady's numbers and
-        # lights no lamp, came out at 0.97, 0.82 and 0.93 of steady in three runs: the computer's own ups and downs
-        # were larger than the limit this gate judges by. Pages that draw during the same three seconds share those
-        # ups and downs, so they leave the share. The frame rates printed are therefore those of three pages
-        # drawing at once (each lower than a page alone); the judged share and its limit are as they were.
-        # "light" is the third state, printed and not judged: the clock of the busiest hour with the level held at
-        # 1, so the light of that hour over steady's numbers. It should come out at 1.00 of steady, and how far
-        # it is from that says how far the share of busy can be trusted.
-        LABELS = ("busy", "steady", "light")
-        BEGIN = """() => { window.__rate = null; (%s)().then(rate => { window.__rate = rate; }); }""" % MEASURE
-        rates = {label: [] for label in LABELS}
+        # "light" is the third state since run 27, printed and not judged: the clock of the busiest hour with the
+        # level held at 1, so the light of that hour over steady's numbers. It says how much of a drop is the hour's
+        # light and how much is its traffic. The judged pair, busy against steady, is as it was.
+        # Tried and taken back in run 27 (7e4ffed): the three pages of a round drawing at the same time, so that the
+        # computer's ups and downs leave the share. On GitHub that was worse: three pages starved each other (19
+        # vehicles driving where 30 belong, so not the hour's numbers), and the check state ran from 0.65 to 1.53 of
+        # steady by pairs. One page at a time, as here, is the better of the two.
+        rates = {"busy": [], "steady": [], "light": []}
         kept = {}
         retaken = 0
-        not_playing = []
-        for number in range(1, ROUNDS + 1):
-            pages = {}
-            turn = (number - 1) % 3                # the page opened first has run longest when all are measured:
-            for label in LABELS[turn:] + LABELS[:turn]:      # each state takes each place in turn
+        for _ in range(ROUNDS):
+            for label in ("busy", "steady", "light"):
                 context = browser.new_context(**PHONE)
                 page = open_game(context)
                 page.evaluate("([stamp, setting, flat]) => { const b = NEON.batam.busy; b.at = Date.parse(stamp); if (flat) b.most.touch = 1; NEON.save.busy = setting; }",
                               [peak, 0 if label == "steady" else 1, label == "light"])
                 start(page, tap=True)
-                pages[label] = (context, page)
-            time.sleep(10)                         # the streets fill up to the number of this hour, on all three
-
-            def measure():
-                for _, page in pages.values():
-                    page.evaluate(BEGIN)
-                got = {}
-                for label, (_, page) in pages.items():
-                    page.wait_for_function("window.__rate !== null", timeout=30000)
-                    got[label] = page.evaluate("window.__rate")
-                return got
-
-            got = measure()
-            if min(got.values()) < 1:              # a page drew nothing: all three once more, and counted
-                retaken += 1
-                time.sleep(2)
-                got = measure()
-            for label, (context, page) in pages.items():
-                rates[label].append(got[label])
+                page.wait_for_timeout(6000)        # the streets fill up to the number of this hour
+                rate = page.evaluate(MEASURE)
+                if rate < 1:                       # the browser drew nothing: once more on the same page, and counted
+                    retaken += 1
+                    page.wait_for_timeout(2000)
+                    rate = page.evaluate(MEASURE)
+                rates[label].append(rate)
+                print(f"     B5 round {len(rates[label])} of {ROUNDS}, {label}: {rate:.0f} fps", flush=True)
                 kept[label] = page.evaluate("() => ({ mode: NEON.batam.busy.mode, level: NEON.batam.busy.level, cap: NEON.CROWD.traffic[NEON.gfx.crowd ? 0 : 1], "
                                             "moving: NEON.vehicles.filter(v => v.driver === 'ai').length, people: NEON.peds.length, "
-                                            "lamps: NEON.batam.view.glow, hour: NEON.batam.resume.tod, state: NEON.state, hidden: document.hidden })")
-                if kept[label]["state"] != "play" or kept[label]["hidden"]:
-                    not_playing.append(f"round {number} {label}: {kept[label]['state']}" + (", hidden" if kept[label]["hidden"] else ""))
+                                            "lamps: NEON.batam.view.glow, hour: NEON.batam.resume.tod })")
                 page.close()
                 context.close()
-            print(f"     B5 round {number} of {ROUNDS}, at the same time: " + ", ".join(f"{label} {got[label]:.0f} fps" for label in LABELS), flush=True)
         browser.close()
         pairs = sorted(b / s for b, s in zip(rates["busy"], rates["steady"]) if s > 0)
-        control = sorted(l / s for l, s in zip(rates["light"], rates["steady"]) if s > 0)
-        facts["fps"] = {"rates": rates, "kept": kept, "peak": expected(peak, table), "retaken": retaken, "pairs": pairs, "control": control,
-                        "not_playing": not_playing}
+        facts["fps"] = {"rates": rates, "kept": kept, "peak": expected(peak, table), "retaken": retaken, "pairs": pairs}
         mid = {k: statistics.median(v) for k, v in rates.items()}
         gate(5, "frame rate on the emulated phone at the busiest hour",
              mid["busy"] >= SHARE * mid["steady"] and kept["busy"]["mode"] == "clock" and kept["steady"]["mode"] == "steady"
-             and kept["busy"]["cap"] > kept["steady"]["cap"] and retaken <= 2 and not not_playing,
+             and kept["busy"]["cap"] > kept["steady"]["cap"] and retaken <= 2,
              f"{expected(peak, table)['text']}, level {kept['busy']['level']:.2f}: {mid['busy']:.0f} fps (" + ", ".join(f"{v:.0f}" for v in rates["busy"])
              + f") with {kept['busy']['moving']} vehicles driving and {kept['busy']['people']} people; steady {mid['steady']:.0f} fps ("
              + ", ".join(f"{v:.0f}" for v in rates["steady"]) + f") with {kept['steady']['moving']} and {kept['steady']['people']}; "
              f"the limit is {SHARE:.2f} of steady; by pairs of rounds the share runs from {pairs[0]:.2f} to {pairs[-1]:.2f}, the middle one "
-             f"{statistics.median(pairs):.2f}; {retaken} rounds measured again because a page drew nothing; "
-             + (f"pages that were not playing while measured: {'; '.join(not_playing[:4])}. " if not_playing else "every page was playing while measured. ")
-             + f"The three states of a round are measured at the same time, so the rates are those of three pages drawing at once. Not judged, the check "
-             f"of the measurement itself: the light of that hour ({kept['light']['hour']:.1f} h, street lamps at {kept['light']['lamps']:.2f}, at steady's "
-             f"hour {kept['steady']['lamps']:.2f}) over steady's numbers (level {kept['light']['level']:.2f}, {kept['light']['moving']} driving and "
-             f"{kept['light']['people']} people) gives {mid['light']:.0f} fps (" + ", ".join(f"{v:.0f}" for v in rates["light"])
-             + f"), {mid['light'] / max(mid['steady'], 1e-9):.2f} of steady where 1.00 is expected (by pairs from {control[0]:.2f} to {control[-1]:.2f}, "
-             f"the middle one {statistics.median(control):.2f})")
+             f"{statistics.median(pairs):.2f}; {retaken} rounds measured again because the browser drew nothing. Not judged: the light of that hour "
+             f"({kept['light']['hour']:.1f} h, street lamps at {kept['light']['lamps']:.2f}, at steady's hour {kept['steady']['lamps']:.2f}) over steady's numbers "
+             f"(level {kept['light']['level']:.2f}, {kept['light']['moving']} driving and {kept['light']['people']} people) gives {mid['light']:.0f} fps ("
+             + ", ".join(f"{v:.0f}" for v in rates["light"]) + f"), {mid['light'] / max(mid['steady'], 1e-9):.2f} of steady: that share is the light's, "
+             f"and the traffic's is {mid['busy'] / max(mid['light'], 1e-9):.2f} of it")
 
         day_gate(pw, table)
         day_live_gate(pw, table)
