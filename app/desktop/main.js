@@ -208,20 +208,31 @@ app.whenReady().then(async () => {
     (/^Uncaught/.test(text) ? report.faults : report.noted).push(text);
   });
   win.webContents.on('render-process-gone', (event, details) => report.faults.push('the page was lost: ' + details.reason));
+  let left = false;
+  const leave = async (fault) => {
+    if (left) return;
+    left = true;
+    if (fault) { report.fault = fault; report.ok = false; }
+    report.seconds = (Date.now() - report.t0) / 1000;
+    delete report.t0;
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(report, null, 2) + '\n');
+    await Promise.race([Promise.resolve(session.defaultSession.flushStorageData()), sleep(3000)]);
+    await sleep(600);
+    if (!win.isDestroyed()) win.destroy();
+    if (ownProfile) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (err) { /* the system clears its temporary folder */ } }
+    app.exit(report.ok ? 0 : 1);
+  };
+  // whatever happens, a report is written and the app leaves: nothing waits on a window that never answers
+  setTimeout(() => leave('gave up after ' + (selfTest !== null ? 8 : 4 + rounds * 3) + ' minutes'), (selfTest !== null ? 8 : 4 + rounds * 3) * 60000);
   try {
-    if (phone) await asPhone(win);
+    if (phone) {
+      await win.loadURL(ORIGIN + '/measure/');        // the phone's screen is set on a page that is there, before the game is loaded
+      await asPhone(win);
+    }
     await (selfTest !== null ? runSelfTest(win, report) : runMeasure(win, report));
+    await leave('');
   } catch (err) {
-    report.fault = String(err && err.message || err);
-    report.ok = false;
+    await leave(String(err && err.message || err));
   }
-  report.seconds = (Date.now() - report.t0) / 1000;
-  delete report.t0;
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(report, null, 2) + '\n');
-  await session.defaultSession.flushStorageData();
-  await sleep(600);
-  win.destroy();
-  if (ownProfile) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (err) { /* the next start of Windows clears it */ } }, 0);
-  app.exit(report.ok ? 0 : 1);
 });
