@@ -11,6 +11,8 @@ this script lays the same few files in a folder that any static host can serve:
     batam/manifest.webmanifest      as in the repo, but named "Neon Coast Batam" and starting on the Batam map
     batam/sw.js                     as in the repo, with a cache name of its own and this folder's file list
     batam/icons/                    as in the repo
+    measure/index.html              tools/batam_measure_page.html: gate B5 of test/batam_busy.py on the visitor's own
+                                    device (the busiest hour against steady, three rounds each, about three minutes)
 
 The game sits in a folder as its index.html, so its address ends in a slash and has no ".html" in it.
 Cloudflare Pages answers an address ending in ".html" with a redirect to the same without it, and a page
@@ -68,6 +70,9 @@ def main():
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Play Neon Coast Batam</title><link rel="icon" href="data:,">'
         '<meta http-equiv="refresh" content="0; url=./batam/#batam"></head><body><a href="./batam/#batam">Play Neon Coast Batam</a></body></html>\n',
         encoding="utf-8")
+
+    (out / "measure").mkdir()
+    shutil.copyfile(ROOT / "tools" / "batam_measure_page.html", out / "measure" / "index.html")
 
     total = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"{out}: {sum(1 for f in out.rglob('*') if f.is_file())} files, {total:,} bytes, commit {commit}")
