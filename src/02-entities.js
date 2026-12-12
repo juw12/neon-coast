@@ -302,6 +302,7 @@ const hubMat = new T.MeshLambertMaterial({ color: '#b9bec8' });
 const trimMat = new T.MeshLambertMaterial({ color: '#22252b' });
 
 function buildCar(type, colorHex) {
+  if (LOOK.on && LOOK_CARS[type]) return lookCar(type, colorHex);      // look test: a car with a shaped body
   const t = VEHICLE_TYPES[type];
   const g = carGeos(type);
   const group = new T.Group();
@@ -369,6 +370,7 @@ function buildCar(type, colorHex) {
 
 function addVehicle(type, x, z, h, driver, colorHex) {
   const t = VEHICLE_TYPES[type];
+  let paint = colorHex;             // kept on the vehicle: the Batam map puts you back in a car of the same colour
   const v = {
     type, t, x, z, h,
     vx: 0, vz: 0, vf: 0, slip: 0, steer: 0,
@@ -379,8 +381,9 @@ function addVehicle(type, x, z, h, driver, colorHex) {
     y: 0, vy: 0, air: false, airT: 0, climb: 0, onRamp: -1, jump: null, tilt: 0, spin: 0, stun: 0, shoved: 0,
     input: { thr: 0, st: 0 },
     ai: { d: 0, ti: 0, tj: 0, nd: -1, stuck: 0, rev: 0, block: 0, cruise: rand(10, 15), los: 0, direct: false, wasDirect: false, fire: 1, cx: 0, cz: 0, want: 0 },
-    mesh: buildCar(type, colorHex || pick(t.colors)),
+    mesh: buildCar(type, paint || (paint = pick(t.colors))),
   };
+  v.paint = paint;
   v.mesh.position.set(x, 0, z);
   v.mesh.rotation.order = 'YXZ';         // nose up and down (ramps, flight) in the car's own frame
   v.mesh.rotation.y = h;
@@ -603,6 +606,7 @@ function aiDrive(v, dt) {
       // out of a burning car, with nothing to read and nothing to do (the played Heat Wave runs of run 11).
       want = Math.min(want, Math.sqrt(2 * PURSUIT_BRAKE * Math.max(0, d - FOOT_GAP)));
     }
+    want = copGap(v, want);
   } else {
     if (a.wasDirect) {
       snapLane(v);
@@ -873,7 +877,7 @@ function explode(v) {
   v.driver = null;
   v.siren = false;
   v.mesh.traverse((o) => {
-    if (o.isMesh && o.material === lampGlowMat) o.visible = false;
+    if (o.isMesh && (o.material === lampGlowMat || o.userData.lookSoft)) o.visible = false;
     else if (o.isMesh) o.material = wreckMat;
   });
   for (let k = 0; k < 60; k++) {
@@ -908,8 +912,9 @@ function collideVehicles() {
       if (dist2(A.x, A.z, B.x, B.z) > 42) continue;
       if (Math.abs(A.y - B.y) > 1.3) continue;         // one of them is flying over the other
       // a car with nobody in it is lighter than one being driven: it is the one that gets shoved
-      const mA = A.driver || A.dead ? 1 : LOOSE_MASS;
-      const mB = B.driver || B.dead ? 1 : LOOSE_MASS;
+      // (on the Batam map a type has its real mass, and with nobody in it it is its driver lighter: t.mass, t.loose)
+      const mA = (A.driver || A.dead ? 1 : A.t.loose || LOOSE_MASS) * (A.t.mass || 1);
+      const mB = (B.driver || B.dead ? 1 : B.t.loose || LOOSE_MASS) * (B.t.mass || 1);
       for (const sa of [1, -1]) {
         for (const sb of [1, -1]) {
           const oa = A.t.len * 0.3 * sa;
@@ -952,20 +957,31 @@ function collideVehicles() {
           impact(B, (-rel * 1.6 * mA) / (mA + mB), police);
           const mine = A.driver === 'player' ? B : B.driver === 'player' ? A : null;
           if (mine && -rel > 5) {
+            const own = mine === B ? closeA : closeB;
+            const theirs = mine === B ? closeB : closeA;
             if (mine.type === 'police') {
               // hitting a police car is a crime only when the player drove into it, not when it rammed the player
-              const own = mine === B ? closeA : closeB;
-              const theirs = mine === B ? closeB : closeA;
               if (own > 5 && own >= theirs) crime(1.3);
               if (wanted.stars >= 3) wanted.ramRest = RAM_REST[wanted.stars];
             } else {
-              crime(mine.driver ? 0.3 : 0);
+              crime(mine.driver ? bumpCrime(own, theirs) : 0);
             }
           }
         }
       }
     }
   }
+}
+
+// points for a bump with a car in traffic, from how fast each of the two closed in on the other (m/s).
+// The city counts every hard bump; the Batam map counts the ones the player drove into (03j-batam-police.js).
+function bumpCrime(own, theirs) {
+  return 0.3;
+}
+// how fast a cruiser in pursuit may go with the other cruisers about. The city leaves it as it is; on the Batam map
+// the one behind keeps off the one in front (03j-batam-police.js).
+function copGap(v, want) {
+  return want;
 }
 
 function vehiclesVsPeople(dt) {

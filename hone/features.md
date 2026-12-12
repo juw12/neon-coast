@@ -210,6 +210,65 @@
   the power on (one thumb cannot hold GAS and HAND BRAKE together), the stick is finer near its middle
   (half the stick is a third of the wheel) and on Android a crash is felt as a short vibration.
   `test/touch.py` checks all of this on an emulated phone and on WebKit; no real phone has run it yet.
+- Batam, a second map (branch `agent/batam-map`, not released): the island at 1:1 from OpenStreetMap and
+  SRTM heights, packed by `tools/batam_import.py` (102.7 MB of downloads into 1.63 MB inside the HTML),
+  picked with the Batam map button on the start screen or `#batam`. 4,807 km of road with their real names,
+  123,585 buildings, 55 kelurahan, drawn in squares of 256 m around the player (7 x 7, on a phone 5 x 5).
+  Left-hand traffic, mostly motorbikes, a route line on the left side of the road. Eight landmarks at their
+  OpenStreetMap positions (Barelang bridge, the WELCOME TO BATAM sign, Masjid Agung, Dataran Engku Putri,
+  the ferry terminal, Hang Nadim, Batu Ampar port, the Tanjung Uncang shipyards). No story there (paid runs
+  and the police came later, see below). `test/batam.py` is its pass line: five of six checks pass on GitHub's Macs, and the sixth (a
+  separate judge names 8 of 10 unlabelled screenshots) has not been run by anyone yet. No real phone has
+  run this map, and stage 2 (Sekupang, Batu Aji, Muka Kuning, Nongsa in the detail of stage 1) is open.
+- Batam, paid runs (same branch, not released): eight jobs in a ring between the real places of the island
+  (`src/03i-batam-jobs.js`), each starting where the last ended, 110.2 km in all. The clock is the planned
+  way at 40 km/h plus 30 s, the pay $50 plus $60 a km, 25% more for arriving with 30% of the clock left; out
+  of time means no pay and the same run again. Cash and clock on screen, a green $ on both maps, the count
+  kept in Batam's save, and a destination the player set is never taken away. `test/batam_jobs.py`: 7 of 7
+  gates in the built game. No run has been driven against its clock yet; no story, no sounds of its own.
+- Batam, where to? (same branch, not released): M, a name, Enter sets a route on the Batam map
+  (`src/03g-batam-play.js`): 2,104 names of roads, mosques, areas, districts, parks, malls (invented names),
+  ferry terminals, hospitals, sights and landmarks, Ocarina among the 17 sights the importer now keeps.
+  Earlier choices first (five in the save), a slip of the finger still finds the place, a word for a kind
+  (mosque, masjid, hospital, mall, park, sight, ferry) lists that kind nearest first. The map no longer
+  shuts into the pause menu when it lets the mouse go, the world waits while it is open, and a phone gets
+  a list for a thumb. `test/batam_map.py`: M1 to M12 12 of 12 in the built game (run 48079609792). Council 4.45 before, 7.35 after. Nobody has used it yet; the route ends on
+  the nearest road, not at a way in.
+- Batam, how the car drives (same branch, not released): on the Batam map the vehicle you drive moves by a
+  model in real units (`src/03h-batam-physics.js`): mass, torque curve and gears, tyres with a limit set
+  by load and surface, weight transfer, anti-lock brakes, traction control, speed-sensitive steering,
+  the slope of the real ground, 9.81 m/s2 in the air, half the grip off the road, and a sea the car sinks
+  in. Sedan from a data sheet: 0-100 km/h in 12.93 s (real 12), 175.3 km/h (170), 100-0 in 41.23 m (about
+  40), 0.91 g in a corner; 125 cc motorbike 98.5 km/h, leaning by the law of the turn. `test/batam_physics.py`
+  reads nine gates from the built game: the old driving passes 2, the new one 9. Round 3: the other six
+  vehicles each have a real counterpart (van, pickup, V8 coupe limited to 249 km/h, rear-engined coupe,
+  patrol saloon limited to 208 km/h) and are measured in the built game within 15% of it (P13); a crash
+  between two vehicles keeps mass times speed within 0.1% (P14); a parked car is 75 kg lighter, not half.
+  Traffic stays on the old model held to real limits; nobody has driven it yet; no rain, kerbs or
+  suspension. Figures only were taken from outside, no models, textures or sounds.
+- Batam, an app you can come back to (same branch, not released): the Batam map notes where you are every
+  5 s of play, on pause and when the page is put away (`src/05-batam-resume.js`), and the start screen
+  offers **Continue · <the road you stopped on>** beside **Start at the ferry terminal**: the same spot,
+  vehicle and paint, time of day and destination; on foot a red motorbike waits; a broken save is never
+  offered. An optional account (`src/06-account.js`, **Sign in** on the start screen): a name and a
+  password, a recovery code shown once, no e-mail; the save follows to a second device through a
+  Cloudflare Worker (`server/`, free plan). Without an account the game asks the network for nothing.
+  **Install the app** on the start screen where the browser offers it, and a preview address that starts
+  on the Batam map and opens offline after one visit (`tools/preview_site.py`,
+  <https://neon-coast-batam.pages.dev/>). Run 16: saves are locked on the device before they are sent
+  (AES-256-GCM; the server holds what it cannot read, the recovery code still opens them), two devices
+  that played at once are put together (cash of both kept), **Change password** in the same box, and a
+  save whose answer was lost is no longer counted twice. `test/batam_resume.py`: R1 to R14 14 of 14 in
+  the built game on the first attempt (run 48211045437); the server's own checks 31 of 31, the account
+  code 36 of 36; `test/live_app.py`: L1 to L9 9 of 9 on the live address and server in Chrome and WebKit
+  (run 48212389350). Run 17: `main` is merged in, and its Pro pass script is added by the page only at
+  `https://juw12.github.io` (the released address); as a file or anywhere else the game asks for nothing
+  (`test/pro_line.mjs`, 9 of 9, in the build job). The resume suite gives each device a browser profile
+  of its own (its stops were private windows handed an empty store on a reload). On the merged commit:
+  every required job green, 23 of 29 (run 48222862137), L1 to L9 9 of 9 again (run 48223194383).
+  Council 4.2 before, 7.0 after run 15; runs 16 and 17 are not judged. Nobody has played, installed or
+  signed in on a real phone yet; the same property bought on two devices between saves is paid twice; no
+  APK, no store; not merged.
 - A second car (release 2.2): after a jump out of a burning car with two or more stars on, no officer
   fires for 8 s, no police car hurts the player in that time, and the hint says so ("The police hold
   their fire: take another car."). A chasing police car pulls up 6.5 m short of a player on foot at any
@@ -234,3 +293,128 @@
   the steering stick for two arrows, and CAR lights up when a car is in reach.
 - Own city, names and art. One line on the title screen says it is an original game and is not affiliated
   with the publisher or the series it is often compared to.
+- Batam map, the look (run 16, branch `agent/batam-look`): every kind of car has a shaped body with glass,
+  seams, lamps and bumpers (seven profiles in `LOOK_CARS`), paint and glass mirror the sky, a film grade over
+  the picture. On when the Batam map is opened on a computer, `?look=0` is without it, a phone does not get it.
+  In the city it stays behind `?look=1`. The glass of the island's buildings (windows, shop fronts) mirrors the
+  sky by day and shows the lit rooms after dark; the ground near the camera has grain. People, the motorbike,
+  walls, roofs and the roads are as they were.
+- Batam map, the street (run 18): with the look on, street lamps every 40 m along roads of two lanes and more
+  (light on the ground and at the head after dark), trees with a round crown on a trunk, one town tree in three
+  a coconut palm. On every device shophouse rows wear twelve paints. Nothing of it can be knocked over.
+- Batam map, the police (run 19, same branch, not released): the city's wanted level on the island
+  (`src/03j-batam-police.js`): five stars, patrol cars per star, officers who shoot from two stars, the
+  helicopter at four, an arrest beside a patrol car, pay for a getaway. A patrol car joins on a road 85 to
+  215 m away, the nearest of six places by road, and follows the shortest way to the player over the real
+  roads, on the left. The clock that loses them starts at their first sight of the player (after 25 s at
+  most). An arrest ends at the nearest police station of OpenStreetMap (six on the island; an unnamed one is
+  "Police station, <ward>"), a fall at the nearest hospital. Batam only: a bump with the traffic counts when
+  the player drove into it, a walker waits at the kerb for a gap (also for a slow car that may be turning
+  in) and walks no nearer than 12 m to a junction, cruisers keep 7 m behind each other. In a quiet town a
+  patrol car answers a call now and then, siren on, and gives way to the player's car. The traffic gives way
+  among itself as well: your car first, then a siren, then the bigger road, who turns waits, nobody waits
+  more than 7 s (knocks to the traffic near the car on the pass-line trip 7.1 -> 2.7 a trip, from crossing
+  3.5 -> 0.2, wrecks 3 -> 0, in 12 against 14 recorded trips). `test/batam_police.py`:
+  14 of 14 gates in the built game. `test/batam_trips.py` (a recorder, not a gate) drives the pass-line trip
+  many times: 14 trips, 0 stars on the way (before: 2 of 14, one ending in an arrest). Nobody has played a chase there yet; cruisers do not brake for walkers; with the traffic
+  on, the city's rule that officers shoot at a car under 8 m/s is harsh on Batam's bends.
+- Batam map, the traffic along a road (run 20, same branch, not released): a driver follows the one in front
+  along its road, round a bend and onto the next road; two that run into one road at a fork take turns; what
+  stands in the lane with nobody driving it is gone round (the other half when nobody comes, or the verge).
+  Buildings stand back from the road: 33,609 of 120,962 had a corner in a road and are drawn back to the kerb
+  (3.6 m at most), 154 are left; a wall within 1.2 m of a spot where a driver keeps 2.62 % -> 0.23 %. The
+  checks' driver (not the player) goes round a wreck, a driver who stands nose to nose (after 12 s) and a knot
+  of two, and does not cut the bend out of the ferry terminal. `test/batam_police.py`: 21 of 21 gates in the
+  built game (P15 to P21 new). 16 recorded trips on the last build: 15 arrived in 27.8 to 30.0 game min, one
+  was 5.3 km short after 30 (cause not known); none stood for good, longest stand 26.8 s, 18 knocks, 4 of them
+  against the car itself. Check 5 of the pass line is still not judged: the model service answers "OK" to
+  everything; `tools/batam_judge.py` says so and takes another service from `BATAM_JUDGE_URL`,
+  `BATAM_JUDGE_KEY`, `BATAM_JUDGE_MODEL`; `tools/batam_judge_page.py` makes a page for a person to judge the
+  ten pictures. Not played by hand; bikes queue behind cars, nobody overtakes, no rule for a roundabout; the
+  rules cost about 0.3 ms a game step (0.2 ms before).
+- Batam map, a bigger offline build (run 21, same branch, not released): `NeonCoastHD.html`, 4,558,511 bytes
+  against 3,024,900 for `NeonCoast.html`, is the same game with a picture of the island from above inside
+  (EOxCloudless 2016, Sentinel-2, 10 m a dot, CC BY 4.0, credited in its credits). `tools/batam_aerial.py`
+  makes `src/hd/00-batam-aerial.js` from 195 tiles; `python build.py` writes both files; the bigger one is not
+  committed (GitHub keeps it as the artifact `NeonCoastHD`). The ground, the far sheet, the radar and the big
+  map take the picture. `test/batam_hd.py`: 7 of 7 gates (network off, the picture where the map says: 0.629
+  against at most 0.604 shifted 150 m, the far sheet 0.973 with the picture, credits, an emulated phone, 155
+  against 166 frames a second for the small build). Seen side by side: the big map and the radar are the real
+  island; at eye level the gain is small (the ground is blurred, one dot is 10 m). The picture is from 2016
+  and 2017. Not tried on a real phone (about 39 MB of memory unpacked); not played by hand.
+  Check 5 of the pass line was judged for the first time, here only: OpenCode's model named 10 of 10
+  pictures, and 10 of 10 again under random names (`tools/batam_judge_audit.py`); on GitHub it is still not run.
+- Batam map, the houses OpenStreetMap does not have, and traffic by the clock (run 22, same branch, not
+  released): OpenStreetMap has no buildings in whole estates of Batam; Overture Maps 2026-11-18.0 (ODbL) holds
+  174,115 footprints there that Google (Open Buildings) and Microsoft (ML Buildings) traced from pictures from
+  above. `tools/batam_houses.py` keeps 141,004 of them (left out: 21,922 Google is less than 0.70 sure of,
+  9,073 on a road's middle line, 1,502 tiny, 306 on water, 272 touching an own building, 30 deep in a road,
+  6 outside) as `src/hd/01-batam-houses.js` (1.09 MB in the HTML). They are in the bigger build only:
+  `NeonCoastHD.html` has 264,589 buildings (5,650,448 bytes), `NeonCoast.html` the 123,585 it had
+  (3,029,687 bytes). No heights come with them: kind and floors are guessed; plain boxes. Google Maps 3D
+  is not used: its terms forbid storing, offline use and taking shapes out. `test/batam_hd.py`: 10 of 10
+  (H8 to H10 new: 199 of 200 by lot inside a further building; 0.61 % with a corner on a road against 0.95 %
+  of the map's own). A setting on the Batam map, Traffic: Steady (the default, as it was) or Batam time now:
+  the hour of the game is the hour in Batam (UTC+7) and the vehicles and people near the player follow a
+  table of the day (0.10 of steady at 03:00, 1.35 at 17:00 on a working day). The table is an assumption, not
+  measured traffic, and the pause menu says so; nothing is fetched. `test/batam_busy.py`: 6 of 6 (32.3
+  vehicles near the player at 17:30, 24.9 steady, 2.9 at 03:00; the emulated phone 49 against 54 frames a
+  second at the busiest hour; on GitHub's computer that gate failed once, 97 against 117, and passed on the
+  second attempt, 108 against 101). Live traffic needs a key from TomTom or HERE and a server: not built. Not
+  played by hand.
+- Batam map, a height for each building and live traffic that waits for a key (run 23, same branch, not
+  released): `tools/batam_heights.py` reads Google Research's Open Buildings 2.5D Temporal V1 (CC BY 4.0, the
+  2023 layer, 4 m a dot) and writes one height per building into `src/hd/02-batam-heights.js` (166,562 bytes).
+  In the bigger build 215,834 of 264,589 buildings stand as high as that reads (middle 4.5 m, highest 94.0 m,
+  676 of 20 m or more); 48,553 read under 2.5 m and keep the guess, 202 counted by a person in OpenStreetMap
+  keep their count. An estimate from pictures, not a survey, and unreliable on towers; still plain boxes.
+  Google Maps 3D is not used: its terms forbid it whether the game is sold or not. `NeonCoastHD.html` is
+  5,825,870 bytes, `NeonCoast.html` 3,038,402 and carries no heights. The setting Traffic has a third choice,
+  Live: the game asks the sync server (`GET /v1/traffic`) for the speed now against the free speed at twelve
+  points of Batam's main roads and makes the roads near a slow point fuller and slower. **There is no key**
+  (a TomTom account is a person's to open), so the server answers 503 `no_key`, the game says so and runs by
+  the clock; Live was checked against a labelled stand-in only, never against TomTom, and how a speed becomes
+  a crowd is an assumption. Public holidays of 2026 and 2027 count as a Sunday; a phone keeps the busiest hour
+  at 1.15 of steady. `test/batam_hd.py` 12 of 12 on GitHub at the first attempt (H11, H12 new);
+  `test/batam_busy.py` 9 of 9 at the second attempt (B7 to B9 new; the first failed B5, 90 against 112 frames
+  a second, as in the two runs before: that gate passes by its retry, not firmly); `server/test_server.mjs`
+  37 of 37 here. Not played by hand.
+- Batam map, the traffic key and the first measured traffic (run 24, same branch, not released): a TomTom
+  developer account was opened for Juwen with his own second Gmail (free plan, no card; run 23 had said no
+  mailbox of his was on this computer, which was wrong). The key is the Worker's secret `TOMTOM_KEY`, the
+  password is in the Windows Credential Manager of that computer; neither is in the repository. Live,
+  `GET /v1/traffic` answers 200, `source: "tomtom"`, twelve points. The first run showed TomTom answering Jalan
+  Brigjen Katamso with a road 3,987 m away at zoom 10; the server now asks at zoom 15 (all twelve within 8 m),
+  reports the distance as `away`, gives more than 150 m as `error: "far"` and a road TomTom calls closed as
+  `error: "closed"`, and the game leaves such a point to the clock's table (`20eadf4`). `server/test_server.mjs`
+  38 of 38 here. The built game against the real server: Live, 11 points, "Jalan Laksamana Bintan 30 of 36
+  km/h (TomTom), 1.05 x steady", its shares equal to the server's, no driver beside the slow point faster than
+  the share allows. Limits: two readings on one morning, mostly the free speed; a number stands for a 5 to 17
+  km piece and two of the twelve points share a piece; why Jalan Hang Tuah is called closed is not known; the
+  far guard was seen against the stand-in only; speed to crowd is an assumption. GitHub run 48695343744:
+  success, with `havoc` on the slowed-down computer at its old 46 of 47. Not played by hand.
+- Batam map, the server keeps the day (run 25, same branch, not released): the sync server reads the twelve
+  points by itself at every half hour (a Durable Object alarm) and logs each round for 92 days; `GET
+  /v1/traffic/day` gives, for working days and for the weekend, the mean share of the free speed at each point
+  for every half hour that was read. A question that gets no answer is asked once more. Seen live: the alarm's
+  own round of 11 December 2026 15:30:00 in Batam, 12 of 12 points. Four readings that day show the town's
+  roads moving (Sudirman 51 of 60 at 15:30); five points always read their free speed. `server/test_server.mjs`
+  42 of 42 here; GitHub run 48740556583 success. The game is unchanged: it does not use the day's table yet.
+- Batam map, the measured day (run 26, same branch, not released): `tools/batam_traffic_day.py` writes the
+  half hours of the server's log that were read at least three times into the game; with *Batam time now*
+  traffic near a measured road drives at that half hour's mean share of its speed (the number of vehicles
+  stays the assumed table). The block is empty today: the log is four rounds old. Gate B10 of
+  `test/batam_busy.py`. The closed-road rule that nothing could set off is out.
+- Batam map, the day by itself (run 27, same branch, not released): a device with *Live* stored loads again
+  (it stopped at a page error; gate B11 found it); with *Live* on the game fetches the server's measured day
+  once in 24 hours and keeps it on the device, so *Batam time now* has it offline; on a PC the street lamps
+  come on at sunset instead of 16:00. B5 (phone frame rate at the busiest hour) is not settled: seven readings
+  on GitHub from 0.77 to 1.00 of steady, 0.90 over all rounds, limit 0.90. A page on the preview address
+  (`measure/`, from `tools/batam_measure_page.html`) takes the same measurement on a real phone.
+- Batam map, as an app (run 28, same branch, not released): `app/desktop/` (Electron, Windows) and
+  `app/android/` (Capacitor) wrap the one HTML file; `.github/workflows/apps.yml` builds both for every commit,
+  starts the Windows app twice and plays the signed APK's debug twin on an emulator
+  (`app/android/smoke_android.py`): a game starts, its picture is lit, the second start finds the save. The
+  game knows it is inside the app (no install note, no service worker). The APK (4,824,449 bytes) is at
+  https://neon-coast-batam.pages.dev/app/ . The sync server lets the Android app's address in. Not on a real
+  phone yet; no iPhone app; nothing signed for Windows.

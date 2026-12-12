@@ -2,6 +2,8 @@
 // NEON COAST - part 1: constants, helpers, renderer, city generation
 // =====================================================================
 const T = THREE;
+// the second map: the page opened with #batam (parts 3d and 3e). Without it nothing below changes.
+const BATAM = location.hash === '#batam';
 
 // ---------- city layout ----------
 const BLOCK = 64;                 // building block edge (m)
@@ -11,7 +13,7 @@ const N = 10;                     // blocks per side
 const WORLD = N * CELL + ROAD;    // city edge length
 const HALF = WORLD / 2;
 const SHORE = 50;                 // sand ring around the city
-const LIMIT = HALF + SHORE - 3;   // nobody goes past the waterline
+const LIMIT = BATAM ? 1e7 : HALF + SHORE - 3;   // nobody goes past the waterline (Batam keeps its own shore, part 3d)
 const LANE = 3.2;                 // lane centre offset from road centre
 const PARK = 8.3;                 // parked-car offset from road centre
 const WALK = 5;                   // sidewalk width inside a block
@@ -53,7 +55,7 @@ const nodeOf = (x) => clamp(Math.round((x + HALF - ROAD / 2) / CELL), 0, N);
 const headingOf = (d) => Math.atan2(DX[d], DZ[d]);
 
 // ---------- save data ----------
-const SAVE_KEY = 'neon-coast-save-v1';
+const SAVE_KEY = BATAM ? 'neon-coast-batam-v1' : 'neon-coast-save-v1';   // Batam never touches the city's save
 const SAVE_DEFAULTS = { money: 200, mission: 0, packages: [], tune: 0, ferryRuns: 0, ferryBest: 0, fares: 0, fareBest: 0, props: {}, spotted: [], difficulty: 1, quality: 1, sound: 1, steer: 0, tricks: 0, styleBest: 0, driftBest: 0, getaways: 0, styleTold: 0, jumps: [], jumpBest: 0, smashed: 0, havocTold: 0 };
 const save = Object.assign({}, SAVE_DEFAULTS);
 try {
@@ -110,6 +112,23 @@ sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.4;
 const headlight = new T.SpotLight(0xfff2cf, 0, 70, 0.62, 0.55, 1.1);
 scene.add(hemi, sun, sun.target, headlight, headlight.target);
+
+// ---------- look test (part 1b): one district built at a higher level of detail ----------
+// In the city: off unless the address has ?look=1. On the Batam map (run 16): on, unless the address has
+// ?look=0 or the screen is a phone's (a finger for a pointer); there it is the sky as a light source, the
+// shaped cars, their paint and the grade. The beach blocks of the first job's drive hand their buildings
+// over to part 1b: the old walls and dressing of those buildings are taken out again after they are made,
+// so every random stream runs as before and the city (and what you can bump into) is the same either way.
+const LOOK = {
+  on: /[?&]look(=1)?(&|$)/.test(location.search)
+    || (BATAM && !/[?&]look=0(&|$)/.test(location.search) && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)),
+  zone: (i, j) => !BATAM && i >= N - 2 && j >= 4 && j <= 7,     // the island has no beach blocks
+  buildings: [],
+  ground: null,
+  under: [],                      // what lies on or under the ground plane: left out of the wet-road reflection
+  mirrorSize: 3,                  // the wet road's mirror is this many times smaller than the picture, each way
+  mirrorEvery: 2,                 // and is drawn again every so many frames
+};
 
 // ---------- materials and small builders ----------
 const boxGeo = new T.BoxGeometry(1, 1, 1);
@@ -293,6 +312,8 @@ function buildGround() {
   water.rotation.x = -Math.PI / 2;
   water.position.y = -0.7;
   scene.add(sand, water);
+  LOOK.ground = city;
+  LOOK.under.push(city, sand, water);
 }
 
 // ---------- buildings ----------
@@ -613,6 +634,32 @@ function shapeBuilding(block, x0, x1, z0, z1, h, waist, step, top, col, mural) {
   }
 }
 
+// look test: remember how long every list is before a building is made, and cut them back afterwards
+function lookMark() {
+  const counts = {};
+  for (const text in signs) counts[text] = signs[text].length;
+  return {
+    lists: [neonBars, trimBoxes, trimWedges, trimDrums, roofBits, murals, hipRoofs].map((list) => list.length),
+    bufs: [bld, shopWalls].map((buf) => [buf.pos.length, buf.nor.length, buf.uv.length, buf.col.length, buf.idx.length]),
+    signs: counts,
+  };
+}
+function lookTake(mark, building) {
+  [neonBars, trimBoxes, trimWedges, trimDrums, roofBits, murals, hipRoofs].forEach((list, k) => {
+    list.length = mark.lists[k];
+  });
+  [bld, shopWalls].forEach((buf, k) => {
+    const [pos, nor, uv, col, idx] = mark.bufs[k];
+    buf.pos.length = pos;
+    buf.nor.length = nor;
+    buf.uv.length = uv;
+    buf.col.length = col;
+    buf.idx.length = idx;
+  });
+  for (const text in signs) signs[text].length = mark.signs[text] || 0;
+  LOOK.buildings.push(building);
+}
+
 function yardTexture() {
   const c = mkCanvas(256, 256);
   const g = c.getContext('2d');
@@ -916,6 +963,7 @@ function buildBlocks() {
         const tiered = block.type === 'downtown' && h > 42 && RT() < 0.7;
         const waist = tiered ? Math.round(h * (0.42 + RT() * 0.28)) : h;
         const step = tiered ? 2.2 + RT() * 1.6 : 0;
+        const lookMarks = LOOK.on && LOOK.zone(i, j) ? lookMark() : null;
         addBox(bx0, bx1, bz0, bz1, 0, waist, col, R, shops);
         if (tiered) addBox(bx0 + step, bx1 - step, bz0 + step, bz1 - step, waist, h, col, RT);
         block.boxes.push({ x0: bx0, x1: bx1, z0: bz0, z1: bz1, h });
@@ -932,6 +980,7 @@ function buildBlocks() {
         const chance = block.type === 'downtown' ? 0.5 : block.type === 'beach' ? 0.75 : block.type === 'suburb' ? 0.12 : 0;
         if (R() < chance) neonBand(bx0, bx1, bz0, bz1, waist - 0.7, pickR(NEON));
         if (R() < chance) neonBand(bx0, bx1, bz0, bz1, SHOP_H + 0.1, pickR(NEON));
+        if (lookMarks) lookTake(lookMarks, { block, i, j, x0: bx0, x1: bx1, z0: bz0, z1: bz1, h, col });
       }
       // street trees on the pavement of the inland districts (never mid-block or at the corners)
       if (block.type === 'suburb' || block.type === 'downtown') {
@@ -1880,6 +1929,7 @@ function updateSky(dt, fx, fz) {
   stars.position.copy(camera.position);
   sunDisc.visible = sy > -0.12;
   sunDisc.position.set(camera.position.x + sx * 1700, camera.position.y + sy * 1700, camera.position.z + 620);
+  if (LOOK.on) updateLook();
 }
 
 // ---------- collision queries ----------

@@ -298,7 +298,10 @@ function aimAssist() {
 }
 
 // ---------- full screen ----------
-const standalone = navigator.standalone === true
+// The installed app (app/desktop, app/android) names itself in the user agent: there is nothing to install from inside it,
+// and its files come from the app itself, so it needs no service worker.
+const inApp = /\bNeonCoastApp\//.test(navigator.userAgent);
+const standalone = inApp || navigator.standalone === true
   || !!(window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches));
 function goFullscreen() {
   // Android only: the iPhone has no full screen for web pages (the home-screen icon gives it instead)
@@ -326,7 +329,22 @@ if (onWeb) {
     document.head.appendChild(link);
   }
   const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || local)) {
+  if ('serviceWorker' in navigator && !inApp && (location.protocol === 'https:' || local)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Chrome and Edge (Android, Windows, macOS) say when the page can be installed: then there is a button for it.
+  // Safari says nothing; the line of text under HOW TO PLAY tells an iPhone what to tap.
+  let installOffer = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installOffer = e;
+    $('btn-install').classList.remove('hidden');
+  });
+  $('btn-install').onclick = () => {
+    if (!installOffer) return;
+    installOffer.prompt();
+    installOffer = null;
+    $('btn-install').classList.add('hidden');
+  };
+  window.addEventListener('appinstalled', () => $('btn-install').classList.add('hidden'));
 }

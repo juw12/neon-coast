@@ -2,3 +2,11 @@ test/shots/
 test/*-result.json
 test/drive-result-*.json
 __pycache__/
+tools/.batam-cache/
+server/.wrangler/
+NeonCoastHD.html
+node_modules/
+package-lock.json
+app/desktop/site/
+app/android/www/
+app/android/android/

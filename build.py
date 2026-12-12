@@ -1,11 +1,33 @@
-"""Bundle the game into one offline HTML file: NeonCoast.html."""
+"""Bundle the game into one offline HTML file: NeonCoast.html.
+
+When src/hd/ holds the picture of Batam from above (tools/batam_aerial.py writes it) and the buildings
+OpenStreetMap does not have (tools/batam_houses.py), a second, bigger file is built beside it:
+NeonCoastHD.html, the same game with both inside. It is not committed.
+"""
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).parent
 THREE_URL = "https://unpkg.com/three@0.149.0/build/three.min.js"
 THREE_FILE = ROOT / "vendor" / "three.min.js"
-PARTS = ["01-world.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js", "04-main.js"]
+# 00-batam-data.js is the second map as one packed string (tools/batam_import.py writes it); 3d reads it, 3e draws
+# the island, 3f stands the landmarks on it, 3g drives it, 3h is the vehicle model, 3i the paid runs and 3j the police.
+# 01b is the higher level of detail (materials, shaped cars, film grade); the city needs ?look=1 for it.
+# 05 and 06 come after the game has started: 05 puts you back where you stopped on Batam, 06 is the optional account
+PARTS = ["00-batam-data.js", "01-world.js", "01b-look.js", "02-entities.js", "03-systems.js", "03b-touch.js", "03c-havoc.js",
+         "03d-batam-data.js", "03e-batam-world.js", "03f-batam-landmarks.js", "03g-batam-play.js", "03h-batam-physics.js", "03i-batam-jobs.js", "03j-batam-police.js", "04-main.js",
+         "05-batam-resume.js", "06-account.js"]
+# what only the bigger build carries, put in front of the game
+HD_PARTS = ["00-batam-aerial.js", "01-batam-houses.js"]
+# the heights are read off the built game (tools/batam_heights.py), so the bigger build is made without them first
+HD_HEIGHTS = "02-batam-heights.js"
+HD_HEIGHTS_CREDIT = (" Building heights: Google Research, Open Buildings 2.5D Temporal V1 (2023), CC BY 4.0;"
+                     " an estimate from Sentinel-2 pictures, not a survey.")
+HD_CREDIT = (" The picture of Batam from above: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH "
+             "(Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0."
+             " The buildings OpenStreetMap does not have: Overture Maps Foundation (ODbL), footprints of"
+             " Google Open Buildings and Microsoft ML Buildings.")
+CREDIT_END = "heights from NASA SRTM.</p>"
 
 
 def main():
@@ -20,13 +42,30 @@ def main():
         if "</script" in code.lower():
             raise SystemExit(f"{label} contains a closing script tag and cannot be inlined")
 
-    page = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
-    page = page.replace("/*__THREE__*/", three).replace("/*__GAME__*/", game)
+    template = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
+    page = template.replace("/*__THREE__*/", three).replace("/*__GAME__*/", game)
     out = ROOT / "NeonCoast.html"
     # the same bytes whichever system builds it: the file has had Windows line ends since 1.0
     with open(out, "w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(page)
     print(f"{out}  {out.stat().st_size / 1024:.0f} KB, game code {len(game.splitlines())} lines")
+
+    hd = [ROOT / "src" / "hd" / name for name in HD_PARTS]
+    if all(path.exists() for path in hd):
+        if CREDIT_END not in template:
+            raise SystemExit("the credits have moved: the bigger build has nowhere to name its picture")
+        credit = HD_CREDIT
+        heights = ROOT / "src" / "hd" / HD_HEIGHTS
+        if heights.exists():
+            hd.append(heights)
+            credit += HD_HEIGHTS_CREDIT
+        extra = "\n".join(path.read_text(encoding="utf-8") for path in hd)
+        page = template.replace(CREDIT_END, CREDIT_END[:-4] + credit + "</p>")
+        page = page.replace("/*__THREE__*/", three).replace("/*__GAME__*/", extra + "\n" + game)
+        out = ROOT / "NeonCoastHD.html"
+        with open(out, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(page)
+        print(f"{out}  {out.stat().st_size / 1024:.0f} KB, with the picture from above and the further buildings")
 
 
 if __name__ == "__main__":

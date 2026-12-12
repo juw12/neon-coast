@@ -18,18 +18,31 @@ on:
   pull_request:
     paths-ignore:
       - "**.md"
+  # By hand, one job alone if its id is given (batam-resume, say): a new suite can be tried in ten minutes
+  # without the forty jobs around it. A pull request always runs them all.
   workflow_dispatch:
+    inputs:
+      only:
+        description: "the id of the one job to run (build, batam, batam-physics, batam-map, batam-jobs, batam-police, batam-resume, batam-look, batam-hd, batam-busy, suite); empty: all. live-app: the app on the internet, by hand only"
+        required: false
+        default: ""
+      os:
+        description: "for batam-resume alone, when GitHub's Macs are full: windows-latest or ubuntu-latest (no graphics card, slow); empty: macos-latest"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: suites-${{ github.ref }}
+  # a job started alone by hand does not cancel, and is not cancelled by, the same job on another computer
+  group: suites-${{ github.ref }}-${{ github.event.inputs.only }}-${{ github.event.inputs.os }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: NeonCoast.html is the build of src/
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'build' }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -42,9 +55,694 @@ jobs:
           python build.py
           git diff --stat --exit-code -- NeonCoast.html
           if ($LASTEXITCODE -ne 0) { Write-Error "NeonCoast.html is not the build of src/"; exit 1 }
+      # the page fetches nothing by itself, and adds the Pro script at the released address only
+      - name: Where the game asks for the Pro pass
+        shell: pwsh
+        run: |
+          node test/pro_line.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error "test/pro_line.mjs failed"; exit 1 }
+
+  # The second map has a pass line of its own (test/batam.py): roads and landmarks against raw OpenStreetMap
+  # positions, a scripted drive from the ferry terminal to the Barelang bridge, the frame rate of an emulated
+  # phone against the build of main, the game with the network off. Its fifth check hands ten screenshots
+  # without labels to a judge: tools/batam_judge.py, a vision model asked one picture a call with the list of
+  # the eight places. Which model: the repository variable BATAM_JUDGE_URL (a chat-completions address that
+  # takes pictures), the secret BATAM_JUDGE_KEY and the variable BATAM_JUDGE_MODEL. None is set yet, and the
+  # default, GitHub Models, answers every request with the two letters OK (2026-12-08, and runs 48463597411
+  # and 48474486218), so the check says NOT RUN and why. A person can judge: tools/batam_judge_page.py.
+  batam:
+    name: batam (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam' }}
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      models: read
+    env:
+      PYTHONUTF8: "1"
+      NEON_FPS_UNCAPPED: "1"
+      BATAM_JUDGE: python ${{ github.workspace }}/tools/batam_judge.py {files}
+      BATAM_JUDGE_URL: ${{ vars.BATAM_JUDGE_URL }}
+      BATAM_JUDGE_KEY: ${{ secrets.BATAM_JUDGE_KEY }}
+      BATAM_JUDGE_MODEL: ${{ vars.BATAM_JUDGE_MODEL }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The build of main, for the frame-rate check
+        run: git fetch --depth 1 origin main:refs/remotes/origin/main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the pass line, up to three times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $log = "logs/batam-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^BATAM \d/6" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) ")) {
+              $text = $line.Line
+              if ($text.Length -gt 500) { $text = $text.Substring(0, 500) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed three times." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-head
+          path: |
+            logs/
+            test/batam-result.json
+            test/batam-drive-result.json
+            test/shots/batam/judge/
+            test/shots/batam/judge-key.json
+            test/shots/batam/judge-reply.txt
+            test/shots/batam/drive-arrived.png
+          if-no-files-found: ignore
+
+  # How the Batam map drives (test/batam_physics.py, gates P1 to P9 of hone/rubric-batam-physics.md): braking,
+  # acceleration, top speed, cornering, the lean of a motorbike, slopes, walls and the sea, read from the built
+  # game against cited real figures, for the driving the map had before and for the model that replaced it.
+  batam-physics:
+    name: batam physics (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-physics' }}
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      NEON_CHROME_ARGS: --disable-gpu-vsync --disable-frame-rate-limit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: The arithmetic of the model, outside a browser
+        run: node test/batam_physics_core.js
+
+      - name: Run the gates, up to three times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam physics, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $log = "logs/batam-physics-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam_physics.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            if (Test-Path test/batam-physics-result.json) { Copy-Item test/batam-physics-result.json "logs/batam-physics-result-$attempt.json" }
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^PHYSICS \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) |^console errors")) {
+              $text = $line.Line
+              if ($text.Length -gt 600) { $text = $text.Substring(0, 600) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed three times." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs and the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-physics-head
+          path: |
+            logs/
+            test/batam-physics-result.json
+            test/batam-physics-facts.md
+          if-no-files-found: ignore
+
+  # Finding a place on the Batam map and getting there (test/batam_map.py, M1 to M8): Ocarina and the other
+  # sights against their raw OpenStreetMap positions, M then a name then Enter, the map that stays open when
+  # the mouse is let go (until 2026-12-08 that paused the game and shut it), the world that waits meanwhile,
+  # a phone held both ways, and the scripted driver from the ferry terminal to Ocarina.
+  batam-map:
+    name: batam map (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-map' }}
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      NEON_CHROME_ARGS: --disable-gpu-vsync --disable-frame-rate-limit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the checks, up to three times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam map, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $log = "logs/batam-map-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam_map.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            if (Test-Path test/batam-map-result.json) { Copy-Item test/batam-map-result.json "logs/batam-map-result-$attempt.json" }
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^BATAM MAP \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) |^console errors")) {
+              $text = $line.Line
+              if ($text.Length -gt 900) { $text = $text.Substring(0, 900) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed three times." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs and the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-map-head
+          path: |
+            logs/
+            test/batam-map-result.json
+          if-no-files-found: ignore
+
+  # Carrying on where you stopped, and the account (test/batam_resume.py, R1 to R14): the Continue button of the
+  # Batam map (spot, vehicle, hour, destination), saves that are wrong, the optional sign-in between a PC
+  # and a phone, and the folder of the preview address as an app that opens with the network off. The account talks to the sync server of server/ (a Cloudflare Worker); here the same worker
+  # runs on this computer on an empty store (server/local.mjs, node 24 for its SQLite), so nothing leaves it.
+  # Before the browser: the server's own checks and the account's logic between pretend devices, in node.
+  # The browser keeps its frame cap here, as in gates, smoke and touch: this suite takes pictures and clicks
+  # buttons, and with the cap off one attempt in three of run 48099463049 waited 30 s for a click and stopped.
+  # It measures no frame rate.
+  batam-resume:
+    name: batam resume (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-resume' }}
+    runs-on: ${{ github.event.inputs.os || 'macos-latest' }}
+    timeout-minutes: ${{ github.event.inputs.os && 60 || 45 }}
+    env:
+      PYTHONUTF8: "1"
+      # On a computer without a graphics card a load of the Batam map takes longer than the 30 s the suite
+      # waits (run 48100995473: Windows, 2 of 11 three times, every stop a page that was not there in 30 s).
+      # There it waits four times as long. No limit of a check is changed by that.
+      NEON_PATIENCE: ${{ github.event.inputs.os && '4' || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: The sync server and the account's logic, outside a browser
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          node --version
+          $server = Start-Process node -ArgumentList "server/local.mjs", "8787" -PassThru
+          Start-Sleep -Seconds 2
+          node server/test_server.mjs http://127.0.0.1:8787 *>&1 | Tee-Object -FilePath logs/server.txt
+          $serverCode = $LASTEXITCODE
+          Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+          node test/account_logic.mjs *>&1 | Tee-Object -FilePath logs/account-logic.txt
+          $logicCode = $LASTEXITCODE
+          $summary = @("### batam resume: the server and the account's logic (node)", "")
+          $summary += "- server/test_server.mjs: exit $serverCode. " + (Get-Content logs/server.txt | Select-Object -Last 1)
+          $summary += "- test/account_logic.mjs: exit $logicCode. " + (Get-Content logs/account-logic.txt | Select-Object -Last 1)
+          foreach ($line in (Select-String -Path logs/server.txt, logs/account-logic.txt -CaseSensitive -Pattern "^FAIL")) { $summary += "    - " + $line.Line }
+          $summary += ""
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if ($serverCode -ne 0 -or $logicCode -ne 0) { exit 1 }
+
+      - name: Run the checks, up to three times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam resume, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $log = "logs/batam-resume-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam_resume.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            if (Test-Path test/batam-resume-result.json) { Copy-Item test/batam-resume-result.json "logs/batam-resume-result-$attempt.json" }
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^BATAM RESUME \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) |^console errors")) {
+              $text = $line.Line
+              if ($text.Length -gt 900) { $text = $text.Substring(0, 900) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed three times." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs, the figures and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-resume
+          path: |
+            logs/
+            test/batam-resume-result.json
+            test/shots/resume-*.png
+          if-no-files-found: ignore
+
+  # The paid runs of the Batam map (test/batam_jobs.py, gates J1 to J7): the offer, the clock and the pay from the
+  # length of the planned way, the quick bonus, running out of time, the ring of eight, what a reload keeps, and
+  # that a destination the player set is never taken away.
+  batam-jobs:
+    name: batam jobs (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-jobs' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      NEON_CHROME_ARGS: --disable-gpu-vsync --disable-frame-rate-limit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the gates, up to two times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam jobs, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $log = "logs/batam-jobs-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam_jobs.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^JOBS \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL) |^console errors")) {
+              $text = $line.Line
+              if ($text.Length -gt 600) { $text = $text.Substring(0, 600) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed twice." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs, the figures and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-jobs
+          path: |
+            logs/
+            test/batam-jobs-result.json
+            test/shots/batam/jobs-*.png
+          if-no-files-found: ignore
+
+  # The police on the Batam map (test/batam_police.py, gates P1 to P13): a crime gives a star, a patrol car joins
+  # on a road and comes over the roads, an arrest ends at the nearest police station of OpenStreetMap, a chase
+  # by car (driven three times) keeps to the tarmac and does not ram, a getaway pays by the rule, the stars end
+  # where no patrol car can come, a bump counts only when the player drove into it, a walker waits at the kerb,
+  # the hospital, the helicopter, a clean console, and a patrol car on a call in a quiet town only while the
+  # traffic is on.
+
+  batam-police:
+    name: batam police (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-police' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      NEON_CHROME_ARGS: --disable-gpu-vsync --disable-frame-rate-limit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the gates, up to two times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam police, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $log = "logs/batam-police-$attempt.txt"
+            "::group::attempt $attempt"
+            python test/batam_police.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^POLICE \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL) |^console errors")) {
+              $text = $line.Line
+              if ($text.Length -gt 600) { $text = $text.Substring(0, 600) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += ""
+          $summary += $(if ($passedAt) { "Passed on attempt $passedAt." } else { "Failed twice." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs, the figures and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-police
+          path: |
+            logs/
+            test/batam-police-result.json
+            test/shots/batam/police-*.png
+          if-no-files-found: ignore
+
+  # The app where it is live (test/live_app.py, L1 to L9): the preview address and the sync server on the
+  # internet, in real Chrome and in WebKit (Safari's engine). Never part of a pull request's run and tried
+  # once only: it makes one account on the live server, which lets one address make five an hour, and
+  # deletes it again. Started by hand after the preview and the server have been put up:
+  #   gh workflow run suites.yml --ref <branch> -f only=live-app
+  live-app:
+    name: the live app, Chrome and WebKit (this commit against the preview address)
+    if: ${{ github.event.inputs.only == 'live-app' }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner) and WebKit
+        run: |
+          python -m pip install --quiet playwright
+          python -m playwright install webkit
+
+      - name: Run the checks, once
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          python test/live_app.py *>&1 | Tee-Object -FilePath logs/live-app.txt
+          $code = $LASTEXITCODE
+          $summary = @("### the live app, this commit", "")
+          $summary += "- exit $code. " + (Select-String -Path logs/live-app.txt -Pattern "^LIVE APP \d+/\d+" | Select-Object -Last 1).Line
+          foreach ($line in (Select-String -Path logs/live-app.txt -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN) |^console errors|tidying")) {
+            $text = $line.Line
+            if ($text.Length -gt 900) { $text = $text.Substring(0, 900) }
+            $summary += "    - $text"
+          }
+          $summary += ""
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          exit $code
+
+      - name: Keep the log, the figures and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-live-app
+          path: |
+            logs/
+            test/live-app-result.json
+            test/shots/live-*.png
+          if-no-files-found: ignore
+
+  # The higher level of detail: on the Batam map (test/batam_look.py, K1 to K7: off with ?look=0 and on a phone,
+  # seven shaped kinds of car, a day of the clock, a clean console, the frame rate on against off) and in the
+  # city (test/look.py, L1 to L5, as the look test of the Mac was checked). The pictures are kept.
+  batam-look:
+    name: batam look (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-look' }}
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the gates, up to two times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam look, this commit", "")
+          $failed = 0
+          # the city's check measures its frame rate in the one browser it opens, so that one runs with the cap off;
+          # the island's takes pictures with the cap on and opens a second browser for the frame rate
+          foreach ($suite in @(@("batam-look", "test/batam_look.py", "^BATAM LOOK \d+/\d+", ""), @("city-look", "test/look.py", "^LOOK \d+/\d+", "--disable-gpu-vsync --disable-frame-rate-limit"))) {
+            $env:NEON_CHROME_ARGS = $suite[3]
+            $passedAt = 0
+            for ($attempt = 1; $attempt -le 2; $attempt++) {
+              $log = "logs/$($suite[0])-$attempt.txt"
+              "::group::$($suite[0]) attempt $attempt"
+              python $suite[1] *>&1 | Tee-Object -FilePath $log
+              $code = $LASTEXITCODE
+              "::endgroup::"
+              $summary += "- $($suite[0]) attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern $suite[2] | Select-Object -Last 1).Line
+              foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL) ")) {
+                $text = $line.Line
+                if ($text.Length -gt 700) { $text = $text.Substring(0, 700) }
+                $summary += "    - $text"
+              }
+              if ($code -eq 0) { $passedAt = $attempt; break }
+            }
+            $summary += $(if ($passedAt) { "  $($suite[0]) passed on attempt $passedAt." } else { "  $($suite[0]) failed twice." })
+            $summary += ""
+            if (-not $passedAt) { $failed++ }
+          }
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if ($failed) { exit 1 }
+
+      - name: Keep the logs, the figures and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-look
+          path: |
+            logs/
+            test/batam-look-result.json
+            test/shots/batam/look-*.png
+          if-no-files-found: ignore
+
+  # The bigger offline build: NeonCoastHD.html, the same game with a picture of Batam from above inside
+  # (src/hd/00-batam-aerial.js, made by tools/batam_aerial.py). build.py writes it here; test/batam_hd.py, H1 to H12:
+  # the small file carries no picture, the bigger one opens with the network off, the picture lies where the map
+  # says, the far sheet is that picture, the credits, an emulated phone, the frame rate against the small build,
+  # the further buildings (H8 to H10) and a height for each building from Open Buildings 2.5D (H11, H12).
+  # The built file is kept with the logs.
+  batam-hd:
+    name: batam hd, the bigger offline build (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-hd' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Build both files
+        shell: pwsh
+        run: |
+          python build.py
+          git diff --stat --exit-code -- NeonCoast.html
+          if ($LASTEXITCODE -ne 0) { Write-Error "NeonCoast.html is not the build of src/"; exit 1 }
+          if (-not (Test-Path NeonCoastHD.html)) { Write-Error "build.py did not write NeonCoastHD.html"; exit 1 }
+
+      - name: Run the gates, up to two times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam hd, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $log = "logs/batam-hd-$attempt.txt"
+            "::group::batam-hd attempt $attempt"
+            python test/batam_hd.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^BATAM HD \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN)")) {
+              $text = $line.Line
+              if ($text.Length -gt 700) { $text = $text.Substring(0, 700) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += $(if ($passedAt) { "  batam-hd passed on attempt $passedAt." } else { "  batam-hd failed twice." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the bigger build, the logs, the figures and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonCoastHD
+          path: |
+            NeonCoastHD.html
+            logs/
+            test/batam-hd-result.json
+            test/shots/batam/hd-*.png
+          if-no-files-found: ignore
+
+
+  # How busy the roads are by the clock in Batam (part 3k of src/03g-batam-play.js): test/batam_busy.py, B1 to B11.
+  # Steady is where the game starts and is as it was; "Batam time now" takes the hour at UTC+7 and a table of the
+  # day. The table is an assumption, not measured traffic: the gates check that the game does what the table
+  # says, at fixed instants and at this moment, on the road, in the pause menu, and at what frame rate.
+  batam-busy:
+    name: batam busy, traffic by the clock in Batam (this commit)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'batam-busy' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # B8 and B9 start server/local.mjs (the sync server on this machine, with a stand-in for the speed source)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Playwright (Chrome is on the runner)
+        run: python -m pip install --quiet playwright
+
+      - name: Run the gates, up to two times
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $summary = @("### batam busy, this commit", "")
+          $passedAt = 0
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $log = "logs/batam-busy-$attempt.txt"
+            "::group::batam-busy attempt $attempt"
+            python test/batam_busy.py *>&1 | Tee-Object -FilePath $log
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            $summary += "- attempt ${attempt}: exit $code. " + (Select-String -Path $log -Pattern "^BATAM BUSY \d+/\d+" | Select-Object -Last 1).Line
+            foreach ($line in (Select-String -Path $log -CaseSensitive -Pattern "^(PASS|FAIL|NOT RUN)")) {
+              $text = $line.Line
+              if ($text.Length -gt 700) { $text = $text.Substring(0, 700) }
+              $summary += "    - $text"
+            }
+            if ($code -eq 0) { $passedAt = $attempt; break }
+          }
+          $summary += $(if ($passedAt) { "  batam-busy passed on attempt $passedAt." } else { "  batam-busy failed twice." })
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $summary
+          if (-not $passedAt) { exit 1 }
+
+      - name: Keep the logs and the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-batam-busy
+          path: |
+            logs/
+            test/batam-busy-result.json
+          if-no-files-found: ignore
 
   suite:
     name: ${{ matrix.suite }} (${{ matrix.game }}${{ matrix.os != 'macos-latest' && ', a slow computer' || '' }})
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'suite' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     # the last release and the slow computer are there to compare with: they do not fail the pull request

@@ -1,0 +1,14 @@
+{
+  "name": "neon-coast-batam-android",
+  "version": "0.28.0",
+  "description": "Neon Coast, the Batam map, as an Android app.",
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neon Coast Batam: frame rate of this device at the busiest hour</title>
+<link rel="icon" href="data:,">
+<style>
+html, body { margin: 0; height: 100%; background: #10141a; color: #e8ecf1; font: 16px/1.45 system-ui, sans-serif; }
+#intro, #result { max-width: 720px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 21px; }
+button { font: inherit; font-weight: 600; padding: 12px; width: 100%; margin-top: 8px; border: 0; border-radius: 8px; background: #2bb673; color: #06120b; }
+#stage { position: fixed; inset: 0; display: none; }
+#stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+#bar { position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 4px 10px; font-size: 13px; background: rgba(0, 0, 0, 0.72); pointer-events: none; }
+#result { display: none; }
+#out { white-space: pre-wrap; font: 14px/1.5 ui-monospace, Consolas, monospace; background: #0b0e13; padding: 12px; border-radius: 8px; }
+.pass { color: #2bb673; } .fail { color: #ff7b72; }
+</style></head><body>
+<div id="intro">
+<h1>Frame rate of this device at the busiest hour</h1>
+<p>This page plays the Batam map by itself, three times with the traffic of a working day at its busiest hour and three times with the
+steady traffic, and counts the pictures drawn in three seconds each time. It is the same measurement as gate B5 of
+<code>test/batam_busy.py</code>, on this device instead of an emulated phone. It takes about three minutes.</p>
+<p>Hold the phone sideways, keep the screen on and do not touch it until the numbers show. Your saved game and settings are put aside
+first and put back at the end.</p>
+<button id="go">Start</button>
+<p id="held" class="fail"></p>
+</div>
+<div id="stage"><div id="bar"></div></div>
+<div id="result"><h1 id="verdict"></h1><div id="out"></div><button id="copy">Copy the numbers</button></div>
+<script>
+'use strict';
+const BACKUP = 'neon-coast-measure-backup-v1';
+const SHARE = 0.90;                       // the limit of gate B5
+const asked = new URLSearchParams(location.search);
+const ROUNDS = Math.max(1, Math.min(7, +asked.get('rounds') || 3));
+const WAIT = 150000;
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const median = (list) => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// The player's own store: put aside before the first load, put back after the last. A measurement that was cut short
+// (the tab closed) leaves the copy behind, and the next visit of this page puts it back before anything else.
+function putAside() {
+  const all = {};
+  for (let k = 0; k < localStorage.length; k++) { const key = localStorage.key(k); if (key !== BACKUP) all[key] = localStorage.getItem(key); }
+  localStorage.setItem(BACKUP, JSON.stringify(all));
+}
+function putBack() {
+  const text = localStorage.getItem(BACKUP);
+  if (text === null) return false;
+  const all = JSON.parse(text);
+  localStorage.clear();
+  for (const key of Object.keys(all)) localStorage.setItem(key, all[key]);
+  return true;
+}
+function empty() {
+  const copy = localStorage.getItem(BACKUP);
+  localStorage.clear();
+  if (copy !== null) localStorage.setItem(BACKUP, copy);
+}
+if (putBack()) $('held').textContent = 'An earlier measurement was cut short. Your saved game has been put back.';
+
+async function until(test, what) {
+  const t0 = performance.now();
+  for (;;) {
+    let ok = false;
+    try { ok = test(); } catch (e) { ok = false; }
+    if (ok) return;
+    if (performance.now() - t0 > WAIT) throw new Error('waited ' + WAIT / 1000 + ' s for ' + what);
+    await sleep(200);
+  }
+}
+
+// one state on a page of its own, as the gate does it: a new player, the hour set before the start, ten seconds for the
+// streets to fill, then the pictures of three seconds
+async function one(label, round) {
+  const say = (text) => { $('bar').textContent = 'round ' + round + ' of ' + ROUNDS + ', ' + label + ': ' + text; };
+  empty();
+  const frame = document.createElement('iframe');
+  frame.src = '../batam/#batam';
+  $('stage').appendChild(frame);
+  try {
+    say('loading the map');
+    await until(() => frame.contentWindow.NEON && frame.contentWindow.NEON.state === 'title' && frame.contentWindow.NEON.batam && frame.contentWindow.NEON.batam.phys, 'the title screen');
+    const w = frame.contentWindow, N = w.NEON, busy = N.batam.busy;
+    const table = busy.hours.work;
+    let peak = 0;
+    for (let h = 1; h < 24; h++) if (table[h] > table[peak]) peak = h;
+    busy.at = Date.UTC(2026, 11, 10, peak - 7);          // a Thursday, the table's busiest hour in Batam (UTC+7)
+    N.save.busy = label === 'steady' ? 0 : 1;
+    w.document.getElementById('btn-new').click();
+    await until(() => N.state === 'play', 'the game to start');
+    say('the streets fill up');
+    await sleep(10000);
+    say('counting pictures');
+    let rate = await new Promise((done) => {
+      let frames = 0; const t0 = performance.now();
+      const tick = () => { frames++; performance.now() - t0 < 3000 ? w.requestAnimationFrame(tick) : done(frames / 3); };
+      w.requestAnimationFrame(tick);
+      setTimeout(() => done(frames / 3), 12000);
+    });
+    const canvas = w.document.querySelector('canvas');
+    const size = canvas ? [canvas.width, canvas.height] : null;
+    return {
+      rate, peak, mode: busy.mode, level: busy.level, cap: N.CROWD.traffic[N.gfx.crowd ? 0 : 1],
+      moving: N.vehicles.filter((v) => v.driver === 'ai').length, people: N.peds.length,
+      gfx: { ratio: N.gfx.ratio, shadows: N.gfx.shadows, glow: N.gfx.glow }, size, state: N.state,
+    };
+  } finally {
+    frame.remove();
+    await sleep(400);                                    // the page that goes away may still write its save
+  }
+}
+
+async function run() {
+  $('intro').style.display = 'none';
+  $('stage').style.display = 'block';
+  let lock = null;
+  // not waited for: a browser that never answers the request must not hold the measurement up
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((held) => { lock = held; }, () => {}); } catch (e) { lock = null; }
+  putAside();
+  const got = { busy: [], steady: [] };
+  let fault = '';
+  try {
+    for (let round = 1; round <= ROUNDS; round++) {
+      for (const label of round % 2 ? ['busy', 'steady'] : ['steady', 'busy']) got[label].push(await one(label, round));
+    }
+  } catch (e) {
+    fault = String(e && e.message || e);
+  }
+  $('stage').style.display = 'none';
+  const back = putBack();
+  localStorage.removeItem(BACKUP);
+  if (lock) lock.release().catch(() => {});
+  show(got, fault, back);
+}
+
+function show(got, fault, back) {
+  const rates = { busy: got.busy.map((r) => r.rate), steady: got.steady.map((r) => r.rate) };
+  const whole = !fault && rates.busy.length === ROUNDS && rates.steady.length === ROUNDS;
+  const lines = [];
+  let ok = false;
+  if (whole) {
+    const mid = { busy: median(rates.busy), steady: median(rates.steady) };
+    const last = { busy: got.busy[ROUNDS - 1], steady: got.steady[ROUNDS - 1] };
+    const share = mid.busy / Math.max(mid.steady, 1e-9);
+    const playing = got.busy.concat(got.steady).every((r) => r.state === 'play' && r.rate >= 1);
+    ok = playing && share >= SHARE && last.busy.mode === 'clock' && last.steady.mode === 'steady' && last.busy.cap > last.steady.cap;
+    const row = (label) => label + ': ' + mid[label].toFixed(0) + ' pictures a second (' + rates[label].map((v) => v.toFixed(0)).join(', ') + '), '
+      + last[label].moving + ' vehicles driving of ' + last[label].cap + ' allowed, ' + last[label].people + ' people, level ' + last[label].level.toFixed(2)
+      + ', drawn at ' + (last[label].size ? last[label].size.join(' x ') : '?') + ' (ratio ' + last[label].gfx.ratio + ', shadows ' + last[label].gfx.shadows + ', glow ' + last[label].gfx.glow + ')';
+    lines.push('busiest hour of a working day (' + String(last.busy.peak).padStart(2, '0') + ':00 in Batam) against steady, ' + ROUNDS + ' rounds each');
+    lines.push(row('busy'));
+    lines.push(row('steady'));
+    lines.push('share: ' + share.toFixed(2) + ' (the limit of gate B5 is ' + SHARE.toFixed(2) + ')');
+    if (Math.abs(mid.busy - mid.steady) < 2 && [30, 60, 90, 120, 144].some((hz) => Math.abs(mid.steady - hz) < 3)) {
+      lines.push('both states reach what this screen can show; a share of 1.00 here says the busy hour is not held back, not how much is to spare');
+    }
+    $('verdict').textContent = ok ? 'Pass: ' + share.toFixed(2) + ' of steady' : 'Fail: ' + share.toFixed(2) + ' of steady';
+  } else {
+    lines.push('not finished: ' + (fault || 'a round is missing'));
+    lines.push('busy: ' + rates.busy.map((v) => v.toFixed(0)).join(', ') + '; steady: ' + rates.steady.map((v) => v.toFixed(0)).join(', '));
+    $('verdict').textContent = 'Not finished';
+  }
+  $('verdict').className = ok ? 'pass' : 'fail';
+  lines.push('saved game and settings put back: ' + (back ? 'yes' : 'NO'));
+  lines.push('device: ' + navigator.userAgent);
+  lines.push('screen ' + screen.width + ' x ' + screen.height + ' at ' + devicePixelRatio + ', window ' + innerWidth + ' x ' + innerHeight
+    + ', finger for a pointer: ' + matchMedia('(pointer: coarse)').matches + ', ' + new Date().toISOString());
+  $('out').textContent = lines.join('\n');
+  $('result').style.display = 'block';
+  window.measured = { ok, whole, fault, got, lines };
+}
+
+$('go').onclick = run;
+$('copy').onclick = () => navigator.clipboard && navigator.clipboard.writeText($('out').textContent).then(() => { $('copy').textContent = 'Copied'; });
+</script></body></html>

@@ -1,0 +1,122 @@
+{
+  "mode": "score",
+  "models": [
+    "Pega-Vision",
+    "Pega-Thinking",
+    "GLM-5.3-Flash"
+  ],
+  "weights": {
+    "C1": 0.3,
+    "C2": 0.3,
+    "C3": 0.2,
+    "C4": 0.2
+  },
+  "judges": {
+    "Pega-Vision": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": "Nobody has closed the game on a real phone and opened it again.",
+        "C2": "the other's play since its last save is lost",
+        "C3": "No APK, no Windows program, not in a store.",
+        "C4": "No real phone, no real person: nobody, the owner included, has played"
+      },
+      "fixes": [
+        "Implement conflict resolution that prevents data loss when two devices change saves at once",
+        "Encrypt save data client-side so saves are unreadable to the server",
+        "Verify installation and gameplay on real physical phones by outside users"
+      ],
+      "total": 7.0,
+      "seconds": 17.4
+    },
+    "Pega-Thinking": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 7.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": "R3 shows Continue puts player back 0.01 m from note, same motorbike/paint, heading 0.000 rad off, hour 19.75 vs 19.74, destination 'Ocarina' with 5.53 km; R6 shows 7 of 7 broken saves still start the game. But 'Not brought back: a paid run that was in progress... and the same traffic (new traffic and walkers are put around him)' and 'Nobody has closed the game on a real phone'.",
+        "C2": "R7 confirms password never leaves device (PBKDF2-SHA256, 600,000 rounds), R8 shows save follows to phone-sized browser, R1/R5 show 0 requests without account, recovery code provided. But 'the saves lie readable on the server (not encrypted end to end)', 'when two devices change the same map, the one saved last wins whole and the other's play since its last save is lost', and 'No person has signed in on his own phone and PC'.",
+        "C3": "Preview address https://neon-coast-batam.pages.dev/ exists with own name, icons (192, 512, 512 maskable, 180), service worker; R11 shows offline start works after one visit with 0 requests to another address. But 'No APK, no Windows program, not in a store' and 'Nobody has installed it on a real phone'.",
+        "C4": "Each claim has numbers from GitHub runs (R1-R11 11/11, server 23/23, account logic 20/20) the maker does not grade, and unverified items are explicitly stated ('Not checked in any browser: the install prompt itself', 'No real phone, no real person'). But 'The other suites of the game... They are not yet known to be green for this build' is an open point about the main path, and no outside person has tested."
+      },
+      "fixes": [
+        "Get a real person to install, play, close, reopen and sign in on an actual phone and PC — this single gap blocks C1, C2, C3 and C4 all from reaching 10 ('No real phone, no real person: nobody, the owner included, has played, installed or signed in').",
+        "Make saves unreadable to the server (end-to-end encryption) so the sync server only stores ciphertext — currently 'the saves lie readable on the server (not encrypted end to end)', which blocks C2 from 10.",
+        "Resolve concurrent two-device edits without losing either device's unsaved play (e.g., merge or per-field last-writer-wins) — currently 'the one saved last wins whole and the other's play since its last save is lost', which blocks C2 from 10."
+      ],
+      "total": 7.0,
+      "seconds": 14.5
+    },
+    "GLM-5.3-Flash": {
+      "scores": {
+        "C1": 7.0,
+        "C2": 7.0,
+        "C3": 6.0,
+        "C4": 7.0
+      },
+      "evidence": {
+        "C1": null,
+        "C2": null,
+        "C3": null,
+        "C4": null
+      },
+      "fixes": [],
+      "salvaged": true,
+      "total": 6.8,
+      "seconds": 112.5
+    }
+  },
+  "quorum": 3,
+  "council_score": 7.0,
+  "criterion_median": {
+    "C1": 7.0,
+    "C2": 7.0,
+    "C3": 7.0,
+    "C4": 7.0
+  },
+  "criterion_spread": {
+    "C1": 0.0,
+    "C2": 0.0,
+    "C3": 1.0,
+    "C4": 0.0
+  },
+  "split_criteria": [],
+  "judge_total_range": [
+    6.8,
+    7.0
+  ],
+  "fixes": [
+    {
+      "judge": "Pega-Vision",
+      "fix": "Implement conflict resolution that prevents data loss when two devices change saves at once"
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Encrypt save data client-side so saves are unreadable to the server"
+    },
+    {
+      "judge": "Pega-Vision",
+      "fix": "Verify installation and gameplay on real physical phones by outside users"
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Get a real person to install, play, close, reopen and sign in on an actual phone and PC — this single gap blocks C1, C2, C3 and C4 all from reaching 10 ('No real phone, no real person: nobody, the owner included, has played, installed or signed in')."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Make saves unreadable to the server (end-to-end encryption) so the sync server only stores ciphertext — currently 'the saves lie readable on the server (not encrypted end to end)', which blocks C2 from 10."
+    },
+    {
+      "judge": "Pega-Thinking",
+      "fix": "Resolve concurrent two-device edits without losing either device's unsaved play (e.g., merge or per-field last-writer-wins) — currently 'the one saved last wins whole and the other's play since its last save is lost', which blocks C2 from 10."
+    }
+  ],
+  "label": "council-judged (3 judges)"
+}

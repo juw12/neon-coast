@@ -1,0 +1,16 @@
+{
+  "name": "neon-coast-batam",
+  "productName": "Neon Coast Batam",
+  "version": "0.28.0",
+  "description": "Neon Coast, the Batam map, as a desktop app.",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "@electron/packager": "latest"
+  }
+}
