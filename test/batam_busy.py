@@ -5,7 +5,7 @@ now" or "Live" (B8 and B9, at the end). With the second the hour of the game is 
 vehicles and people kept near the player follows the hour and the kind of day, by a table in the game
 (part 3k of src/03g-batam-play.js). That table is an assumption about the shape of a day. It is NOT measured
 traffic, and this suite does not check it against any: it checks that the game does what the table says.
-Gates B1 to B10:
+Gates B1 to B11:
 
 B1  steady is where the game starts and is as it was: 26 vehicles and 22 people kept near the player on a
     computer (15 and 12 on the lightest graphics), the day starts at 09:30 whatever the hour outside, no line
@@ -20,7 +20,10 @@ B3  it shows on the road: vehicles with a driver within 270 m of a player who st
     times, and none goes over the number the table allows by more than 2 (the streets filled at the start)
 B4  with nothing set, the hour of the game is the hour in Batam now, within a minute of this computer's clock
 B5  frame rate on the emulated phone at the busiest hour of the table against steady, in turn, frame cap off:
-    median of BATAM_BUSY_ROUNDS (default 3) rounds, no lower than BATAM_BUSY_FPS_SHARE (default 0.9) of steady
+    median of BATAM_BUSY_ROUNDS (default 7, it was 3 until run 27) rounds, no lower than BATAM_BUSY_FPS_SHARE
+    (default 0.9) of steady. A round in which the page drew under one frame a second (the browser was not
+    drawing: seen once on a loaded computer) is measured once more on the same page and counted; more than
+    two such rounds fail the gate. The share of each pair of rounds is reported beside it, not judged
 B6  the setting is a button in the pause menu, is kept over a reload, says in the pause menu what day and hour
     it took and that the day is assumed, and "Steady" puts the numbers back
 
@@ -46,6 +49,14 @@ B10 the measured day (run 26). tools/batam_traffic_day.py turns an answer of GET
     alone, and the pause menu names the road, the share and the number of readings next to "assumed"; on a
     Sunday noon (no row) and on Steady the drivers want what they always did and the menu says nothing of
     it. The table that ships is reported, not judged: it is empty until the server's log is some days old.
+B11 the day without anybody running the tool (run 27). A new player's server (every answer MADE UP by this file,
+    in TomTom's shape; nobody listens at the address) is asked for speeds on Live: the game then asks for the
+    day once, keeps only the half hour read at least three times, and stores it on the device; a second
+    answer of speeds does not ask for the day again, nor does the game loaded again with Live stored (which
+    until run 27 did not load at all: the gate found that). A new page of the same device on "Batam time now" has
+    the stored day (every driver within reach of the road wants no more than its speed times the share, the
+    menu names the road and the readings) and asks the server nothing. A day that is not TomTom's is neither
+    taken nor stored.
 
 Since run 23 a touch screen keeps the level at 1.15 at most (30 vehicles): B5 measures that, not 1.35.
 
@@ -56,6 +67,7 @@ The figures go to test/batam-busy-result.json.
 import datetime
 import json
 import os
+import re
 import shutil
 import socket
 import statistics
@@ -73,7 +85,7 @@ EXTRA_ARGS = os.environ.get("NEON_CHROME_ARGS", "").split()
 PATIENCE = float(os.environ.get("NEON_PATIENCE", "1"))
 MORE = float(os.environ.get("BATAM_BUSY_MORE", "1.15"))
 FEW = float(os.environ.get("BATAM_BUSY_FEW", "0.3"))
-ROUNDS = int(os.environ.get("BATAM_BUSY_ROUNDS", "3"))
+ROUNDS = int(os.environ.get("BATAM_BUSY_ROUNDS", "7"))
 SHARE = float(os.environ.get("BATAM_BUSY_FPS_SHARE", "0.9"))
 BASE_ARGS = ["--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 UNCAPPED = ["--disable-gpu-vsync", "--disable-frame-rate-limit"]
@@ -175,10 +187,13 @@ COUNT = """([settle, steps]) => {
   return { first, seen, people, cap: NEON.CROWD.traffic[NEON.gfx.crowd ? 0 : 1], capPeople: NEON.CROWD.walkers[NEON.gfx.crowd ? 0 : 1], mode: B.busy.mode, stars: NEON.wanted.stars };
 }"""
 
+# frames a second over three seconds; a browser that draws nothing at all answers 0 after twelve seconds
+# (until run 27 it never answered, and the suite waited for ever)
 MEASURE = """() => new Promise(done => {
     let frames = 0; const t0 = performance.now();
     const tick = () => { frames++; performance.now() - t0 < 3000 ? requestAnimationFrame(tick) : done(frames / 3); };
     requestAnimationFrame(tick);
+    setTimeout(() => done(frames / 3), 12000);
 })"""
 
 
@@ -363,6 +378,14 @@ def live_gates(pw, table):
         server.kill()
 
 
+def made_up_day(points, slow, share, source="tomtom"):
+    """an answer shaped like GET /v1/traffic/day, made up: 17:30 read five times with one slow road, 18:00 read twice"""
+    return {"source": source, "zone": "UTC+7", "rounds": 7, "from": 1796975723357, "to": 1797580523357,
+            "work": [{"time": "17:30", "rounds": 5, "all": 0.9, "share": {p["id"]: (share if p is slow else 1) for p in points}},
+                     {"time": "18:00", "rounds": 2, "all": 0.5, "share": {slow["id"]: 0.2}}],
+            "rest": []}
+
+
 def day_gate(pw, table):
     """B10: the measured day, from the tool to the drivers"""
     sys.path.insert(0, str(ROOT / "tools"))
@@ -378,10 +401,7 @@ def day_gate(pw, table):
         rules = page.evaluate("() => NEON.batam.live.rules")
         slow = points[0]
         share = 0.5
-        answer = {"source": "tomtom", "zone": "UTC+7", "rounds": 7, "from": 1796975723357, "to": 1797580523357,
-                  "work": [{"time": "17:30", "rounds": 5, "all": 0.9, "share": {p["id"]: (share if p is slow else 1) for p in points}},
-                           {"time": "18:00", "rounds": 2, "all": 0.5, "share": {slow["id"]: 0.2}}],
-                  "rest": []}
+        answer = made_up_day(points, slow, share)
         made, (seen, kept) = tool.table(answer, 3)
         block = tool.js(made)
         page.evaluate("(block) => { NEON.batam.day.table = new Function(block + 'return B_DAY;')(); }", block)
@@ -422,6 +442,139 @@ def day_gate(pw, table):
              f"{len(rest_full)} of {len(rest_near)} drivers want their full speed, \"{rest['line'].split('     ')[-1]}\"; steady: {len(steady_full)} of {len(steady_near)} at full speed; "
              f"the table that ships: {shipped['work']} half hours of working days and {shipped['rest']} of rest days from {shipped['rounds']} rounds read by {shipped['read'] or 'nobody yet'}; "
              f"{len(errors)} errors of the page")
+    finally:
+        browser.close()
+
+
+DAY_HELD = """() => {
+  const d = NEON.batam.day;
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem('neon-coast-batam-day-v1')); } catch (err) {}
+  return { from: d.from, rounds: d.table.rounds, work: d.table.work, rest: d.table.rest,
+    stored: stored && stored.table ? { work: stored.table.work, rest: stored.table.rest, rounds: stored.table.rounds } : null };
+}"""
+
+
+def day_live_gate(pw, table):
+    """B11: with Live on the day comes from the server by itself, stays on the device, and by the clock asks nobody"""
+    browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + EXTRA_ARGS)
+    try:
+        closed = socket.socket()
+        closed.bind(("127.0.0.1", 0))
+        address = f"http://127.0.0.1:{closed.getsockname()[1]}"
+        closed.close()                              # nobody listens there: every answer below is this file's
+        share = 0.5
+        errors = []
+
+        def player(source):
+            """a new player whose server answers TomTom-shaped speeds and a day said to be of `source`"""
+            context = browser.new_context(**DESK)
+            context.add_init_script(f"try {{ localStorage.setItem('neon-coast-sync-url', '{address}'); }} catch (err) {{}}")
+            asked = []
+            known = {}
+
+            def answer(route):
+                asked.append(route.request.url)
+                if route.request.url.endswith("/day"):
+                    body = made_up_day(known["points"], known["slow"], share, source)
+                else:
+                    body = {"source": "tomtom", "at": int(time.time() * 1000),
+                            "points": [{"id": p["id"], "now": 40, "free": 40} for p in known["points"]]}
+                route.fulfill(status=200, headers={"content-type": "application/json", "access-control-allow-origin": "*"}, body=json.dumps(body))
+
+            context.route(re.compile(r".*/v1/traffic(/day)?$"), answer)
+            page = open_game(context)
+            start(page)
+            page.evaluate(PAUSE)
+            known["points"] = page.evaluate("() => NEON.batam.live.points.map(p => ({ id: p[0], road: p[1], x: p[2], z: p[3] }))")
+            known["slow"] = known["points"][0]
+            return context, page, asked, known["slow"]
+
+        # a day of TomTom's: taken, kept on the device, asked for once
+        context, page, asked, slow = player("tomtom")
+        first = page.evaluate(DAY_HELD)
+        page.locator("#pause .settings button", has_text=re.compile(r"^Live$")).click()      # as a player chooses it: stored
+        live = page.evaluate(LIVE, [EVENING])
+        try:
+            page.wait_for_function("NEON.batam.day.from === 'server' && !NEON.batam.day.asking", timeout=20000)
+        except Exception:
+            pass                                    # the gate below says what was held instead
+        held = page.evaluate(DAY_HELD)
+        setting = page.evaluate("() => JSON.parse(localStorage.getItem('neon-coast-batam-v1')).busy")
+
+        # the device loads the game again with Live stored (until run 27 the page stopped here), and asks for speeds
+        # again: the day, asked for less than a day ago, is not asked for
+        page.reload()
+        try:
+            page.wait_for_function("window.NEON && NEON.state === 'title' && NEON.batam && NEON.batam.phys", timeout=WAIT)
+        except Exception:
+            errors += [p for p in page.problems if p.startswith("pageerror")]
+            gate(11, "with Live on the measured day comes by itself and stays on the device", False,
+                 f"with Live stored (setting {setting}) the game did not load again: " + "; ".join(errors[:3]))
+            return
+        start(page)
+        page.evaluate(PAUSE)
+        again = page.evaluate(LIVE, [EVENING])
+        page.wait_for_timeout(1000)
+        reloaded = page.evaluate(DAY_HELD)
+        day_asks = sum(1 for url in asked if url.endswith("/day"))
+        speed_asks = len(asked) - day_asks
+        page.locator("#pause .settings button", has_text="Batam time now").click()
+        errors += [p for p in page.problems if p.startswith("pageerror")]
+        page.close()
+
+        # the same device later, on "Batam time now": the stored day drives, and nothing is asked
+        before = len(asked)
+        page = open_game(context)
+        page.evaluate("(stamp) => { NEON.batam.busy.at = Date.parse(stamp); }", EVENING)
+        start(page)
+        page.evaluate(PAUSE)
+        page.evaluate(SET, [EVENING, 1])
+        beside = page.evaluate(BESIDE, [slow["x"], slow["z"], 240])
+        later = page.evaluate("() => { const d = NEON.batam.day; return { from: d.from, near: d.near, share: d.share, time: d.time, n: d.row && d.row.n, "
+                              "setting: JSON.parse(localStorage.getItem('neon-coast-batam-v1')).busy }; }")
+        near = [d for d in beside["drivers"] if d["d"] < 600]
+        too_fast = [d for d in near if d["want"] > max(3.5, CRUISE[d["cls"]] * d["pace"] * share) + 0.01]
+        said = f"speed on {slow['road']} 0.50 of free (TomTom, the mean of 5 readings at 17:30 on working days)"
+        asked_later = len(asked) - before
+        errors += [p for p in page.problems if p.startswith("pageerror")]
+        page.close()
+        context.close()
+
+        # a day that is not TomTom's: not taken, not stored
+        context, page, asked_other, _ = player("a stand-in")
+        page.evaluate(LIVE, [EVENING])
+        page.wait_for_function("!NEON.batam.day.asking", timeout=20000)
+        page.wait_for_timeout(500)
+        other = page.evaluate(DAY_HELD)
+        other_day_asks = sum(1 for url in asked_other if url.endswith("/day"))
+        errors += [p for p in page.problems if p.startswith("pageerror")]
+        page.close()
+        context.close()
+
+        facts["day_live"] = {"first": first, "live": live, "held": held, "setting": setting, "again": again, "reloaded": reloaded,
+                             "asked": asked, "beside": beside, "later": later, "other": other}
+        row = (held["work"] or {}).get("17:30") or {}
+        kept = ((held["stored"] or {}).get("work") or {}).get("17:30") or {}
+        gate(11, "with Live on the measured day comes by itself and stays on the device",
+             first["from"] == "build" and first["stored"] is None
+             and live["mode"] == "live" and live["n"] == 12 and live["source"] == "TomTom"
+             and held["from"] == "server" and list(held["work"]) == ["17:30"] and held["rest"] == {} and row.get("n") == 5
+             and abs(row.get("share", {}).get(slow["id"], -1) - share) < 1e-9 and kept == row
+             and setting == 2 and again["mode"] == "live" and again["n"] == 12 and reloaded["from"] == "stored" and reloaded["work"] == held["work"]
+             and day_asks == 1 and speed_asks >= 2
+             and later["setting"] == 1 and later["from"] == "stored" and beside["mode"] == "clock" and later["near"] == slow["id"]
+             and abs(later["share"] - share) < 1e-9 and later["time"] == "17:30" and later["n"] == 5 and len(near) >= 3 and not too_fast
+             and said in beside["line"] and asked_later == 0
+             and other["from"] == "build" and other["stored"] is None and other_day_asks == 1 and not errors,
+             f"a new player: the day from the {first['from']}, nothing stored; Live chosen and answered (made-up numbers in TomTom's shape): mode {live['mode']}, "
+             f"{live['n']} speeds; the day then held from the {held['from']}: half hours {list(held['work'])} of working days and {list(held['rest'])} of rest days "
+             f"(the one read twice left out), {row.get('n')} readings, {slow['road']} at {row.get('share', {}).get(slow['id'])}; stored on the device: {kept == row and bool(row)}; "
+             f"loaded again with Live stored (setting {setting}): mode {again['mode']}, the day from the {reloaded['from']} one; in all the speeds asked for "
+             f"{speed_asks} times, the day {day_asks}; the same device later on \"Batam time now\": the day from the {later['from']} one, "
+             f"{len(near)} drivers within 600 m of whom {len(too_fast)} want more than their road's speed times {share:.2f}, the menu says "
+             f"\"{beside['line'].split('     ')[-1]}\", {asked_later} questions asked; a day that is not TomTom's: held from the {other['from']}, "
+             f"stored {other['stored'] is not None}; {len(errors)} errors of the page" + "".join(f" [{e}]" for e in errors[:3]))
     finally:
         browser.close()
 
@@ -563,6 +716,7 @@ def main():
         browser = pw.chromium.launch(channel="chrome", headless=not WINDOW, args=BASE_ARGS + UNCAPPED + EXTRA_ARGS)
         rates = {"busy": [], "steady": []}
         kept = {}
+        retaken = 0
         for _ in range(ROUNDS):
             for label in ("busy", "steady"):
                 context = browser.new_context(**PHONE)
@@ -570,29 +724,38 @@ def main():
                 page.evaluate("([stamp, setting]) => { NEON.batam.busy.at = Date.parse(stamp); NEON.save.busy = setting; }", [peak, 1 if label == "busy" else 0])
                 start(page, tap=True)
                 page.wait_for_timeout(6000)        # the streets fill up to the number of this hour
-                rates[label].append(page.evaluate(MEASURE))
+                rate = page.evaluate(MEASURE)
+                if rate < 1:                       # the browser drew nothing: once more on the same page, and counted
+                    retaken += 1
+                    page.wait_for_timeout(2000)
+                    rate = page.evaluate(MEASURE)
+                rates[label].append(rate)
+                print(f"     B5 round {len(rates[label])} of {ROUNDS}, {label}: {rate:.0f} fps", flush=True)
                 kept[label] = page.evaluate("() => ({ mode: NEON.batam.busy.mode, level: NEON.batam.busy.level, cap: NEON.CROWD.traffic[NEON.gfx.crowd ? 0 : 1], "
                                             "moving: NEON.vehicles.filter(v => v.driver === 'ai').length, people: NEON.peds.length })")
                 page.close()
                 context.close()
         browser.close()
-        facts["fps"] = {"rates": rates, "kept": kept, "peak": expected(peak, table)}
+        pairs = sorted(b / s for b, s in zip(rates["busy"], rates["steady"]) if s > 0)
+        facts["fps"] = {"rates": rates, "kept": kept, "peak": expected(peak, table), "retaken": retaken, "pairs": pairs}
         mid = {k: statistics.median(v) for k, v in rates.items()}
         gate(5, "frame rate on the emulated phone at the busiest hour",
              mid["busy"] >= SHARE * mid["steady"] and kept["busy"]["mode"] == "clock" and kept["steady"]["mode"] == "steady"
-             and kept["busy"]["cap"] > kept["steady"]["cap"],
+             and kept["busy"]["cap"] > kept["steady"]["cap"] and retaken <= 2,
              f"{expected(peak, table)['text']}, level {kept['busy']['level']:.2f}: {mid['busy']:.0f} fps (" + ", ".join(f"{v:.0f}" for v in rates["busy"])
              + f") with {kept['busy']['moving']} vehicles driving and {kept['busy']['people']} people; steady {mid['steady']:.0f} fps ("
              + ", ".join(f"{v:.0f}" for v in rates["steady"]) + f") with {kept['steady']['moving']} and {kept['steady']['people']}; "
-             f"the limit is {SHARE:.2f} of steady")
+             f"the limit is {SHARE:.2f} of steady; by pairs of rounds the share runs from {pairs[0]:.2f} to {pairs[-1]:.2f}, the middle one "
+             f"{statistics.median(pairs):.2f}; {retaken} rounds measured again because the browser drew nothing")
 
         day_gate(pw, table)
+        day_live_gate(pw, table)
         live_gates(pw, table)
 
     passed = sum(1 for r in rows.values() if r["state"] == "PASS")
     (ROOT / "test" / "batam-busy-result.json").write_text(json.dumps({"rows": {k: rows[k] for k in sorted(rows)}, "facts": facts}, indent=1), encoding="utf-8")
     print(f"BATAM BUSY {passed}/{len(rows)}", flush=True)
-    return 0 if passed == len(rows) == 10 else 1
+    return 0 if passed == len(rows) == 11 else 1
 
 
 if __name__ == "__main__":

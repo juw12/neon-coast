@@ -13205,7 +13205,7 @@ const B_LIVE_POINTS = [
   ['hang-tuah', 'Jalan Hang Tuah', 11536.8, -6530.2],
   ['trans-barelang', 'Jalan Trans Barelang', 1020.8, 9677.1],
 ];
-const B_LIVE = { reach: 2500, every: 600, retry: 120, patience: 9, old: 5400, least: 0.15, crowd: 1 };
+const B_LIVE = { reach: 2500, every: 600, retry: 120, patience: 9, old: 5400, least: 0.15, crowd: 1, dayEvery: 86400 };
 const bLive = { points: B_LIVE_POINTS, rules: B_LIVE, asked: -1e9, asking: false, got: 0, at: 0, source: '', why: 'not asked yet', n: 0, share: {}, speeds: {}, near: '', nearShare: 1, requests: 0 };
 function bLiveTake(data) {
   bLive.share = {};
@@ -13224,17 +13224,32 @@ function bLiveTake(data) {
   bLive.why = bLive.n ? '' : 'the answer had no speeds';
 }
 // asked when the setting is on Live: once every B_LIVE.every seconds, sooner again after a failure
+// the server's address; null while this page is still being read. The account part (src/06-account.js), which
+// knows the address, comes after this one, and the settings are drawn once before it: until run 27 a device
+// with Live stored stopped right there on its next load ("Cannot access 'ACC_API' before initialization").
+function bLiveApi() {
+  try {
+    return accApi();
+  } catch (err) {
+    return null;
+  }
+}
 function bLiveAsk() {
   const t = performance.now() / 1000;
   if (bLive.asking || t - bLive.asked < (bLive.n ? B_LIVE.every : B_LIVE.retry)) return;
+  const api = bLiveApi();
+  if (!api) return;                              // asked again on the next frame, when the page is whole
   bLive.asked = t;
   bLive.asking = true;
   bLive.requests++;
   const stop = typeof AbortController === 'undefined' ? null : new AbortController();
   const giveUp = stop ? setTimeout(() => stop.abort(), B_LIVE.patience * 1000) : 0;
-  fetch(accApi() + '/v1/traffic', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop ? stop.signal : undefined })
+  fetch(api + '/v1/traffic', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop ? stop.signal : undefined })
     .then((response) => response.json().catch(() => ({})).then((data) => {
-      if (response.status === 200) bLiveTake(data || {});
+      if (response.status === 200) {
+        bLiveTake(data || {});
+        if (bLive.n) bDayAsk();                 // run 27: with Live on, the measured day comes along once a day
+      }
       else bLive.why = data && data.error === 'no_key' ? 'the server has no key for them yet' : data && data.error === 'month_cap' ? "this month's free questions are used up" : 'the server said ' + response.status;
     }))
     .catch(() => {
@@ -13259,7 +13274,59 @@ const B_DAY = { read: '2026-12-11', from: '2026-12-11', to: '2026-12-11', rounds
   rest: {},
 };
 // END measured day
-const bDay = { table: B_DAY, row: null, time: '', kind: 'work', near: '', share: 1 };
+const bDay = { table: B_DAY, row: null, time: '', kind: 'work', near: '', share: 1, from: 'build', asked: 0, asking: false };
+// Run 27: nobody has to run the tool for a player to get the day. With Live on and an answer in hand the game
+// asks its server for the day once in B_LIVE.dayEvery seconds, keeps the half hours read at least B_DAY.least
+// times, and stores them on this device (B_DAY_KEY), so that "Batam time now" has them later without a
+// connection. "Batam time now" itself still asks nothing. A table of the server replaces the one in hand when
+// it is of at least as many rounds.
+const B_DAY_KEY = 'neon-coast-batam-day-v1';
+function bDayFrom(data) {
+  const out = { read: new Date().toISOString().slice(0, 10), from: '', to: '', rounds: Math.floor(Number(data.rounds)) || 0, least: B_DAY.least, work: {}, rest: {} };
+  for (const kind of ['work', 'rest']) {
+    for (const row of Array.isArray(data[kind]) ? data[kind] : []) {
+      if (!row || !(row.rounds >= B_DAY.least) || !/^([01]\d|2[0-3]):[03]0$/.test(row.time) || !row.share) continue;
+      const share = {};
+      for (const point of B_LIVE_POINTS) {
+        const s = Number(row.share[point[0]]);
+        if (s >= 0) share[point[0]] = clamp(s, 0, 1);
+      }
+      out[kind][row.time] = { n: Math.floor(row.rounds), share };
+    }
+  }
+  return out;
+}
+function bDayAsk() {
+  if (bDay.asking || Date.now() - bDay.asked < B_LIVE.dayEvery * 1000) return;
+  const api = bLiveApi();
+  if (!api) return;
+  bDay.asked = Date.now();
+  bDay.asking = true;
+  fetch(api + '/v1/traffic/day', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then((response) => (response.status === 200 ? response.json() : null))
+    .then((data) => {
+      if (!data || data.source !== 'tomtom') return;              // a stand-in's day is nobody's day
+      const table = bDayFrom(data);
+      if (table.rounds < (Number(bDay.table.rounds) || 0)) return;
+      bDay.table = table;
+      bDay.from = 'server';
+      try {
+        localStorage.setItem(B_DAY_KEY, JSON.stringify({ at: bDay.asked, table }));
+      } catch (err) { /* no storage: the day lasts as long as the page */ }
+    })
+    .catch(() => {})
+    .then(() => {
+      bDay.asking = false;
+    });
+}
+try {
+  const stored = JSON.parse(localStorage.getItem(B_DAY_KEY) || 'null');
+  if (stored && stored.table && stored.table.work && stored.table.rest && stored.table.rounds >= B_DAY.rounds) {
+    bDay.table = stored.table;
+    bDay.from = 'stored';
+    bDay.asked = Number(stored.at) || 0;
+  }
+} catch (err) { /* nothing stored, or not to be read */ }
 // the row of the measured day for the hour and the kind of day in bBusy; null where none was written
 function bDayRow() {
   const half = Math.floor(bBusy.hour * 2 + 1e-9) % 48;

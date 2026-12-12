@@ -677,7 +677,7 @@ jobs:
           if-no-files-found: ignore
 
 
-  # How busy the roads are by the clock in Batam (part 3k of src/03g-batam-play.js): test/batam_busy.py, B1 to B10.
+  # How busy the roads are by the clock in Batam (part 3k of src/03g-batam-play.js): test/batam_busy.py, B1 to B11.
   # Steady is where the game starts and is as it was; "Batam time now" takes the hour at UTC+7 and a table of the
   # day. The table is an assumption, not measured traffic: the gates check that the game does what the table
   # says, at fixed instants and at this moment, on the road, in the pause menu, and at what frame rate.
