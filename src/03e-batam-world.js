@@ -1156,8 +1156,15 @@ function bDrop(chunk) {
 // One step of loading around (x, z): at most one half-square is built. True while there is more to do.
 function bStream(x, z) {
   const m = BM;
-  bGlowMat.opacity = glowAmount * 0.5;            // the street lamps come on at dusk
-  bGlowMat.visible = glowAmount > 0.04;
+  // The street lamps come on as the sun goes down in Batam and go off as it comes up. Until run 27 they followed
+  // the city's glow, which begins at four in the afternoon: at five, the busiest hour of the day's table, every
+  // lamp laid its pool of light on a sunlit road, a tenth as strong as at night, which nobody sees and a phone
+  // pays for (one more see-through layer over the road). One degree north of the equator the sun rises between
+  // 05:45 and 06:16 and sets between 17:50 and 18:21 all year (worked out from the sun's position for 1.08 N,
+  // 104.03 E, UTC+7; not read from a table of Batam's lamps, whose switching times are not published).
+  const lamps = 1 - (smooth(5.6, 6.4, tod) - smooth(17.6, 18.4, tod));
+  bGlowMat.opacity = lamps * 0.5;
+  bGlowMat.visible = lamps > 0.04;
   bView.glow = bGlowMat.visible ? bGlowMat.opacity : 0;
   if (bView.noMesh) return false;
   const ci = Math.floor((x - m.X0) / B_CHUNK);
