@@ -1094,6 +1094,20 @@ function shopTextures() {
     gw.fillRect(x, 26, 256, 5);
     gw.fillStyle = '#6f6f6f';
     gw.fillRect(x, 112, 256, 16);                // plinth
+    if (BATAM && LOOK.on) {
+      const sign = ['KOPI  SELAT', 'PASAR  24', 'TELUK  AUDIO', 'ROTI  PAGI'][k];
+      const colour = ['#ffad56', '#53efcf', '#8dceff', '#ff739e'][k];
+      for (const pen of [gw, gl]) {
+        pen.fillStyle = pen === gl ? '#040608' : '#122235';
+        pen.fillRect(x, 4, 256, 23);
+        pen.fillStyle = colour;
+        pen.fillRect(x + 8, 15, 43, 2);
+        pen.fillRect(x + 205, 15, 43, 2);
+        pen.font = 'bold 19px sans-serif';
+        pen.textAlign = 'center';
+        pen.fillText(sign, x + 128, 22, 145);
+      }
+    }
     const shut = k === 3;
     const panes = [[x + 14, 92], [x + 150, 92], [x + 112, 32]];
     panes.forEach(([px, w], n) => {

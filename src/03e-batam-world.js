@@ -601,7 +601,34 @@ const bRoadMat = BATAM ? (() => {
   const tex = new T.CanvasTexture(c);
   tex.wrapT = T.RepeatWrapping;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return new T.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mat = new T.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  if (!LOOK.on) return mat;
+  // Sample in world metres, not lane UVs: the grain and wet patches continue across junctions.
+  // Reuse the glass sky probe instead of drawing the scene a second time on hilly terrain.
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.asphalt = { value: lookGroundGrain() };
+    shader.uniforms.skyProbe = { value: lookEnv.cubeTarget.texture };
+    shader.vertexShader = 'varying vec3 streetPoint;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      `#include <project_vertex>
+       streetPoint = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    shader.fragmentShader = `varying vec3 streetPoint;
+      uniform sampler2D asphalt;
+      uniform samplerCube skyProbe;
+    ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 grain = texture2D(asphalt, streetPoint.xz / 4.0).rg;
+      float patches = texture2D(asphalt, streetPoint.xz / 32.0).g;
+      float damp = smoothstep(0.34, 0.76, patches * 0.8 + grain.g * 0.2);
+      diffuseColor.rgb *= (0.84 + grain.r * 0.32) * (1.0 - damp * 0.38);`)
+      .replace('#include <output_fragment>', `
+        vec3 ray = normalize(streetPoint - cameraPosition);
+        vec3 ripple = normalize(vec3((grain.r - 0.5) * 0.11, 1.0, (grain.g - 0.5) * 0.11));
+        vec3 reflected = textureCube(skyProbe, reflect(ray, ripple)).rgb;
+        float grazing = pow(1.0 - clamp(-ray.y, 0.0, 1.0), 3.0);
+        float nearby = 1.0 - smoothstep(20.0, 80.0, distance(streetPoint, cameraPosition));
+        outgoingLight += reflected * grazing * nearby * (0.03 + 0.16 * damp);
+        #include <output_fragment>`);
+  };
+  return mat;
 })() : null;
 // nodes by square, for the patches of tarmac that close a junction
 const bNodeGrid = BATAM ? (() => {
@@ -679,6 +706,36 @@ function bLamp(b, glow, cx, cz, nx, nz, half, x0, z0) {
   bGlowQuad(glow, hx - x0, low, hz - H - z0, hx - x0, low, hz + H - z0, hx - x0, top, hz + H - z0, hx - x0, top, hz - H - z0);
 }
 const B_UP = [1, 1, 1];
+// Each kerb borrows the actual road vertices so it follows the same bends, hills and seams.
+// The bright cap and dark riser are batched with the lamp posts, never separate objects.
+function bKerbs(extras, road, base, half, x0, z0) {
+  const p = road.p;
+  for (let side = 0; side < 2; side++) {
+    const a = 3 * (base + side);
+    const b = a + 6;
+    const across = side ? -3 : 3;
+    const dx = (p[a] - p[a + across]) / (2 * half);
+    const dz = (p[a + 2] - p[a + across + 2]) / (2 * half);
+    const mx = x0 + (p[a] + p[b]) / 2 + dx * 0.72;
+    const mz = z0 + (p[a + 2] + p[b + 2]) / 2 + dz * 0.72;
+    if (bOnRoad(mx, mz, 0.1) || bBuildingAt(mx, mz) >= 0) continue;
+    const start = extras.count;
+    for (const j of [a, b]) {
+      const x = p[j], y = p[j + 1], z = p[j + 2];
+      const ux = (x - p[j + across]) / (2 * half);
+      const uz = (z - p[j + across + 2]) / (2 * half);
+      bVert(extras, x, y - 0.13, z, -dx, 0, -dz, 0.01, 0.01, [0.10, 0.11, 0.14]);
+      bVert(extras, x, y + 0.14, z, 0, 1, 0, 0.01, 0.01, [0.65, 0.61, 0.54]);
+      bVert(extras, x + ux * 0.23, y + 0.14, z + uz * 0.23, 0, 1, 0, 0.01, 0.01, [0.46, 0.44, 0.40]);
+      bVert(extras, x + ux * 1.46, y + 0.09, z + uz * 1.46, 0, 1, 0, 0.01, 0.01, [0.24, 0.25, 0.28]);
+      bVert(extras, x + ux * 1.46, y - 0.4, z + uz * 1.46, dx, 0, dz, 0.01, 0.01, [0.12, 0.13, 0.16]);
+    }
+    for (let k = start; k < start + 4; k++) {
+      if (side) extras.i.push(k, k + 1, k + 6, k, k + 6, k + 5);
+      else extras.i.push(k, k + 5, k + 6, k, k + 6, k + 1);
+    }
+  }
+}
 function bRoadMesh(ci, cj, x0, z0, extras, glow) {
   const m = BM;
   const buf = bBuf();
@@ -767,6 +824,7 @@ function bRoadMesh(ci, cj, x0, z0, extras, glow) {
         buf.i.push(base, base + 1, base + 3, base, base + 3, base + 2);
         if (deck && extras) bDeckSides(extras, e, cx0(ax, dx, t0), cx0(az, dz, t0), cx0(ax, dx, t1), cx0(az, dz, t1), nx, nz, half, s0, s1, x0, z0);
         if (glow && extras && !deck && cls < 5 && kind >= 1) {
+          if (s0 >= plainA && s1 <= len - plainB) bKerbs(extras, buf, base, half, x0, z0);
           // a lamp every B_LAMP_GAP metres along the road, clear of its junctions: on the kerb side of a one-way
           // road (the left, where traffic keeps left), on one side and then the other of a two-way road
           const nth = Math.ceil(s0 / B_LAMP_GAP);
@@ -985,6 +1043,21 @@ function bPalm(b, x, y, z, h, col) {
     b.i.push(base, base + 1, base + 2, base, base + 2, base + 1, base + 1, base + 3, base + 2, base + 1, base + 2, base + 3);
   }
 }
+// Cantilever over the shop windows. Use the existing sign strip for the lit fascia.
+function bCanopy(walls, shops, ax, az, bx, bz, len, y, u, tint) {
+  const ox = (az - bz) * 1.05 / len;
+  const oz = (bx - ax) * 1.05 / len;
+  const x = ax + ox, z = az + oz, x1 = bx + ox, z1 = bz + oz;
+  const top = y - 0.08, low = y - 0.89;
+  const shade = [0.08, 0.10, 0.14];
+  bTri(walls, ax, y, az, x, top, z, x1, top, z1, tint);
+  bTri(walls, ax, y, az, x1, top, z1, bx, y, bz, tint);
+  bTri(walls, ax, low, az, x1, low, z1, x, low, z, shade);
+  bTri(walls, ax, low, az, bx, low, bz, x1, low, z1, shade);
+  bWall(walls, ax, az, x, z, low, top, 0.01, 0.01, 0.01, 0.01, tint);
+  bWall(walls, x1, z1, bx, bz, low, top, 0.01, 0.01, 0.01, 0.01, tint);
+  bWall(shops, x, z, x1, z1, low, top, u, u + Math.max(1, Math.round(len / 8)) / 4, 0.795, 0.965, B_UP);
+}
 function bBuildingMeshes(ci, cj, x0, z0) {
   const m = BM;
   const walls = bBuf();
@@ -1029,7 +1102,8 @@ function bBuildingMeshes(ci, cj, x0, z0) {
       const v0 = ((hash >>> 5) % 8) / 8;
       if (shopFront && len >= 4) {
         const s0 = ((hash + q) % 4) / 4;
-        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, 1, B_UP);
+        if (LOOK.on) bCanopy(walls, shops, ax, az, bx, bz, len, g1 + SHOP_H, s0, col);
+        bWall(shops, ax, az, bx, bz, wallBase, g1 + SHOP_H, s0, s0 + len / 32, 0, LOOK.on ? 0.785 : 1, B_UP);
         bWall(walls, ax, az, bx, bz, g1 + SHOP_H, top, u0, u0 + bays / 8, v0, v0 + Math.max(1, floors - 1) / 8, col);
       } else {
         bWall(walls, ax, az, bx, bz, wallBase, top, u0, u0 + bays / 8, v0, v0 + floors / 8, col);
