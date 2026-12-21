@@ -456,6 +456,15 @@ function bLoad() {
       z1 = Math.max(z1, m.bz[k]);
     }
     m.bBox.set([x0, z0, x1, z1], i * 4);
+    // The packed footprint across both carriageways of Engku Putri Timur has no ground clearance data.
+    // Treat just this span as overhead (the canopy rule), not as a shop across Ferry Lights gate 3.
+    // Match the map bounds rather than a building number: the importer can reorder buildings.
+    if (m.bKind[i] === 3 && at - m.bo[i] === 7 &&
+        Math.abs(x0 - 3773.8) < 0.5 && Math.abs(z0 + 4919.2) < 0.5 &&
+        Math.abs(x1 - 3846.1) < 0.5 && Math.abs(z1 + 4892.5) < 0.5) {
+      m.ferryLink = i;
+      m.bKind[i] = 7;
+    }
   }
   m.bo[nb] = at;
   // The bigger build may carry a height for each building (tools/batam_heights.py: Google's Open Buildings 2.5D

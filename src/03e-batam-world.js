@@ -851,13 +851,13 @@ function bDeckSides(b, e, ax, az, bx, bz, nx, nz, half, s0, s1, x0, z0) {
 }
 
 // ---------- buildings and trees ----------
-function bRoofFlat(b, i, x0, z0, y, col) {
+function bRoofFlat(b, i, x0, z0, y, col, up = 1) {
   const m = BM;
   const a = m.bo[i];
   const n = m.bo[i + 1] - a;
   const base = b.count;
-  for (let k = 0; k < n; k++) bVert(b, m.bx[a + k] - x0, y, m.bz[a + k] - z0, 0, 1, 0, 0.01, 0.01, col);
-  if (n === 4) {
+  for (let k = 0; k < n; k++) bVert(b, m.bx[a + k] - x0, y, m.bz[a + k] - z0, 0, up, 0, 0.01, 0.01, col);
+  if (n === 4 && up > 0) {
     b.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
     return;
   }
@@ -867,8 +867,9 @@ function bRoofFlat(b, i, x0, z0, y, col) {
     const p = outline[f[0]];
     const q = outline[f[1]];
     const r = outline[f[2]];
-    // facing up: the turn from p-q to p-r, seen in x and z
-    if ((q.y - p.y) * (r.x - p.x) - (q.x - p.x) * (r.y - p.y) > 0) b.i.push(base + f[0], base + f[1], base + f[2]);
+    // The ceiling of a passage faces down; a roof faces up.
+    const turn = (q.y - p.y) * (r.x - p.x) - (q.x - p.x) * (r.y - p.y);
+    if (up * turn > 0) b.i.push(base + f[0], base + f[1], base + f[2]);
     else b.i.push(base + f[0], base + f[2], base + f[1]);
   }
 }
@@ -995,7 +996,8 @@ function bBuildingMeshes(ci, cj, x0, z0) {
     if (bSkipBuilding.has(i)) continue;
     bSetBack(i);
     const kind = m.bKind[i];
-    const floors = m.bFloors[i];
+    const link = i === m.ferryLink;
+    const floors = link ? 1 : m.bFloors[i];
     const a = m.bo[i];
     const n = m.bo[i + 1] - a;
     const hash = bHash(i);
@@ -1010,9 +1012,10 @@ function bBuildingMeshes(ci, cj, x0, z0) {
     const top = g1 + height;
     const palette = B_WALLS[kind];
     const col = palette[hash % palette.length];
-    const windows = kind !== 2 && kind !== 5 && kind !== 7;
+    const windows = link || (kind !== 2 && kind !== 5 && kind !== 7);
     const shopFront = (kind === 1 || kind === 3 || kind === 4) && height > SHOP_H + 1.5;
-    const wallBase = kind === 7 ? top - 0.6 : g0 - 0.6;
+    const wallBase = link ? top - B_FLOOR_H[3] : kind === 7 ? top - 0.6 : g0 - 0.6;
+    if (link) bRoofFlat(walls, i, x0, z0, wallBase, col, -1);
     for (let q = 0; q < n; q++) {
       const ax = m.bx[a + q] - x0;
       const az = m.bz[a + q] - z0;
@@ -1055,7 +1058,15 @@ function bBuildingMeshes(ci, cj, x0, z0) {
         bDome(walls, tx, top + 9, tz, 1.1, dome);
       }
     }
-    if (kind === 7 && n <= 6) {
+    if (link) {
+      // End supports stay outside the roads. No shopfront, wall or column on the driving line.
+      for (let q = a; q < a + n; q++) {
+        const x = m.bx[q];
+        const z = m.bz[q];
+        if (Math.abs(x - x0 - cx) < 30 || bOnRoad(x, z, 1)) continue;
+        bBox(walls, x - x0, z - z0, 0.4, g0 - 0.5, wallBase, col);
+      }
+    } else if (kind === 7 && n <= 6) {
       for (let q = 0; q < n; q++) {
         const px = m.bx[a + q] - x0;
         const pz = m.bz[a + q] - z0;
