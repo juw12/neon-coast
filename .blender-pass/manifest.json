@@ -1,0 +1,27 @@
+{
+  "imports": [],
+  "scenes": [
+    {
+      "products": [
+        "assets/vanta/VantaGT.py",
+        "assets/vanta/VantaGT.glb"
+      ],
+      "source": "assets/vanta/VantaGT.blend"
+    }
+  ],
+  "version": 1,
+  "watch": [
+    "build.py",
+    "src/01-world.js",
+    "src/01b-look.js",
+    "src/02-entities.js",
+    "src/03-systems.js",
+    "src/03c-havoc.js",
+    "src/03d-afterglow.js",
+    "src/03e-batam-world.js",
+    "src/03f-batam-landmarks.js",
+    "src/03g-batam-play.js",
+    "src/03h-batam-physics.js",
+    "src/04-main.js"
+  ]
+}

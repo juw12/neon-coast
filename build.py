@@ -101,6 +101,12 @@ def vanta_pack(path):
 
 
 def main():
+    # Blender evidence must be current before packaging any 3D content.
+    from pathlib import Path as _ProjectPath
+    from runpy import run_path as _load_check
+    _project = _ProjectPath(__file__).resolve().parents[0]
+    _load_check(str(_project / "tools" / "blender_gate.py"))["verify"](_project)
+
     if not THREE_FILE.exists():
         THREE_FILE.parent.mkdir(exist_ok=True)
         with urllib.request.urlopen(THREE_URL, timeout=40) as response:

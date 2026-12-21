@@ -1,0 +1,34 @@
+{
+  "blender": "5.3.1",
+  "inputs": {
+    ".blender-pass/manifest.json": "bf4998f9c31fb2bfb182020df8b9c3baea48213a72510fe68a691d2439b689da",
+    "assets/vanta/VantaGT.blend": "a03e129296baf24a35a9f66ed5bd3944b5f1cafb9af68714c512dcfbe8b7413f",
+    "assets/vanta/VantaGT.glb": "92b9cc699cb022f1082c884267265adfee72c73e99dbaa27071b0449145e155c",
+    "assets/vanta/VantaGT.py": "6904a61a648a325b55e3e10a8c1a6ac2eb2f513b59eadbd4f0a38760ac81035e",
+    "build.py": "90f9d1403c705123bc6c8f63f4ed7332b4ea8ac428dcdc98828ce4c63afa942c",
+    "src/01-world.js": "ee3429b093bdaf2004679d81f09541cd0588bfa7d802a54ff3ee0543862f5c59",
+    "src/01b-look.js": "4f4bd39dd94993a62e449079815e83bc968c1f07c107c3b2ceab46817f9504e1",
+    "src/02-entities.js": "d13ad1434e7af1c2b4b0ec66935570752dcf2558b055d364c3a7545819e43aac",
+    "src/03-systems.js": "7ef6183f9384945c27c2ca90d535a1e1bff51d91c39120e56d880dc8f9a31dec",
+    "src/03c-havoc.js": "d4162952944b673e553314066b28aee9aa13fd04230a38015b931bf746db16d5",
+    "src/03d-afterglow.js": "7542c8ae83d68200ff86e6f6968486d66f2bdf94c41a190ab28f295386f70bca",
+    "src/03e-batam-world.js": "854f9268c0b1dd1fac891174d105f9c55c03e327d2d4e200edef85bf0295a469",
+    "src/03f-batam-landmarks.js": "bc7e9f4f336e94950512040e30a344cb6dd6723f553c1107d93c0016c13c5f4e",
+    "src/03g-batam-play.js": "2dd95a99911869f6a8b64d5c4dc34416850dc0cb30b6deb675b153aa551f249e",
+    "src/03h-batam-physics.js": "fe26e79962544d732bb56ddf696328c63f7e60a1194e6deca5f91c9f72f81a45",
+    "src/04-main.js": "fc4c0be58bff654ea830dad27aa70757083715cd8f9f116cb6a15e841ff43083"
+  },
+  "opened": {
+    "assets/vanta/VantaGT.blend": {
+      "mesh_objects": 16,
+      "triangles": 7424,
+      "vertices": 4417
+    },
+    "assets/vanta/VantaGT.glb": {
+      "mesh_objects": 15,
+      "triangles": 10894,
+      "vertices": 11727
+    }
+  },
+  "schema": 1
+}
