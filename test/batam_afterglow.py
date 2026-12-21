@@ -18,6 +18,8 @@ RIG = """halfTrack => {
     const {shell, wheels, painted} = root.userData;
     if (shell.parent !== root || !near(shell.position, 0, 0, 0) || !near(root.scale, 1, 1, 1) || !painted.length)
       throw Error('Body pivot, scale or paint gone');
+    const hasAsset = painted.some(part => part.geometry.name === 'NC-01/paint');
+    if (hasAsset !== (halfTrack === 0.84)) throw Error('Wrong sports car detail level');
     if (wheels.length !== 4) throw Error('Expected four wheels');
     wheels.forEach((w, i) => {
       const x = i % 2 ? halfTrack : -halfTrack;

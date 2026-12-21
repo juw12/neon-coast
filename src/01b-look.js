@@ -1346,8 +1346,46 @@ const lookCarMats = {
 };
 const lookCarCache = {};
 
+// Blender mesh, grouped by material at build time. Decode once on the first detailed
+// sports car; the existing light model, camera, handling and traffic pools stay intact.
+const VANTA_PACK = /*__VANTA__*/null;
+function vantaParts(d) {
+  const [layout, size, payload] = VANTA_PACK;
+  const input = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+  const data = new DataView(bInflate(input, size).buffer);
+  const geos = {};
+  let cursor = 0;
+  for (const [name, count, length] of layout) {
+    const positions = new Float32Array(count * 3);
+    const normals = new Int8Array(count * 3);
+    const colors = name === 'rim' ? new Uint8Array(count * 3) : null;
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < 3; k++) {
+        positions[3*i+k] = data.getInt16(cursor+2*k, true) / 10000;
+        normals[3*i+k] = data.getInt8(cursor+6+k);
+      }
+      if (colors) colors.set(data.getUint8(cursor+9) ? [225, 6, 20] : [255, 255, 255], 3*i);
+      cursor += 10;
+    }
+    const index = new Uint16Array(length);
+    for (let j = 0; j < length; j++, cursor += 2) index[j] = data.getUint16(cursor, true);
+    const geo = new T.BufferGeometry();
+    geo.name = 'NC-01/' + name;
+    geo.setAttribute('position', new T.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new T.BufferAttribute(normals, 3, true));
+    if (colors) geo.setAttribute('color', new T.BufferAttribute(colors, 3, true));
+    geo.setIndex(new T.BufferAttribute(index, 1));
+    geos[name] = geo;
+  }
+  const {tyre, rim: rimGeo, ...body} = geos;
+  const rimMat = lookCarMats.rim.clone();
+  rimMat.vertexColors = true;
+  return {geos: body, tyre, rimGeo, rimMat, d};
+}
+
 function lookCarParts(type) {
   if (lookCarCache[type]) return lookCarCache[type];
+  if (type === 'sports' && VANTA_PACK) return (lookCarCache[type] = vantaParts(LOOK_CARS[type]));
   const t = VEHICLE_TYPES[type];
   const d = LOOK_CARS[type];
   const half = t.len / 2;
@@ -1530,7 +1568,7 @@ function lookCar(type, colorHex) {
       turned.rotation.y = wx < 0 ? Math.PI : 0;
       const tyre = new T.Mesh(parts.tyre, lookCarMats.tyre);
       tyre.castShadow = true;
-      turned.add(tyre, new T.Mesh(parts.rimGeo, lookCarMats.rim));
+      turned.add(tyre, new T.Mesh(parts.rimGeo, parts.rimMat || lookCarMats.rim));
       wheel.add(turned);
       group.add(wheel);
       wheels.push(wheel);

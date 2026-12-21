@@ -30,6 +30,70 @@ HD_CREDIT = (" The picture of Batam from above: EOxCloudless https://cloudless.e
 CREDIT_END = "heights from NASA SRTM.</p>"
 
 
+def vanta_pack(path):
+    """Rebatch the Blender GLB at build time, without a glTF loader or a network request in play."""
+    import base64
+    import json
+    import struct
+    import zlib
+
+    blob = path.read_bytes()
+    magic, version, size, length, kind = struct.unpack_from('<4sIII4s', blob)
+    if (magic, version, size, kind) != (b'glTF', 2, len(blob), b'JSON'):
+        raise ValueError('Expected one Vanta GT GLB 2.0 asset')
+    g = json.loads(blob[20:20 + length])
+    binary = memoryview(blob)[28 + length:]
+    nodes = {node['name']: node for node in g['nodes']}
+
+    def values(key):
+        desc = g['accessors'][key]
+        view = g['bufferViews'][desc['bufferView']]
+        fmt = {(5126, 'VEC3'): '<3f', (5123, 'SCALAR'): '<H', (5125, 'SCALAR'): '<I'}
+        reader = struct.Struct(fmt[desc['componentType'], desc['type']])
+        start = view.get('byteOffset', 0) + desc.get('byteOffset', 0)
+        step = view.get('byteStride', reader.size)
+        return [reader.unpack_from(binary, start + i * step) for i in range(desc['count'])]
+
+    # All four wheels share one mesh. Placement and steering stay with the game's pivots.
+    wheel = nodes['Rim and tyre FR']['mesh']
+    for corner, side, station in [('FL',-1,1), ('FR',1,1), ('RL',-1,-1), ('RR',1,-1)]:
+        p = nodes['Wheel' + corner]
+        xyz = (0.84 * side, 0.36, 1.364 * station)
+        if any(abs(x-y) > 1e-5 for x,y in zip(p['translation'], xyz)):
+            raise ValueError(f'Vanta wheel mount moved: {corner}')
+        if g['nodes'][p['children'][0]]['mesh'] != wheel:
+            raise ValueError('Use linked Vanta wheels')
+    for child in nodes['Shell']['children']:
+        if any(k in g['nodes'][child] for k in ('translation', 'rotation', 'scale', 'matrix')):
+            raise ValueError('Apply panel transforms before exporting')
+
+    groups = {}
+    for i, mesh in enumerate(g['meshes']):
+        for p in mesh['primitives']:
+            mat = g['materials'][p['material']]['name']
+            name = mat
+            if i == wheel:
+                name = 'tyre' if mat in ('tyre', 'dark') else 'rim'
+            verts, indices = groups.setdefault(name, ({}, []))
+            points = values(p['attributes']['POSITION'])
+            normals = values(p['attributes']['NORMAL'])
+            for (index,) in values(p['indices']):
+                # 0.1 mm positions, signed normalized normals, a fixed brake-caliper accent.
+                entry = struct.pack('<3h3bB', *(round(x*10000) for x in points[index]),
+                                    *(round(n*127) for n in normals[index]), i == wheel and mat == 'paint')
+                indices.append(verts.setdefault(entry, len(verts)))
+    if set(groups) != {'paint','glass','dark','seam','front','sign','tail','chrome','rim','tyre'}:
+        raise ValueError('Unexpected Vanta material slots')
+    layout = []
+    data = bytearray()
+    for name, (vertices, indices) in sorted(groups.items()):
+        layout.append([name, len(vertices), len(indices)])
+        data.extend(b''.join(vertices))
+        data.extend(struct.pack(f'<{len(indices)}H', *indices))
+    payload = base64.b64encode(zlib.compress(data, 9)).decode('ascii')
+    return json.dumps([layout, len(data), payload], separators=(',', ':'))
+
+
 def main():
     if not THREE_FILE.exists():
         THREE_FILE.parent.mkdir(exist_ok=True)
@@ -38,6 +102,9 @@ def main():
 
     three = THREE_FILE.read_text(encoding="utf-8")
     game = "\n".join((ROOT / "src" / name).read_text(encoding="utf-8") for name in PARTS)
+    asset = ROOT / 'assets' / 'vanta' / 'VantaGT.glb'
+    if asset.exists():
+        game = game.replace('/*__VANTA__*/null', vanta_pack(asset), 1)
     for label, code in (("three.js", three), ("game", game)):
         if "</script" in code.lower():
             raise SystemExit(f"{label} contains a closing script tag and cannot be inlined")
