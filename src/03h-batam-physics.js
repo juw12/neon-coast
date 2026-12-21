@@ -478,6 +478,7 @@ function bUpdateVehicle(v, dt) {
   ud.shell.rotation.z = v.roll;
   ud.shell.rotation.x = v.pitch;
   ud.wheels[0].rotation.y = ud.wheels[1].rotation.y = p.d;
+  rollRunningGear(v, dt);
 }
 
 if (BATAM) {

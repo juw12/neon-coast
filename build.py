@@ -73,16 +73,22 @@ def vanta_pack(path):
             mat = g['materials'][p['material']]['name']
             name = mat
             if i == wheel:
-                name = 'tyre' if mat in ('tyre', 'dark') else 'rim'
+                # The fixed caliper steers with the spindle, never with the spokes.
+                if mat == 'paint':
+                    name = 'caliper'
+                elif mat in ('tyre', 'dark'):
+                    name = 'tyre'
+                else:
+                    name = 'rim'
             verts, indices = groups.setdefault(name, ({}, []))
             points = values(p['attributes']['POSITION'])
             normals = values(p['attributes']['NORMAL'])
             for (index,) in values(p['indices']):
-                # 0.1 mm positions, signed normalized normals, a fixed brake-caliper accent.
-                entry = struct.pack('<3h3bB', *(round(x*10000) for x in points[index]),
-                                    *(round(n*127) for n in normals[index]), i == wheel and mat == 'paint')
+                # 0.1 mm positions, signed normalized normals. Nine bytes per vertex.
+                entry = struct.pack('<3h3b', *(round(x*10000) for x in points[index]),
+                                    *(round(n*127) for n in normals[index]))
                 indices.append(verts.setdefault(entry, len(verts)))
-    if set(groups) != {'paint','glass','dark','seam','front','sign','tail','chrome','rim','tyre'}:
+    if set(groups) != {'paint','glass','dark','seam','front','sign','tail','chrome','rim','tyre','caliper'}:
         raise ValueError('Unexpected Vanta material slots')
     layout = []
     data = bytearray()

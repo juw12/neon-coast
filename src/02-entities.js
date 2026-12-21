@@ -703,6 +703,16 @@ function impact(v, speed, police) {
   for (let k = 0; k < sparks; k++) puff(v.x, 0.7 + v.y, v.z, rand(-4, 4) - v.vx * 0.15, rand(1, 4 + speed * 0.1), rand(-4, 4) - v.vz * 0.15, 0.4, 1, 0.8, 0.4, 9);
 }
 
+// Visual only: use signed longitudinal travel for both driving models.
+// Steering rotates the spindle, while the wheel (not its caliper) rolls around local X.
+function rollRunningGear(v, dt) {
+  const gear = v.mesh.userData.runningGear;
+  if (!gear || v.dead || !(dt > 0)) return;
+  const { rotors, radius } = gear;
+  const roll = (rotors[0].rotation.x + v.vf * dt / radius) % (2 * Math.PI);
+  for (const rotor of rotors) rotor.rotation.x = roll;
+}
+
 function updateVehicle(v, dt) {
   const t = v.t;
   let throttle = 0;
@@ -865,6 +875,7 @@ function updateVehicle(v, dt) {
   u.shell.rotation.z = v.roll;
   u.shell.rotation.x = v.pitch;
   u.wheels[0].rotation.y = u.wheels[1].rotation.y = v.steer * 0.45;
+  rollRunningGear(v, dt);
   if (u.bar) {
     const flash = v.siren && !v.dead ? Math.floor(performance.now() / 160) % 2 : -1;
     u.bar[0].visible = flash !== 1;

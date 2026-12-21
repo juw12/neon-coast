@@ -1358,14 +1358,12 @@ function vantaParts(d) {
   for (const [name, count, length] of layout) {
     const positions = new Float32Array(count * 3);
     const normals = new Int8Array(count * 3);
-    const colors = name === 'rim' ? new Uint8Array(count * 3) : null;
     for (let i = 0; i < count; i++) {
       for (let k = 0; k < 3; k++) {
         positions[3*i+k] = data.getInt16(cursor+2*k, true) / 10000;
         normals[3*i+k] = data.getInt8(cursor+6+k);
       }
-      if (colors) colors.set(data.getUint8(cursor+9) ? [225, 6, 20] : [255, 255, 255], 3*i);
-      cursor += 10;
+      cursor += 9;
     }
     const index = new Uint16Array(length);
     for (let j = 0; j < length; j++, cursor += 2) index[j] = data.getUint16(cursor, true);
@@ -1373,14 +1371,14 @@ function vantaParts(d) {
     geo.name = 'NC-01/' + name;
     geo.setAttribute('position', new T.BufferAttribute(positions, 3));
     geo.setAttribute('normal', new T.BufferAttribute(normals, 3, true));
-    if (colors) geo.setAttribute('color', new T.BufferAttribute(colors, 3, true));
     geo.setIndex(new T.BufferAttribute(index, 1));
     geos[name] = geo;
   }
-  const {tyre, rim: rimGeo, ...body} = geos;
-  const rimMat = lookCarMats.rim.clone();
-  rimMat.vertexColors = true;
-  return {geos: body, tyre, rimGeo, rimMat, d};
+  if (cursor !== size) throw new Error('Invalid wheel packet');
+  const {tyre, rim: rimGeo, caliper, ...body} = geos;
+  const caliperMat = lookCarMats.rim.clone();
+  caliperMat.color.set('#ee2442');
+  return {geos: body, tyre, rimGeo, caliper, caliperMat, d};
 }
 
 function lookCarParts(type) {
@@ -1559,6 +1557,7 @@ function lookCar(type, colorHex) {
     if (name === 'paint') painted.push(mesh);
   }
   const wheels = [];
+  const rotors = [];
   for (const wz of [1, -1]) {
     for (const wx of [-1, 1]) {
       const wheel = new T.Group();
@@ -1568,8 +1567,20 @@ function lookCar(type, colorHex) {
       turned.rotation.y = wx < 0 ? Math.PI : 0;
       const tyre = new T.Mesh(parts.tyre, lookCarMats.tyre);
       tyre.castShadow = true;
-      turned.add(tyre, new T.Mesh(parts.rimGeo, parts.rimMat || lookCarMats.rim));
-      wheel.add(turned);
+      turned.add(tyre, new T.Mesh(parts.rimGeo, lookCarMats.rim));
+      if (parts.caliper) {
+        // Roll about the shared axle *before* the left/right facing transform.
+        const rotor = new T.Group();
+        rotor.name = 'Vanta rotor';
+        rotor.add(turned);
+        const brake = new T.Mesh(parts.caliper, parts.caliperMat);
+        brake.name = 'Vanta caliper';
+        brake.rotation.y = turned.rotation.y;
+        wheel.add(rotor, brake);
+        rotors.push(rotor);
+      } else {
+        wheel.add(turned);
+      }
       group.add(wheel);
       wheels.push(wheel);
     }
@@ -1585,6 +1596,7 @@ function lookCar(type, colorHex) {
   beam.position.set(0, 0.07, t.len / 2 + 5.5);
   group.add(beam);
   group.userData = { painted, wheels, shell, bar: null, look: true };
+  if (rotors.length) group.userData.runningGear = { rotors, radius: parts.d.axleY };
   if (parts.d.bar) {
     // the light bar: two lamps of their own, the game switches them in turn
     const lamp = (hex, x) => {
